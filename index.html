@@ -227,7 +227,17 @@ Imprimir Comprobante
 </div>
 
 <!-- KPI Cards for the selected period -->
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+
+<div class="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-3">
+<div class="p-2.5 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20">
+<i data-lucide="dollar-sign" class="w-5 h-5"></i>
+</div>
+<div>
+<p class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Total Ventas</p>
+<h3 class="text-xl font-bold text-white mt-0.5" id="cierre-stat-total">0.00 $</h3>
+</div>
+</div>
 
 <div class="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-3">
 <div class="p-2.5 bg-blue-500/10 text-blue-400 rounded-xl border border-blue-500/20">
@@ -309,6 +319,10 @@ Limpiar Conteo
 <div class="lg:col-span-4 bg-slate-900/80 p-5 rounded-xl border border-slate-700/80 flex flex-col justify-between space-y-4">
 <div class="space-y-3">
 <h5 class="text-xs font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800 pb-2">Resumen de Arqueo</h5>
+<div class="flex justify-between text-xs text-slate-300">
+<span>Ventas del Sistema:</span>
+<span class="font-bold text-white" id="arqueo-ventas-sistema">0.00 $</span>
+</div>
 <div class="flex justify-between items-center text-xs text-slate-300">
 <span>Fondo Inicial (Base):</span>
 <div class="flex items-center gap-1">
@@ -412,7 +426,7 @@ Comprobante de Cierre (80mm)
 <!-- Digital ticket box -->
 <div class="bg-white text-slate-900 p-5 rounded shadow-inner w-full max-w-[280px] font-mono text-xs border border-slate-300 leading-tight select-none pointer-events-none" id="cierre-digital-ticket">
 <div class="text-center space-y-1 mb-4">
-<img src="Logoferre.png" alt="Logo" id="cierre-ticket-logo" class="mx-auto w-auto object-contain mb-3" style="height: 50px;">
+<img src="logoferre.png" alt="Logo" id="cierre-ticket-logo" class="mx-auto w-auto object-contain mb-3" style="height: 50px;">
 <p id="cierre-ticket-slogan" class="text-[10px] text-slate-700">Calidad y confianza en nuestros productos</p>
 <h4 id="cierre-ticket-company" class="font-bold text-xs tracking-wide">Juan Carlos Torres García</h4>
 <p id="cierre-ticket-nit" class="text-[10px] text-slate-700">NIT: 0507-271277-101-0</p>
@@ -460,6 +474,10 @@ Comprobante de Cierre (80mm)
 <p class="text-slate-400 overflow-hidden whitespace-nowrap mb-2">------------------------------------</p>
 
 <div class="space-y-1 text-right text-[10px] font-bold">
+<div class="flex justify-between text-slate-700">
+<span>VENTAS SISTEMA:</span>
+<span id="cierre-ticket-total">0.00 $</span>
+</div>
 <div class="flex justify-between text-slate-700">
 <span>FONDO INICIAL:</span>
 <span id="cierre-ticket-fondo">0.00 $</span>
@@ -551,7 +569,17 @@ Imprimir Comprobante de Cierre
 <div id="tab-view-preventas" class="space-y-8">
 
 <!-- Statistics Dashboard Row -->
-<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 mb-8">
+<!-- Total Revenue -->
+<div class="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-4">
+<div class="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20">
+<i data-lucide="dollar-sign" class="w-6 h-6"></i>
+</div>
+<div>
+<p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Ingreso Total</p>
+<h3 class="text-2xl font-bold text-white mt-1" id="stat-revenue">0.00 $</h3>
+</div>
+</div>
 
 <!-- Total Preventas -->
 <div class="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-4">
@@ -561,5 +589,4 @@ Imprimir Comprobante de Cierre
 <div>
 <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Total Preventas</p>
 <h3 class="text-2xl font-bold text-white mt-1" id="stat-count">0</h3>
-</div>
 </div>

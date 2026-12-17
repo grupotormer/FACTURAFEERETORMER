@@ -1,592 +1,556 @@
 <!DOCTYPE html>
-<html lang="es" class="h-full bg-slate-50 text-slate-800">
+<html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TormerSystems.com</title>
-<!-- Tailwind CSS CDN -->
-<script src="https://cdn.tailwindcss.com"></script>
-<!-- Lucide Icons CDN -->
-<script src="https://unpkg.com/lucide@latest"></script>
-<script src="qrcode.min.js"></script>
-<script>
-tailwind.config = {
-darkMode: 'class',
-theme: {
-extend: {
-colors: {
-primary: {
-50: '#f0f9ff',
-100: '#e0f2fe',
-500: '#0ea5e9',
-600: '#0284c7',
-700: '#0369a1',
-800: '#075985',
-},
-brand: {
-50: '#f0fdf4',
-100: '#dcfce7',
-500: '#22c55e',
-600: '#16a34a',
-700: '#15803d',
-950: '#022c22',
-}
-}
-}
-}
-}
-</script>
-<style>
-/* Custom scrollbar */
-::-webkit-scrollbar {
-width: 6px;
-height: 6px;
-}
-::-webkit-scrollbar-track {
-background: #f1f5f9;
-}
-::-webkit-scrollbar-thumb {
-background: #cbd5e1;
-border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-background: #94a3b8;
-}
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tormer System — Ferre Tormer</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --sidebar-bg: #0f172a;
+      --sidebar-hover: #1e293b;
+      --card: #ffffff;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --success: #15803d;
+      --warning: #b45309;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .hidden { display: none !important; }
 
-/* Print styles */
-@media print {
-body {
-background: white !important;
-color: black !important;
-margin: 0 !important;
-padding: 0 !important;
-}
-/* Hide everything except printable areas */
-#app-container, .modal-backdrop, .no-print {
-display: none !important;
-}
-#print-ticket-area {
-display: block !important;
-width: 80mm !important;
-margin: 0 auto !important;
-padding: 5mm !important;
-background: white !important;
-color: black !important;
-font-family: 'Courier New', Courier, monospace !important;
-font-size: 12px !important;
-line-height: 1.2 !important;
-}
-#print-ticket-area * {
-color: black !important;
-background: transparent !important;
-}
-/* Allow printing closure report modal if open */
-#closure-report-modal {
-position: static !important;
-display: block !important;
-background: white !important;
-padding: 0 !important;
-}
-#closure-report-modal .modal-backdrop,
-#closure-report-modal button {
-display: none !important;
-}
-#closure-report-card {
-max-width: 100% !important;
-max-height: none !important;
-box-shadow: none !important;
-border: none !important;
-}
-@page {
-size: auto;
-margin: 10mm;
-}
-}
+    /* LOGIN */
+    .login-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 20px; background: linear-gradient(135deg, #e2e8f0 0%, #f8fafc 100%);
+    }
+    .login-card {
+      width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 26px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+    .login-logo-box {
+      width: 100%; min-height: 120px; max-height: 170px; display: flex; align-items: center;
+      justify-content: center; margin-bottom: 16px; padding: 10px; border-radius: 12px;
+      background: #f8fafc; border: 1px dashed #cbd5e1;
+    }
+    .login-logo-box img {
+      max-width: 100%; max-height: 145px; width: auto; height: auto; object-fit: contain;
+    }
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .mode-btn {
+      padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: #f8fafc; color: var(--text); font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .mode-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
-/* Standard screen display of print ticket area */
-#print-ticket-area {
-display: none;
-}
+    label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+    input, select, textarea {
+      width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 13.5px; color: var(--text); background: #fff; margin-bottom: 12px;
+    }
+    input[readonly], select[disabled], textarea[readonly] {
+      background: #f1f5f9; color: #475569; cursor: not-allowed;
+    }
+    button {
+      background: var(--primary); color: #fff; border: none; padding: 9px 14px;
+      border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button.secondary:hover { background: #cbd5e1; }
+    button.danger { background: var(--danger); color: #fff; }
+    button.success { background: var(--success); color: #fff; }
+    button.warning { background: #d97706; color: #fff; }
+    button.sm { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
 
-/* Collapsed sidebar styles */
-.sidebar-collapsed {
-width: 5.5rem !important; /* 88px */
-}
-.sidebar-collapsed .sidebar-text {
-display: none !important;
-}
-.sidebar-collapsed .sidebar-header-text {
-display: none !important;
-}
-.sidebar-collapsed nav button {
-justify-content: center !important;
-padding-left: 0 !important;
-padding-right: 0 !important;
-}
-</style>
+    /* LAYOUT CON SIDEBAR IZQUIERDA */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 245px; flex-shrink: 0; background: var(--sidebar-bg); color: #e2e8f0;
+      display: flex; flex-direction: column; justify-content: space-between;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 30;
+    }
+    .sidebar-brand { padding: 16px; border-bottom: 1px solid #1e293b; }
+    .sidebar-brand h2 { margin: 0; font-size: 16px; color: #fff; letter-spacing: 0.3px; }
+    .sidebar-brand small { color: #94a3b8; font-size: 11.5px; display: block; margin-top: 3px; }
+    .session-pill {
+      margin: 12px 14px 4px; padding: 8px 10px; border-radius: 8px;
+      background: #1e293b; border: 1px solid #334155; font-size: 12px;
+      display: flex; justify-content: space-between; align-items: center; color: #38bdf8;
+    }
+    .nav-list { padding: 8px 10px; flex: 1; }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; color: #cbd5e1;
+      padding: 9px 12px; border-radius: 8px; margin-bottom: 4px; display: flex;
+      justify-content: space-between; align-items: center; font-size: 13px; font-weight: 500;
+    }
+    .nav-btn:hover { background: var(--sidebar-hover); color: #fff; }
+    .nav-btn.active { background: var(--primary); color: #fff; font-weight: 700; }
+    .sidebar-footer { padding: 14px; border-top: 1px solid #1e293b; font-size: 12px; }
+    .sidebar-footer .u-name { font-weight: 700; color: #fff; margin-bottom: 2px; }
+    .sidebar-footer .u-meta { color: #94a3b8; margin-bottom: 10px; }
+
+    .main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      background: #fff; border-bottom: 1px solid var(--border); padding: 12px 20px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .content-wrap { padding: 20px; max-width: 1320px; width: 100%; margin: 0 auto; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .between { justify-content: space-between; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: #f8fafc; font-weight: 700; color: #334155; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-off { background: #fee2e2; color: #991b1b; }
+    .badge-info { background: #dbeafe; color: #1e40af; }
+
+    .err { color: var(--danger); font-size: 12.5px; margin-top: 6px; font-weight: 600; }
+    .ok { color: var(--success); font-size: 12.5px; margin-top: 6px; font-weight: 600; }
+
+    /* ON/OFF TOGGLE */
+    .switch { position: relative; display: inline-block; width: 42px; height: 22px; }
+    .switch input { opacity: 0; width: 0; height: 0; margin: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0; background: #cbd5e1;
+      transition: .2s; border-radius: 999px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px;
+      background: white; transition: .2s; border-radius: 50%;
+    }
+    input:checked + .slider { background: #16a34a; }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    /* MODALS */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 60;
+    }
+    .modal-box {
+      width: 100%; max-width: 780px; max-height: 90vh; overflow-y: auto;
+      background: #fff; border-radius: 14px; padding: 20px; border: 1px solid var(--border);
+      box-shadow: 0 20px 45px rgba(0,0,0,0.2);
+    }
+    .line-row {
+      display: grid; grid-template-columns: 2.2fr 1.8fr 0.8fr 0.9fr 0.9fr auto;
+      gap: 8px; align-items: end; margin-bottom: 8px;
+    }
+
+    /* 80MM THERMAL TICKET PREVIEW */
+    .ticket-paper {
+      width: 80mm; max-width: 100%; margin: 0 auto; background: #fffdf7; color: #111827;
+      padding: 10px 10px 14px; border: 1px solid #d1d5db; font-family: "Courier New", monospace;
+      font-size: 11.5px; line-height: 1.35;
+    }
+    .ticket-logo { display: block; max-width: 150px; max-height: 68px; margin: 0 auto 6px; object-fit: contain; }
+    .ticket-center { text-align: center; }
+    .ticket-hr { border-top: 1px dashed #6b7280; margin: 7px 0; }
+    .ticket-item { margin-bottom: 6px; }
+    .ticket-item-top { display: flex; justify-content: space-between; font-weight: 700; gap: 6px; }
+    .ticket-item-sub { font-size: 10.5px; color: #374151; }
+    .ticket-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; margin-top: 4px; }
+    .ticket-qr { display: block; width: 112px; height: 112px; margin: 8px auto 4px; }
+
+    /* MOBILE DRAWER */
+    .mobile-menu-btn { display: none; }
+    @media (max-width: 860px) {
+      .mobile-menu-btn { display: inline-flex; }
+      .sidebar {
+        position: fixed; left: -260px; top: 0; bottom: 0; transition: left .22s ease;
+      }
+      .sidebar.open { left: 0; }
+      .line-row { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-ticket-zone, #print-ticket-zone * { visibility: visible !important; }
+      #print-ticket-zone {
+        position: fixed; left: 0; top: 0; width: 80mm; margin: 0; padding: 0; border: none;
+      }
+    }
+  </style>
 </head>
-<body class="h-full font-sans antialiased">
+<body>
 
-<!-- Datalists for Autocomplete -->
-<datalist id="clientes-list"></datalist>
-<datalist id="productos-list"></datalist>
+  <!-- PANTALLA DE LOGIN Y RECUPERACIÓN -->
+  <div id="login-screen" class="login-wrap">
+    <div class="login-card">
+      <div class="login-logo-box">
+        <img id="login-repo-logo" src="./logo-ferre-tormer.png" alt="Logo Ferre Tormer" onerror="handleLogoFallback(this)" />
+      </div>
 
-<!-- Main Container -->
-<div id="app-container" class="min-h-screen flex flex-col">
-<!-- Top Navbar -->
-<header class="bg-primary-700 text-white shadow-md sticky top-0 z-40">
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-<div class="flex items-center justify-between h-16">
-<!-- Logo & Brand -->
-<div class="flex items-center gap-3">
-<div class="bg-primary-800 p-1.5 rounded-xl border border-primary-600 flex items-center justify-center">
-<!-- Render Logoferre.png at the top of the web page -->
-<img src="Logoferre.png" alt="Logo" class="w-10 h-10 object-contain">
-</div>
-<div>
-<div class="flex items-center gap-2">
-<span class="text-xl font-bold tracking-tight text-white">Ferre Tormer</span>
-<span class="bg-primary-600/50 text-white text-xs px-2.5 py-0.5 rounded-full font-semibold border border-primary-500 flex items-center gap-1">
-<span class="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span>
-Tormer Systems Link
-</span>
-</div>
-<p class="text-[10px] text-primary-200 font-medium tracking-wide uppercase">Sistema de gestion empresarial</p>
-</div>
-</div>
+      <div class="mode-switch">
+        <button type="button" id="btn-mode-login" class="mode-btn active" onclick="switchAuthMode('login')">Iniciar sesión</button>
+        <button type="button" id="btn-mode-recover" class="mode-btn" onclick="switchAuthMode('recover')">Recuperar clave</button>
+      </div>
 
-<!-- Quick action & Connection Status -->
-<div class="flex items-center gap-4">
-<button onclick="syncAppSheet()" class="flex items-center gap-2 bg-primary-600 hover:bg-primary-500 text-white px-3.5 py-2 rounded-lg border border-primary-500 text-sm font-medium transition-all shadow-inner" title="Sincronizar con AppSheet">
-<i data-lucide="refresh-cw" class="w-4 h-4" id="sync-icon"></i>
-<span class="hidden md:inline">Sincronizar</span>
-</button>
-<div class="h-6 w-px bg-primary-600 hidden sm:block"></div>
-<div class="items-center gap-2 text-sm text-primary-100 hidden sm:flex">
-<span class="w-2 h-2 rounded-full bg-green-400"></span>
-<span>API Conectada</span>
-</div>
-</div>
+      <form id="form-login" onsubmit="doLogin(event)">
+        <label>UsuarioID o Correo</label>
+        <input id="login-ident" required placeholder="Ej: K.torresm o kevintorres@gtormer.com" />
 
-</div>
+        <label>Contraseña</label>
+        <input id="login-pass" type="password" required placeholder="Ingresa tu contraseña" />
 
-<!-- Tab 6: Cierre de Caja al Día -->
-<div id="tab-view-cierre" class="hidden space-y-8">
+        <button type="submit" style="width:100%;">Iniciar sesión</button>
+        <div id="login-err" class="err"></div>
+      </form>
 
-<!-- Header & Date Filter Control Bar -->
-<div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-2xl space-y-4">
-<div class="flex flex-col md:flex-row items-center justify-between gap-4">
-<div class="flex items-center gap-3">
-<div class="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20">
-<i data-lucide="calculator" class="w-6 h-6"></i>
-</div>
-<div>
-<h3 class="text-lg font-bold text-white">Cierre de Caja</h3>
-<p class="text-xs text-slate-400">Resumen consolidado de ventas, arqueo de efectivo e impresión de comprobante de cierre.</p>
-</div>
-</div>
+      <form id="form-recover" class="hidden" onsubmit="doRecoverPassword(event)">
+        <label>Correo registrado en Usuarios</label>
+        <input id="recover-email" type="email" required placeholder="Ej: alonsotorres@gtormer.com" />
+        <button type="submit" style="width:100%;">Recuperar contraseña</button>
+        <div id="recover-msg" class="ok"></div>
+        <div id="recover-err" class="err"></div>
+      </form>
 
-<div class="flex flex-wrap items-center gap-3 w-full md:w-auto justify-end">
-<button onclick="openClosureReportModal()" class="bg-slate-900 hover:bg-slate-950 text-white px-4 py-2 rounded-xl text-sm font-bold border border-slate-700 shadow-lg transition-all flex items-center gap-2">
-<i data-lucide="file-check" class="w-4 h-4 text-emerald-400"></i>
-Generar Reporte de Cierre
-</button>
-<button onclick="printCierreTicket()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/10 hover:shadow-emerald-500/20 transition-all flex items-center gap-2">
-<i data-lucide="printer" class="w-4 h-4"></i>
-Imprimir Comprobante
-</button>
-</div>
-</div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+      <button type="button" class="secondary" style="width:100%;" onclick="enterDemoMode()">
+        Entrar en Modo Demo (Datos CSV)
+      </button>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:10px;text-align:center;">
+        Cierre automático tras 10 min de inactividad • Config APIs solo para Admin
+      </div>
+    </div>
+  </div>
 
-<!-- Preset Filter Buttons Bar -->
-<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-t border-slate-700/60 pt-4">
-<div class="flex items-center gap-2 text-xs font-bold text-slate-300">
-<i data-lucide="calendar" class="w-4 h-4 text-blue-400"></i>
-<span>Filtro de Fecha / Período:</span>
-</div>
-<div class="flex flex-wrap items-center gap-2">
-<button id="cierre-preset-all" onclick="setCierreDatePreset('all')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600 transition-colors">Todas</button>
-<button id="cierre-preset-today" onclick="setCierreDatePreset('today')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white shadow-sm transition-colors">Hoy</button>
-<button id="cierre-preset-yesterday" onclick="setCierreDatePreset('yesterday')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600 transition-colors">Ayer</button>
-<button id="cierre-preset-last7" onclick="setCierreDatePreset('last7')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600 transition-colors">Últimos 7 Días</button>
-<button id="cierre-preset-custom" onclick="setCierreDatePreset('custom')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600 transition-colors">Personalizado</button>
-</div>
-</div>
+  <!-- APLICACIÓN PRINCIPAL CON SIDEBAR IZQUIERDA -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div>
+        <div class="sidebar-brand">
+          <h2>TORMER SYSTEM</h2>
+          <small id="sb-sucursal">Sucursal: El Transito 1</small>
+        </div>
 
-<!-- Custom Date Range Controls (Visible when preset is custom or single date) -->
-<div id="cierre-custom-date-container" class="flex flex-wrap items-center gap-4 pt-2 text-xs text-slate-300">
-<div class="flex items-center gap-2">
-<label for="cierre-date" class="font-bold">Fecha / Inicio:</label>
-<input type="date" id="cierre-date" onchange="renderCierreDeCaja()" class="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 transition-all font-mono">
-</div>
-<div id="cierre-end-date-box" class="hidden flex items-center gap-2">
-<label for="cierre-end-date" class="font-bold">Hasta:</label>
-<input type="date" id="cierre-end-date" onchange="renderCierreDeCaja()" class="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 transition-all font-mono">
-</div>
-</div>
-</div>
+        <div class="session-pill">
+          <span>Inactividad</span>
+          <strong id="session-countdown">10:00</strong>
+        </div>
 
-<!-- KPI Cards for the selected period -->
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+        <nav id="sidebar-nav" class="nav-list"></nav>
+      </div>
 
-<div class="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-3">
-<div class="p-2.5 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20">
-<i data-lucide="dollar-sign" class="w-5 h-5"></i>
-</div>
-<div>
-<p class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Total Ventas</p>
-<h3 class="text-xl font-bold text-white mt-0.5" id="cierre-stat-total">0.00 $</h3>
-</div>
-</div>
+      <div class="sidebar-footer">
+        <div id="sb-user-name" class="u-name">Usuario</div>
+        <div id="sb-user-role" class="u-meta">Perfil</div>
+        <button type="button" class="danger" style="width:100%;" onclick="logout('Cerraste sesión.')">
+          Cerrar sesión
+        </button>
+      </div>
+    </aside>
 
-<div class="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-3">
-<div class="p-2.5 bg-blue-500/10 text-blue-400 rounded-xl border border-blue-500/20">
-<i data-lucide="trending-up" class="w-5 h-5"></i>
-</div>
-<div>
-<p class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Subtotal (Sin IVA)</p>
-<h3 class="text-xl font-bold text-white mt-0.5" id="cierre-stat-subtotal">0.00 $</h3>
-</div>
-</div>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="row">
+          <button type="button" class="secondary mobile-menu-btn" onclick="toggleMobileSidebar()">☰ Menú</button>
+          <div>
+            <h3 id="view-title" style="margin:0;font-size:17px;">Preventas</h3>
+            <small id="view-subtitle" style="color:var(--muted);"></small>
+          </div>
+        </div>
+        <div id="topbar-actions" class="row"></div>
+      </header>
 
-<div class="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-3">
-<div class="p-2.5 bg-purple-500/10 text-purple-400 rounded-xl border border-purple-500/20">
-<i data-lucide="percent" class="w-5 h-5"></i>
-</div>
-<div>
-<p class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Total IVA (13%)</p>
-<h3 class="text-xl font-bold text-white mt-0.5" id="cierre-stat-iva">0.00 $</h3>
-</div>
-</div>
+      <main class="content-wrap">
+        <div id="flash-banner" class="hidden card" style="padding:12px 16px;"></div>
+        <div id="main-content"></div>
+      </main>
+    </div>
+  </div>
 
-<div class="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-3">
-<div class="p-2.5 bg-green-500/10 text-green-400 rounded-xl border border-green-500/20">
-<i data-lucide="check-circle-2" class="w-5 h-5"></i>
-</div>
-<div>
-<p class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Completadas</p>
-<h3 class="text-xl font-bold text-white mt-0.5" id="cierre-stat-completed">0</h3>
-</div>
-</div>
+  <!-- MODAL GENÉRICO -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" onclick="backdropClose(event)">
+    <div id="modal-box" class="modal-box" onclick="event.stopPropagation()"></div>
+  </div>
 
-<div class="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-3">
-<div class="p-2.5 bg-amber-500/10 text-amber-400 rounded-xl border border-amber-500/20">
-<i data-lucide="clock" class="w-5 h-5"></i>
-</div>
-<div>
-<p class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Pendientes</p>
-<h3 class="text-xl font-bold text-white mt-0.5" id="cierre-stat-pending">0</h3>
-</div>
-</div>
+  <script>
+    const IVA_RATE = 0.13;
+    const IDLE_LIMIT_MS = 10 * 60 * 1000;
+    const STORE_URL = "https://ferre-tormer.gtormer.com";
 
-<div class="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-3">
-<div class="p-2.5 bg-indigo-500/10 text-indigo-400 rounded-xl border border-indigo-500/20">
-<i data-lucide="receipt" class="w-5 h-5"></i>
-</div>
-<div>
-<p class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Ticket Promedio</p>
-<h3 class="text-xl font-bold text-white mt-0.5" id="cierre-stat-avg">0.00 $</h3>
-</div>
-</div>
+    const MODULES = [
+      { id: "preventas", label: "Preventas" },
+      { id: "cotizaciones", label: "Cotizaciones" },
+      { id: "solicitudes", label: "Solicitudes Anulación" },
+      { id: "costos", label: "Costos (Productos)" },
+      { id: "stock", label: "Stock (Web)" },
+      { id: "compras", label: "Registro de Compras" },
+      { id: "clientes", label: "Clientes" },
+      { id: "proveedores", label: "Proveedores" },
+      { id: "caja", label: "Caja" },
+      { id: "planilla", label: "Planilla" },
+      { id: "usuarios", label: "Usuarios" },
+      { id: "permisos", label: "Permisos ON/OFF", adminOnly: true },
+      { id: "config_apis", label: "Config APIs / Repo", adminOnly: true },
+    ];
 
-</div>
+    const DEFAULT_ROLE_PERMS = {
+      Admin: MODULES.map(m => m.id),
+      Gerente: MODULES.filter(m => m.id !== "config_apis").map(m => m.id),
+      Administrativo: ["preventas", "cotizaciones", "costos", "stock", "compras", "clientes", "proveedores", "caja", "planilla"],
+      Contabilidad: ["compras", "clientes", "proveedores", "caja", "planilla"],
+      Facturador: ["preventas", "cotizaciones", "costos", "stock", "clientes"],
+    };
 
-<!-- Arqueo de Caja Físico (Conteo de Efectivo) -->
-<div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-2xl space-y-6">
-<div class="flex items-center justify-between border-b border-slate-700 pb-4">
-<div class="flex items-center gap-3">
-<div class="p-2.5 bg-blue-500/10 text-blue-400 rounded-xl border border-blue-500/20">
-<i data-lucide="calculator" class="w-5 h-5"></i>
-</div>
-<div>
-<h4 class="text-base font-bold text-white">Arqueo de Caja Físico (Conteo de Efectivo)</h4>
-<p class="text-xs text-slate-400">Ingrese la cantidad de billetes y monedas para comparar contra las ventas del sistema.</p>
-</div>
-</div>
-<button onclick="resetArqueoCounts()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5">
-<i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-Limpiar Conteo
-</button>
-</div>
+    const EMPRESA_INFO = {
+      nombre: "Juan Carlos Torres Garcia",
+      nit: "NIT: 0507-271277-101-0",
+      nrc: "NRC: 337461-3",
+      actividad: "VENTA AL POR MENOR DE ARTICULOS DE FERRETERIA",
+      telefono: "TEL: +503 7119 0621",
+      correo: "info@gtormer.com",
+      slogan: "Calidad y confianza en nuestros productos",
+      pie1: "¡GRACIAS POR SU PREFERENCIA!",
+      pie2: "Este documento no tiene validez fiscal — Generado con software de Tormer Technologies.",
+    };
 
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-<!-- Denominations Grid (8/12) -->
-<div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3" id="arqueo-grid-container">
-<!-- Denomination inputs rendered dynamically -->
-</div>
+    const INITIAL_DB = {
+      usuarios: [
+        { UsuarioID: "K.torresm", UsuarioNombre: "Kevin Torres", UsuarioNombreCorto: "Kevin", UsuarioContraseña: "Ktormer1#A", UsuarioVer: "si", UsuarioPerfil: "Admin", UsuarioTelefono: "70024935", UsuarioStatus: true, Correo: "kevintorres@gtormer.com", Sucursal: "El Transito 1" },
+        { UsuarioID: "Alonso.Torres", UsuarioNombre: "Alonso Torres", UsuarioNombreCorto: "Alonso", UsuarioContraseña: "A.torresm12#T", UsuarioVer: "Yes", UsuarioPerfil: "Facturador", UsuarioTelefono: "70024935", UsuarioStatus: true, Correo: "alonsotorres@gtormer.com", Sucursal: "El Transito 1" },
+        { UsuarioID: "Ana.torres", UsuarioNombre: "Ana Torres", UsuarioNombreCorto: "Ana", UsuarioContraseña: "AnaTormer1#", UsuarioVer: "Yes", UsuarioPerfil: "Facturador", UsuarioTelefono: "70024935", UsuarioStatus: true, Correo: "ana.torres@gtormer.com", Sucursal: "El Transito 1" },
+        { UsuarioID: "Oalas", UsuarioNombre: "Omar Alas", UsuarioNombreCorto: "Omar", UsuarioContraseña: "OmarTormer1#", UsuarioVer: "Yes", UsuarioPerfil: "Facturador", UsuarioTelefono: "70024935", UsuarioStatus: true, Correo: "omar.alas@gtormer.com", Sucursal: "El Transito 1" },
+      ],
+      perfiles: ["Facturador", "Administrativo", "Admin", "Gerente", "Contabilidad"],
+      clientes: [
+        { IDCliente: "9999999999999", NombreCliente: "CLIENTES VARIOS", FormaDePago: "Efectivo", Telefono: "10010", Direccion: "N/A", NIT: "9999999999999", Email: "facturacion.ferre@gtormer.com", ActividadEconomica: "Venta al por menor", TipoDeContrubuyente: "Contribuyente" },
+        { IDCliente: "6142802241055", NombreCliente: "ACATHA SV SAS DE CV", FormaDePago: "Efectivo", Telefono: "50376295120", Direccion: "Entre 63 y 65 Av Sur Pasaje 1, Colonia Escalon, Casa 1.", NIT: "6142802241055", Email: "service-noreply@acatha.com", ActividadEconomica: "Venta al por menor", TipoDeContrubuyente: "Pequeño y mediano contribuyente" },
+        { IDCliente: "77887562", NombreCliente: "ADONYS RIVERA", FormaDePago: "Efectivo", Telefono: "70486676", Direccion: "LA LIBERTAD, LA LIBERTAD SUR", NIT: "77887562", Email: "adonysrivera400@gmail.com", ActividadEconomica: "General", TipoDeContrubuyente: "Consumidor Final" },
+        { IDCliente: "75374409", NombreCliente: "RAFAEL MIRANDA ZEPEDA", FormaDePago: "Efectivo", Telefono: "75374409", Direccion: "TALNIQUE, LA LIBERTAD", NIT: "75374409", Email: "clientes@gtormer.com", ActividadEconomica: "Construcción", TipoDeContrubuyente: "Consumidor Final" },
+      ],
+      proveedores: [
+        { IDProveedro: "97895-7", NombreProveedor: "Telecom", Contacto: "22505555", Email: "facturaelectronica@facturas.claro.com.sv" },
+        { IDProveedro: "29211", NombreProveedor: "SUMERSA", Contacto: "23385832", Email: "ecomprobantes@sumersa.com.sv" },
+        { IDProveedro: "980595", NombreProveedor: "DISTRIBUIDORA SALVADOREÑA DE COMBUSTIBLE, S.A. DE C.V.", Contacto: "7537-0244", Email: "dscfacturaelectronica@disalcomb.com" },
+        { IDProveedro: "409600", NombreProveedor: "RUIZ MORALES JAVIER DANILO", Contacto: "22814327", Email: "pumafacturacion.electronicajdr@gmail.com" },
+      ],
+      costos: [
+        { IDProducto: "FT-000001", TextoBreve: "POSTE ARTEZANAL 2.5MT", Categoria: "CONSTRUCCION", Marca: "Tormer Inc", UnidadMD: "PZA", CostoDeCompra: 8.5, PrecioVenta: 12.0, Stock: -4 },
+        { IDProducto: "FT-000002", TextoBreve: "BLOCK GRIS CONCRETO 10X20X40 CM", Categoria: "CONSTRUCCION", Marca: "Tormer Inc", UnidadMD: "PZA", CostoDeCompra: 0.31, PrecioVenta: 0.55, Stock: -1521 },
+        { IDProducto: "FT-000003", TextoBreve: 'BROCHA DE 2" CAPTAIN', Categoria: "PINTURAS", Marca: "Captain", UnidadMD: "PZA", CostoDeCompra: 0.4867, PrecioVenta: 1.5, Stock: 25 },
+        { IDProducto: "FT-000908", TextoBreve: "CEMENTO GRIS REGIONAL GU ASTM C1157", Categoria: "CONSTRUCCION", Marca: "Regional", UnidadMD: "BLS", CostoDeCompra: 8.2, PrecioVenta: 9.65, Stock: 120 },
+      ],
+      stock: [
+        { Material: "FT-000001", TextoBreveDelMaterial: "POSTE ARTEZANAL 2.5MT", Precio: 12.0, Categoría: "CONSTRUCCION", Stock: -4, Marca: "Tormer Inc" },
+        { Material: "FT-000002", TextoBreveDelMaterial: "BLOCK GRIS CONCRETO 10X20X40 CM", Precio: 0.55, Categoría: "CONSTRUCCION", Stock: -1521, Marca: "Tormer Inc" },
+        { Material: "FT-000003", TextoBreveDelMaterial: 'BROCHA DE 2" CAPTAIN', Precio: 1.5, Categoría: "PINTURAS", Stock: 25, Marca: "Captain" },
+        { Material: "FT-000908", TextoBreveDelMaterial: "CEMENTO GRIS REGIONAL GU ASTM C1157", Precio: 9.65, Categoría: "CONSTRUCCION", Stock: 120, Marca: "Regional" },
+      ],
+      preventas: [
+        {
+          IDTransacion: "2026-01-M1P505-1",
+          FECHA: "2026-03-22 15:19:17",
+          IDCliente: "6141912850049",
+          NombreDelCliente: "CLIENTES VARIOS",
+          Telefono: "10010",
+          Direccion: "N/A",
+          FormaDePago: "Efectivo",
+          Sucursal: "El Transito 1",
+          Estado: "Completado",
+          Notas: "",
+          UsuarioID: "Alonso.Torres",
+          UsuarioNombre: "Alonso Torres",
+          subtotal: 9.25,
+          Iva: 1.0642,
+          PrecioSinIva: 8.1858,
+          total: 9.25,
+          items: [
+            { ARTICULO: "FT-000688", TextoBreve: "CLAVO ACERO CONCRETO 2\"", CANTIDAD: 1, PRECIO: 2.25, UNMED: "PZA", IMPUESTO: 0.13 },
+            { ARTICULO: "FT-000003", TextoBreve: 'BROCHA DE 2" CAPTAIN', CANTIDAD: 2, PRECIO: 3.5, UNMED: "PZA", IMPUESTO: 0.13 },
+          ],
+        },
+        {
+          IDTransacion: "2026-01-M1P505-2",
+          FECHA: "2026-03-23 21:47:57",
+          IDCliente: "9999999999999",
+          NombreDelCliente: "CLIENTES VARIOS",
+          Telefono: "10010",
+          Direccion: "N/A",
+          FormaDePago: "Efectivo",
+          Sucursal: "El Transito 1",
+          Estado: "Completado",
+          Notas: "",
+          UsuarioID: "Alonso.Torres",
+          UsuarioNombre: "Alonso Torres",
+          subtotal: 594.75,
+          Iva: 68.4226,
+          PrecioSinIva: 526.3274,
+          total: 594.75,
+          items: [
+            { ARTICULO: "FT-000908", TextoBreve: "CEMENTO GRIS REGIONAL GU ASTM C1157", CANTIDAD: 60, PRECIO: 9.65, UNMED: "BLS", IMPUESTO: 0.13 },
+            { ARTICULO: "FT-000001", TextoBreve: "POSTE ARTEZANAL 2.5MT", CANTIDAD: 1.3125, PRECIO: 12.0, UNMED: "PZA", IMPUESTO: 0.13 },
+          ],
+        },
+      ],
+      cotizaciones: [
+        {
+          IDTransacion: "2026-01-C101-39",
+          FECHA: "2026-12-14 14:11:14",
+          IDcliente: "9999999999999",
+          NombreDelCliente: "CLIENTES VARIOS",
+          Telefono: "10010",
+          Direccion: "N/A",
+          NIT: "9999999999999",
+          Email: "facturacion.ferre@gtormer.com",
+          ActividadEconomica: "Venta al por menor",
+          FormaDePago: "Efectivo",
+          Sucursal: "El Transito 1",
+          UsuarioID: "Alonso.Torres",
+          UsuarioNombre: "Alonso Torres",
+          subtotal: 560.03,
+          Iva: 72.8039,
+          total: 560.03,
+          items: [
+            { ARTICULO: "FT-000908", TextoBreve: "CEMENTO GRIS REGIONAL GU ASTM C1157", CANTIDAD: 10, PRECIO: 9.65, UNMED: "BLS", IMPUESTO: 0.13 },
+            { ARTICULO: "FT-000002", TextoBreve: "BLOCK GRIS CONCRETO 10X20X40 CM", CANTIDAD: 840, PRECIO: 0.55, UNMED: "PZA", IMPUESTO: 0.13 },
+          ],
+        },
+      ],
+      solicitudesAnulacion: [],
+      compras: [
+        {
+          IDCompra: "WR-0001-2026-1",
+          IDProveedor: "97895-7",
+          NombreDelProveedor: "Telecom",
+          Fecha: "2026-03-25 22:17:50",
+          DTENo: "DTE-01-00001",
+          Sucursal: "El Transito 1",
+          UsuarioID: "K.torresm",
+          UsuarioNombre: "Kevin Torres",
+          subtotal: 26.93,
+          Iva: 3.5009,
+          total: 30.4309,
+          items: [
+            { SKU: "FT-000003", TEXTO: 'BROCHA DE 2" CAPTAIN', CANTIDAD: 10, PRECIO: 2.693, CATEGORIA: "gasto" },
+          ],
+        },
+      ],
+      caja: [
+        { ReportID: "226a75d2", FromDate: "2026-09-03 00:00:00", ToDate: "2026-09-04 23:59:59", FilterSucursal: "El Transito 1", UsuarioNombre: "Kevin Torres", EfectivoInicial: 0, TotalEfectivo: 936.95, Diferencia: 0, IvaDia: 121.8 },
+      ],
+      planilla: [
+        { IDTransacion: "89655a8f", FECHA: "2026-10-20", IDEmpleado: "1100002", NombreEmpleado: "Kevin", HoraIngreso: "2026-10-20 21:56:35", Accion: "Ingreso , Salida" },
+      ],
+    };
 
-<!-- Summary Card (4/12) -->
-<div class="lg:col-span-4 bg-slate-900/80 p-5 rounded-xl border border-slate-700/80 flex flex-col justify-between space-y-4">
-<div class="space-y-3">
-<h5 class="text-xs font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800 pb-2">Resumen de Arqueo</h5>
-<div class="flex justify-between text-xs text-slate-300">
-<span>Ventas del Sistema:</span>
-<span class="font-bold text-white" id="arqueo-ventas-sistema">0.00 $</span>
-</div>
-<div class="flex justify-between items-center text-xs text-slate-300">
-<span>Fondo Inicial (Base):</span>
-<div class="flex items-center gap-1">
-<input type="number" id="arqueo-fondo-inicial" min="0" step="0.01" value="50.00" oninput="updateFondoInicial(this.value)" class="w-20 px-2 py-1 text-right bg-slate-800 border border-slate-700 rounded-lg text-xs font-bold text-white focus:outline-none focus:border-emerald-500">
-<span>$</span>
-</div>
-</div>
-<div class="flex justify-between text-xs text-slate-300 font-bold border-t border-slate-800 pt-2">
-<span>Efectivo Esperado:</span>
-<span class="text-blue-400" id="arqueo-efectivo-esperado">0.00 $</span>
-</div>
-<div class="flex justify-between text-xs text-slate-300 font-bold">
-<span>Efectivo Contado:</span>
-<span class="text-emerald-400" id="arqueo-efectivo-contado">0.00 $</span>
-</div>
-</div>
+    let db = loadState("ts_db_v1", INITIAL_DB);
+    let customUserPerms = loadState("ts_custom_user_perms_v1", {});
+    let apiConfig = loadState("ts_api_cfg_v1", {
+      tormerAppId: "",
+      tormerApiKey: "",
+      usersAppId: "",
+      usersApiKey: "",
+      logoPath: "./logo-ferre-tormer.png",
+      useLiveApi: false,
+    });
 
-<div class="border-t border-slate-800 pt-3">
-<div class="flex justify-between items-center mb-2">
-<span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Diferencia:</span>
-<span class="text-lg font-black text-emerald-400" id="arqueo-diferencia">0.00 $</span>
-</div>
-<div id="arqueo-status-box" class="p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-<i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
-<span>Caja cuadrada (Sin diferencia)</span>
-</div>
-</div>
-</div>
-</div>
-</div>
+    let session = null;
+    let activeModule = "preventas";
+    let idleTimer = null;
+    let countdownInterval = null;
+    let lastActivityAt = Date.now();
 
-<!-- Main Content: Sales & Products Tables + Digital Ticket Preview -->
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+    function loadState(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : structuredClone(fallback);
+      } catch {
+        return structuredClone(fallback);
+      }
+    }
 
-<!-- Left Column: Tables Breakdown (7/12) -->
-<div class="lg:col-span-7 space-y-6">
+    function saveDb() { localStorage.setItem("ts_db_v1", JSON.stringify(db)); }
+    function saveCustomPerms() { localStorage.setItem("ts_custom_user_perms_v1", JSON.stringify(customUserPerms)); }
+    function saveApiConfig() { localStorage.setItem("ts_api_cfg_v1", JSON.stringify(apiConfig)); }
 
-<!-- Pre-sales Table for selected date -->
-<div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-2xl space-y-4">
-<div class="flex items-center justify-between">
-<h4 class="text-sm font-bold text-white flex items-center gap-2">
-<i data-lucide="list-checks" class="text-emerald-400 w-4 h-4"></i>
-Ventas / Preventas del Día
-</h4>
-<span class="text-xs text-slate-400 font-mono" id="cierre-date-label">----</span>
-</div>
+    const FALLBACK_LOGOS = ["./logo-ferre-tormer.png", "./logo.png", "./assets/logo.png", "./images/logo.png"];
+    let fallbackIdx = 0;
 
-<div class="border border-slate-700 rounded-xl overflow-x-auto bg-slate-900/30">
-<table class="w-full text-left text-xs">
-<thead>
-<tr class="bg-slate-900 border-b border-slate-700 text-slate-400 font-bold uppercase tracking-wider">
-<th class="py-2.5 px-3">N° Ticket</th>
-<th class="py-2.5 px-4">Cliente</th>
-<th class="py-2.5 px-3 text-center">Estado</th>
-<th class="py-2.5 px-4 text-right">Monto</th>
-</tr>
-</thead>
-<tbody id="cierre-sales-body" class="divide-y divide-slate-800 text-slate-300">
-<!-- Populated dynamically -->
-</tbody>
-</table>
-</div>
-</div>
+    function handleLogoFallback(imgEl) {
+      if (fallbackIdx < FALLBACK_LOGOS.length) {
+        const nextSrc = FALLBACK_LOGOS[fallbackIdx++];
+        if (imgEl.src && !imgEl.src.endsWith(nextSrc.replace("./", "/"))) {
+          imgEl.src = nextSrc;
+          return;
+        }
+      }
+      imgEl.style.opacity = "0.35";
+      imgEl.alt = "Sube tu archivo de logo al repositorio y configura su ruta en Admin";
+    }
 
-<!-- Itemized Products Sold Breakdown -->
-<div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-2xl space-y-4">
-<h4 class="text-sm font-bold text-white flex items-center gap-2">
-<i data-lucide="package" class="text-emerald-400 w-4 h-4"></i>
-Resumen de Productos Vendidos
-</h4>
+    function getRepoLogoSrc() { return (apiConfig.logoPath || "./logo-ferre-tormer.png").trim(); }
+    function getQrImageUrl(url = STORE_URL) {
+      return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=4&data=${encodeURIComponent(url)}`;
+    }
 
-<div class="border border-slate-700 rounded-xl overflow-x-auto bg-slate-900/30">
-<table class="w-full text-left text-xs">
-<thead>
-<tr class="bg-slate-900 border-b border-slate-700 text-slate-400 font-bold uppercase tracking-wider">
-<th class="py-2.5 px-4">Producto</th>
-<th class="py-2.5 px-3 text-center">Cant. Vendida</th>
-<th class="py-2.5 px-4 text-right">Monto Acumulado</th>
-</tr>
-</thead>
-<tbody id="cierre-products-body" class="divide-y divide-slate-800 text-slate-300">
-<!-- Populated dynamically -->
-</tbody>
-</table>
-</div>
-</div>
+    async function appSheetAction(appId, apiKey, tableName, action, rows = null, properties = {}) {
+      const url = `https://api.appsheet.com/api/v2/apps/${encodeURIComponent(appId)}/tables/${encodeURIComponent(tableName)}/Action`;
+      const body = { Action: action, Properties: properties };
+      if (rows !== null) body.Rows = rows;
 
-</div>
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "ApplicationAccessKey": apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`AppSheet ${tableName} (${res.status}): ${await res.text()}`);
+      const txt = await res.text();
+      return txt ? JSON.parse(txt) : [];
+    }
 
-<!-- Right Column: Digital Ticket Preview (5/12) -->
-<div class="lg:col-span-5 flex flex-col items-center">
-<div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-2xl w-full flex flex-col items-center space-y-4">
-<div class="w-full flex items-center justify-between text-xs text-slate-400">
-<span class="font-bold text-slate-300 uppercase tracking-wide flex items-center gap-1.5">
-<i data-lucide="eye" class="w-4 h-4 text-emerald-400"></i>
-Comprobante de Cierre (80mm)
-</span>
-<span class="bg-slate-900 text-slate-400 px-2 py-0.5 rounded text-[10px] font-mono">Previsualización</span>
-</div>
+    function isLiveEnabled() { return Boolean(apiConfig.useLiveApi && apiConfig.tormerAppId && apiConfig.tormerApiKey); }
+    async function syncAdd(tableName, rows) {
+      if (!isLiveEnabled()) return;
+      await appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, tableName, "Add", rows);
+    }
+    async function syncEdit(tableName, rows) {
+      if (!isLiveEnabled()) return;
+      await appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, tableName, "Edit", rows);
+    }
 
-<!-- Digital ticket box -->
-<div class="bg-white text-slate-900 p-5 rounded shadow-inner w-full max-w-[280px] font-mono text-xs border border-slate-300 leading-tight select-none pointer-events-none" id="cierre-digital-ticket">
-<div class="text-center space-y-1 mb-4">
-<img src="logoferre.png" alt="Logo" id="cierre-ticket-logo" class="mx-auto w-auto object-contain mb-3" style="height: 50px;">
-<p id="cierre-ticket-slogan" class="text-[10px] text-slate-700">Calidad y confianza en nuestros productos</p>
-<h4 id="cierre-ticket-company" class="font-bold text-xs tracking-wide">Juan Carlos Torres García</h4>
-<p id="cierre-ticket-nit" class="text-[10px] text-slate-700">NIT: 0507-271277-101-0</p>
-<p id="cierre-ticket-nrc" class="text-[10px] text-slate-700"></p>
-</div>
+    function switchAuthMode(mode) {
+      const isLogin = mode === "login";
+      document.getElementById("btn-mode-login").classList.toggle("active", isLogin);
+      document.getElementById("btn-mode-recover").classList.toggle("active", !isLogin);
+      document.getElementById("form-login").classList.toggle("hidden", !isLogin);
+      document.getElementById("form-recover").classList.toggle("hidden", isLogin);
+      document.getElementById("login-err").textContent = "";
+      document.getElementById("recover-msg").textContent = "";
+      document.getElementById("recover-err").textContent = "";
+    }
 
-<div class="text-center bg-slate-100 border border-slate-300 py-1 px-2 rounded mb-3">
-<h5 class="font-black text-xs uppercase tracking-wider">COMPROBANTE DE CIERRE DE CAJA</h5>
-<p class="text-[9px] text-slate-600 mt-0.5">FECHA CIERRE: <span id="cierre-ticket-date" class="font-bold">YYYY-MM-DD</span></p>
-</div>
+    function isUserActive(statusVal) {
+      if (typeof statusVal === "boolean") return statusVal;
+      return ["true", "1", "si", "sí", "yes", "activo"].includes(String(statusVal ?? "").trim().toLowerCase());
+    }
 
-<p class="text-slate-400 overflow-hidden whitespace-nowrap mb-2">------------------------------------</p>
+    async function getUsersList() {
+      if (apiConfig.useLiveApi && apiConfig.usersAppId && apiConfig.usersApiKey) {
+        const remote = await appSheetAction(apiConfig.usersAppId, apiConfig.usersApiKey, "Usuarios", "Find");
+        if (Array.isArray(remote) && remote.length) return remote;
+      }
+      return db.usuarios;
+    }
 
-<div class="space-y-1 text-[10px] mb-2">
-<div class="flex justify-between">
-<span>N° TRANSACCIONES:</span>
-<span id="cierre-ticket-count" class="font-bold">0</span>
-</div>
-<div class="flex justify-between">
-<span>COMPLETADAS:</span>
-<span id="cierre-ticket-completed" class="font-bold">0</span>
-</div>
-<div class="flex justify-between">
-<span>PENDIENTES:</span>
-<span id="cierre-ticket-pending" class="font-bold">0</span>
-</div>
-<div class="flex justify-between">
-<span>TICKET PROMEDIO:</span>
-<span id="cierre-ticket-avg" class="font-bold">0.00 $</span>
-</div>
-</div>
-
-<p class="text-slate-400 overflow-hidden whitespace-nowrap mb-2">------------------------------------</p>
-
-<div class="space-y-1 text-[10px] mb-2">
-<div class="flex justify-between font-bold mb-1">
-<span>PRODUCTO</span>
-<span>TOTAL</span>
-</div>
-<div id="cierre-ticket-products-list" class="space-y-1">
-<!-- Populated dynamically -->
-</div>
-</div>
-
-<p class="text-slate-400 overflow-hidden whitespace-nowrap mb-2">------------------------------------</p>
-
-<div class="space-y-1 text-right text-[10px] font-bold">
-<div class="flex justify-between text-slate-700">
-<span>VENTAS SISTEMA:</span>
-<span id="cierre-ticket-total">0.00 $</span>
-</div>
-<div class="flex justify-between text-slate-700">
-<span>FONDO INICIAL:</span>
-<span id="cierre-ticket-fondo">0.00 $</span>
-</div>
-<div class="flex justify-between text-slate-700">
-<span>EFECTIVO CONTADO:</span>
-<span id="cierre-ticket-contado">0.00 $</span>
-</div>
-<div class="flex justify-between text-xs font-black border-t border-dashed border-slate-300 pt-1">
-<span>DIFERENCIA (CUADRE):</span>
-<span id="cierre-ticket-diferencia" class="text-slate-900">0.00 $</span>
-</div>
-</div>
-
-<p class="text-slate-400 overflow-hidden whitespace-nowrap mt-3 mb-3">------------------------------------</p>
-
-<div class="text-center space-y-1">
-<p id="cierre-ticket-footer1" class="text-[9px] font-bold">¡CIERRE DE CAJA DIARIO GENERADO!</p>
-<p id="cierre-ticket-footer2" class="text-[8px] text-slate-500">Tormer Systems - Reporte de Control Interno</p>
-<div class="flex flex-col items-center pt-2 gap-1">
-<div id="cierre-ticket-qr" class="flex items-center justify-center"></div>
-<span class="text-[7px] text-slate-400 tracking-widest font-mono">CIERRE DIARIO CAJA</span>
-</div>
-</div>
-
-</div>
-
-<button onclick="printCierreTicket()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-sm font-bold shadow-lg transition-all flex items-center justify-center gap-2">
-<i data-lucide="printer" class="w-4 h-4"></i>
-Imprimir Comprobante de Cierre
-</button>
-</div>
-</div>
-
-</div>
-
-</div>
-</div>
-</header>
-
-<!-- Main Content Area -->
-<main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-8">
-<!-- Sidebar (no-print) -->
-<aside id="app-sidebar" class="w-full lg:w-80 flex-shrink-0 space-y-6 no-print transition-all duration-300">
-<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-<div class="flex items-center justify-between mb-6">
-<div class="flex items-center gap-2">
-<i data-lucide="menu" class="text-primary-600 w-5 h-5"></i>
-<h3 class="text-base font-bold text-slate-850 sidebar-header-text">Navegación</h3>
-</div>
-<button onclick="toggleSidebar()" id="sidebar-toggle-btn" class="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600 transition-colors" title="Contraer / Expandir Sidebar">
-<i data-lucide="chevron-left" class="w-4 h-4" id="sidebar-toggle-icon"></i>
-</button>
-</div>
-
-<nav class="space-y-2">
-<button onclick="switchTab('preventas')" id="nav-btn-preventas" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all bg-primary-600 text-white shadow-lg shadow-primary-600/15">
-<i data-lucide="shopping-bag" class="w-5 h-5 flex-shrink-0"></i>
-<span class="sidebar-text">PREVENTAS</span>
-</button>
-<button onclick="switchTab('template')" id="nav-btn-template" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent">
-<i data-lucide="receipt" class="w-5 h-5 flex-shrink-0"></i>
-<span class="sidebar-text">Témplate de ticket</span>
-</button>
-<button onclick="switchTab('productos')" id="nav-btn-productos" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent">
-<i data-lucide="package" class="w-5 h-5 flex-shrink-0"></i>
-<span class="sidebar-text">pruductos</span>
-</button>
-<button onclick="switchTab('clientes')" id="nav-btn-clientes" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent">
-<i data-lucide="users" class="w-5 h-5 flex-shrink-0"></i>
-<span class="sidebar-text">clientes</span>
-</button>
-<button onclick="switchTab('facturacion')" id="nav-btn-facturacion" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent">
-<i data-lucide="file-text" class="w-5 h-5 flex-shrink-0"></i>
-<span class="sidebar-text">Facturación SV</span>
-</button>
-<button onclick="switchTab('cierre')" id="nav-btn-cierre" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent">
-<i data-lucide="calculator" class="w-5 h-5 flex-shrink-0"></i>
-<span class="sidebar-text">Cierre de Caja</span>
-</button>
-</nav>
-</div>
-</aside>
-
-<!-- Main Content Block -->
-<div class="flex-1 min-w-0 space-y-8">
-
-<!-- Tab 1: PREVENTAS -->
-<div id="tab-view-preventas" class="space-y-8">
-
-<!-- Statistics Dashboard Row -->
-<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 mb-8">
-<!-- Total Revenue -->
-<div class="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-4">
-<div class="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20">
-<i data-lucide="dollar-sign" class="w-6 h-6"></i>
-</div>
-<div>
-<p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Ingreso Total</p>
-<h3 class="text-2xl font-bold text-white mt-1" id="stat-revenue">0.00 $</h3>
-</div>
-</div>
-
-<!-- Total Preventas -->
-<div class="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-4">
-<div class="p-3 bg-blue-500/10 text-blue-400 rounded-xl border border-blue-500/20">
-<i data-lucide="shopping-bag" class="w-6 h-6"></i>
-</div>
-<div>
-<p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Total Preventas</p>
-<h3 class="text-2xl font-bold text-white mt-1" id="stat-count">0</h3>
-</div>
+    async function doLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById

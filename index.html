@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tormer System — Ferre Tormer</title>
+  <title>Grupo Tormer</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -195,7 +195,7 @@
   <div id="login-screen" class="login-wrap">
     <div class="login-card">
       <div class="login-logo-box">
-        <img id="login-repo-logo" src="./logo-ferre-tormer.png" alt="Logo Ferre Tormer" onerror="handleLogoFallback(this)" />
+        <img id="login-repo-logo" src="./logoGrupo.png" alt="Logo Ferre Tormer" onerror="handleLogoFallback(this)" />
       </div>
 
       <div class="mode-switch">
@@ -482,7 +482,7 @@
     function saveCustomPerms() { localStorage.setItem("ts_custom_user_perms_v1", JSON.stringify(customUserPerms)); }
     function saveApiConfig() { localStorage.setItem("ts_api_cfg_v1", JSON.stringify(apiConfig)); }
 
-    const FALLBACK_LOGOS = ["./logo-ferre-tormer.png", "./logo.png", "./assets/logo.png", "./images/logo.png"];
+    const FALLBACK_LOGOS = ["./logoferre.png", "./logo.png", "./assets/logo.png", "./images/logo.png"];
     let fallbackIdx = 0;
 
     function handleLogoFallback(imgEl) {

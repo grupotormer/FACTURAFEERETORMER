@@ -133,15 +133,16 @@
 
   <!-- Main Container -->
   <div id="app-container" class="min-h-screen flex flex-col">
-
+    
     <!-- Top Navbar -->
     <header class="bg-primary-700 text-white shadow-md sticky top-0 z-40">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between h-16">
-
+          
           <!-- Logo & Brand -->
           <div class="flex items-center gap-3">
             <div class="bg-primary-800 p-1.5 rounded-xl border border-primary-600 flex items-center justify-center">
+              <!-- Render Logoferre.png at the top of the web page -->
               <img src="Logoferre.png" alt="Logo" class="w-10 h-10 object-contain">
             </div>
             <div>
@@ -158,9 +159,9 @@
 
           <!-- Quick action & Connection Status -->
           <div class="flex items-center gap-4">
-            <button id="btn-sync" onclick="runAutoSync()" class="flex items-center gap-2 bg-primary-600 hover:bg-primary-500 text-white px-3.5 py-2 rounded-lg border border-primary-500 text-sm font-medium transition-all shadow-inner" title="Sincronización automática cada 2s">
+            <button onclick="syncAppSheet()" class="flex items-center gap-2 bg-primary-600 hover:bg-primary-500 text-white px-3.5 py-2 rounded-lg border border-primary-500 text-sm font-medium transition-all shadow-inner" title="Sincronizar con AppSheet">
               <i data-lucide="refresh-cw" class="w-4 h-4" id="sync-icon"></i>
-              <span class="hidden md:inline">Auto-Sync (2s)</span>
+              <span class="hidden md:inline">Sincronizar</span>
             </button>
             <div class="h-6 w-px bg-primary-600 hidden sm:block"></div>
             <div class="items-center gap-2 text-sm text-primary-100 hidden sm:flex">
@@ -310,10 +311,6 @@
               <div class="lg:col-span-4 bg-slate-900/80 p-5 rounded-xl border border-slate-700/80 flex flex-col justify-between space-y-4">
                 <div class="space-y-3">
                   <h5 class="text-xs font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800 pb-2">Resumen de Arqueo</h5>
-                  <div class="flex justify-between text-xs text-slate-300">
-                    <span>Ventas del Sistema:</span>
-                    <span class="font-bold text-white" id="arqueo-ventas-sistema">0.00 $</span>
-                  </div>
                   <div class="flex justify-between items-center text-xs text-slate-300">
                     <span>Fondo Inicial (Base):</span>
                     <div class="flex items-center gap-1">
@@ -507,7 +504,7 @@
 
     <!-- Main Content Area -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-8">
-
+      
       <!-- Sidebar (no-print) -->
       <aside id="app-sidebar" class="w-full lg:w-80 flex-shrink-0 space-y-6 no-print transition-all duration-300">
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
@@ -556,70 +553,26 @@
         <!-- Tab 1: PREVENTAS -->
         <div id="tab-view-preventas" class="space-y-8">
 
-          <!-- Statistics Dashboard Row -->
-          <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+        <!-- Statistics Dashboard Row -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
 
-            <!-- Total Preventas -->
-            <div class="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-4">
-              <div class="p-3 bg-blue-500/10 text-blue-400 rounded-xl border border-blue-500/20">
-                <i data-lucide="shopping-bag" class="w-6 h-6"></i>
-              </div>
-              <div>
-                <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Total Preventas</p>
-                <h3 class="text-2xl font-bold text-white mt-1" id="stat-count">0</h3>
-              </div>
-            </div>
-
-          </section>
-
+        <!-- Total Preventas -->
+        <div class="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-xl flex items-center gap-4">
+          <div class="p-3 bg-blue-500/10 text-blue-400 rounded-xl border border-blue-500/20">
+            <i data-lucide="shopping-bag" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Total Preventas</p>
+            <h3 class="text-2xl font-bold text-white mt-1" id="stat-count">0</h3>
+          </div>
         </div>
-
+      </section>
+        </div>
       </div>
     </main>
   </div>
 
   <!-- Printable 80mm Ticket Container -->
   <div id="print-ticket-area"></div>
-
-  <!-- Sincronización silenciosa automática cada 2 segundos -->
-  <script>
-    let isAutoSyncRunning = false;
-    let autoSyncIntervalId = null;
-
-    async function runAutoSync() {
-      if (isAutoSyncRunning) return;
-      isAutoSyncRunning = true;
-
-      // Suprime temporalmente cualquier toast que dispare tu script principal
-      const originalShowToast = window.showToast;
-      window.showToast = () => {};
-
-      try {
-        if (typeof fetchInitialData === 'function') {
-          await fetchInitialData();
-        } else if (typeof syncAppSheet === 'function') {
-          await syncAppSheet();
-        }
-      } catch (_) {
-        // Silencioso
-      } finally {
-        if (originalShowToast) {
-          window.showToast = originalShowToast;
-        }
-        isAutoSyncRunning = false;
-      }
-    }
-
-    function startAutoSyncEvery2Seconds() {
-      if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
-      runAutoSync();
-      autoSyncIntervalId = setInterval(runAutoSync, 2000);
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      if (window.lucide) lucide.createIcons();
-      startAutoSyncEvery2Seconds();
-    });
-  </script>
 </body>
 </html>

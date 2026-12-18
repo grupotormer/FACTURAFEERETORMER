@@ -767,6 +767,7 @@
                   PRECIO: parseFloat(d.PRECIO) || 0,
                   UNMED: d.UNMED || "PZA",
                   IMPUESTO: parseFloat(d.IMPUESTO) || IVA_RATE,
+                  RequiereFactura: d.RequiereFactura || "NO",
                 });
               });
             }
@@ -1597,9 +1598,18 @@
             </div>
           </div>
 
-          <div class="grid-2">
+          <div class="grid-3">
             <div><label>Teléfono</label><input id="pv-tel" value="${escapeAttr(pv.Telefono || "")}" placeholder="Teléfono del cliente" /></div>
             <div><label>Notas</label><input id="pv-notas" value="${escapeAttr(pv.Notas || "")}" placeholder="Observaciones opcionales" /></div>
+            <div>
+              <label>Requiere Factura</label>
+              <select id="pv-req-factura">
+                ${["NO", "SI"].map(opt => {
+                  const cur = String(pv.RequiereFactura || pv.items?.[0]?.RequiereFactura || "NO").toUpperCase();
+                  return `<option value="${opt}" ${cur === opt ? "selected" : ""}>${opt}</option>`;
+                }).join("")}
+              </select>
+            </div>
           </div>
 
           <div class="row between" style="margin:8px 0;">
@@ -1733,6 +1743,7 @@
       });
       const precioSinIva = subtotal - iva;
 
+      const reqFactura = (document.getElementById("pv-req-factura")?.value || "NO").trim() || "NO";
       const cleanItems = items.map(({ _isNew, ...rest }) => rest);
       const record = {
         IDTransacion: txId,
@@ -1743,6 +1754,7 @@
         FormaDePago: document.getElementById("pv-pago").value,
         Sucursal: document.getElementById("pv-sucursal").value.trim(),
         Notas: document.getElementById("pv-notas").value.trim(),
+        RequiereFactura: reqFactura,
         Estado: editIdx !== null ? db.preventas[editIdx].Estado : "Completado",
         UsuarioID: session.user.UsuarioID,
         UsuarioNombre: session.user.UsuarioNombre,
@@ -1768,6 +1780,7 @@
           NombreDelCliente: record.NombreDelCliente,
           FechaYHora: record.FECHA,
           TotalPreventaCount: String(record.total.toFixed(2)),
+          RequiereFactura: reqFactura,
           UNMED: it.UNMED || "PZA",
           UsuarioID: record.UsuarioID,
           UsuarioNombre: record.UsuarioNombre,
@@ -1800,14 +1813,21 @@
           flash(isLiveEnabled() ? `Preventa ${record.IDTransacion} actualizada en AppSheet.` : `Preventa ${record.IDTransacion} actualizada localmente.`);
         } else {
           if (isLiveEnabled()) {
-            await syncAdd("Preventa", [{
+            const pvIdEl = document.getElementById("pv-id");
+            const headerPayload = {
               IDTransacion: record.IDTransacion, FECHA: record.FECHA, IDCliente: record.IDCliente,
               NombreDelCliente: record.NombreDelCliente, FormaDePago: record.FormaDePago,
               Sucursal: record.Sucursal, Notas: record.Notas, Estado: record.Estado,
               UsuarioID: record.UsuarioID, UsuarioNombre: record.UsuarioNombre,
               subtotal: record.subtotal, impuesto: record.Iva, total: record.total,
               PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
-            }]);
+            };
+            if (pvIdEl?.dataset?.headerSynced === "1") {
+              await syncEdit("Preventa", [headerPayload]);
+            } else {
+              await syncAdd("Preventa", [headerPayload]);
+              if (pvIdEl?.dataset) pvIdEl.dataset.headerSynced = "1";
+            }
             const detRows = items.map(buildDetRow);
             if (detRows.length) await syncAdd("DETALLE_PREVENTA", detRows);
             await syncEdit("Preventa", [{
@@ -2067,6 +2087,7 @@
                 NombreDelCliente: negRecord.NombreDelCliente,
                 FechaYHora: negRecord.FECHA,
                 TotalPreventaCount: String(negRecord.total.toFixed(2)),
+                RequiereFactura: "NO",
                 UNMED: it.UNMED || "PZA",
                 UsuarioID: negRecord.UsuarioID,
                 UsuarioNombre: negRecord.UsuarioNombre,

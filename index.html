@@ -196,11 +196,16 @@
       .line-row { grid-template-columns: 1fr 1fr; }
     }
 
+    .instant-print-zone { display: none; }
+
     @media print {
       body * { visibility: hidden !important; }
-      #print-ticket-zone, #print-ticket-zone * { visibility: visible !important; }
-      #print-ticket-zone {
-        position: fixed; left: 0; top: 0; width: 80mm; margin: 0; padding: 0; border: none;
+      #print-ticket-zone, #print-ticket-zone *,
+      #instant-print-zone:not(:empty), #instant-print-zone:not(:empty) * { visibility: visible !important; }
+      #print-ticket-zone,
+      #instant-print-zone:not(:empty) {
+        display: block !important;
+        position: fixed; left: 0; top: 0; width: 80mm; margin: 0; padding: 0; border: none; background: #fff;
       }
     }
   </style>
@@ -316,6 +321,9 @@
   <div id="modal-backdrop" class="modal-backdrop hidden" onclick="backdropClose(event)">
     <div id="modal-box" class="modal-box" onclick="event.stopPropagation()"></div>
   </div>
+
+  <!-- ZONA DE IMPRESIÓN RÁPIDA (SOLO VISIBLE AL IMPRIMIR) -->
+  <div id="instant-print-zone" class="instant-print-zone"></div>
 
   <script>
     const IVA_RATE = 0.13;
@@ -1374,6 +1382,11 @@
       const rowsHtml = filtered.map(pv => {
         const estado = pv.Estado || "Completado";
         const badgeCls = estado === "Anulado" ? "badge-off" : (estado === "Anulación Pendiente" ? "badge-warn" : "badge-ok");
+        const syncBadge = pv._syncStatus === "syncing"
+          ? `<span class="badge badge-info" style="margin-left:4px;">Sincronizando...</span>`
+          : (pv._syncStatus === "error"
+              ? `<span class="badge badge-off" style="margin-left:4px;" title="${escapeAttr(pv._syncError || "Error AppSheet")}">Pendiente AppSheet</span>`
+              : "");
         const canEdit = estado !== "Anulado";
         const canCancel = estado !== "Anulado" && estado !== "Anulación Pendiente";
         const safeId = escapeAttr(pv.IDTransacion);
@@ -1384,10 +1397,11 @@
             <td>${escapeHtml(pv.NombreDelCliente)}</td>
             <td>${escapeHtml(pv.FormaDePago || "Efectivo")}</td>
             <td>$${Number(pv.total ?? pv.subtotal ?? 0).toFixed(2)}</td>
-            <td><span class="badge ${badgeCls}">${escapeHtml(estado)}</span></td>
+            <td><span class="badge ${badgeCls}">${escapeHtml(estado)}</span>${syncBadge}</td>
             <td>
               <div class="row">
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openTicketModalById(this.dataset.id)">Ticket</button>
+                ${pv._syncStatus === "error" ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="retryPreventaSyncById(this.dataset.id)">↻ Reintentar</button>` : ""}
                 ${canEdit ? `<button type="button" class="secondary sm" data-id="${safeId}" onclick="openPreventaModalById(this.dataset.id)">Editar</button>` : ""}
                 ${canCancel ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="openAnularTicketModalById(this.dataset.id)">Anular</button>` : ""}
               </div>
@@ -1623,11 +1637,15 @@
             <div class="row between" style="margin-top:4px;"><span>Precio sin IVA:</span><strong id="pv-sum-neto">$0.00</strong></div>
             <div class="row between" style="margin-top:4px;"><span>IVA desglosado:</span><strong id="pv-sum-iva">$0.00</strong></div>
           </div>
+          <label class="row" style="gap:8px;margin:10px 0 4px;cursor:pointer;">
+            <input id="pv-auto-print" type="checkbox" ${!isEdit ? "checked" : ""} style="width:auto;margin:0;" />
+            <span>Imprimir ticket inmediatamente antes de guardar en AppSheet</span>
+          </label>
           <div id="pv-form-err" class="err"></div>
 
           <div class="row" style="justify-content:flex-end;margin-top:14px;">
             <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
-            <button type="submit">${isEdit ? "Guardar cambios" : "Guardar Preventa"}</button>
+            <button type="submit">${isEdit ? "Guardar cambios" : "Imprimir y Guardar"}</button>
           </div>
         </form>
       `);
@@ -1787,69 +1805,141 @@
         };
       };
 
-      const submitBtn = e?.target?.querySelector ? e.target.querySelector('button[type="submit"]') : null;
-      const origBtnText = submitBtn ? submitBtn.textContent : "";
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = isLiveEnabled() ? "Guardando en AppSheet..." : "Guardando...";
+      const shouldAutoPrint = Boolean(document.getElementById("pv-auto-print")?.checked);
+      const isEditMode = editIdx !== null;
+      const liveApi = isLiveEnabled();
+      record._syncStatus = liveApi ? "syncing" : "synced";
+      record._syncError = "";
+      record._headerSynced = isEditMode;
+
+      // 1. Guardar localmente de inmediato para mostrar y poder imprimir al instante
+      if (isEditMode) {
+        db.preventas[editIdx] = record;
+      } else {
+        db.preventas.unshift(record);
+      }
+      saveDb();
+
+      // 2. Cerrar modal y refrescar vista antes de imprimir para no bloquear al usuario
+      closeModal();
+      if (activeModule === "preventas") renderCurrentView();
+
+      // 3. Imprimir ticket ANTES de esperar la respuesta de AppSheet
+      if (shouldAutoPrint) {
+        printTicketImmediate(record);
       }
 
-      try {
-        if (editIdx !== null) {
-          if (isLiveEnabled()) {
-            const existingDetRows = items.filter(it => !it._isNew).map(buildDetRow);
-            const newDetRows = items.filter(it => it._isNew).map(buildDetRow);
-            if (existingDetRows.length) await syncEdit("DETALLE_PREVENTA", existingDetRows);
-            if (newDetRows.length) await syncAdd("DETALLE_PREVENTA", newDetRows);
-            await syncEdit("Preventa", [{
-              IDTransacion: record.IDTransacion, FECHA: record.FECHA, IDCliente: record.IDCliente,
-              NombreDelCliente: record.NombreDelCliente, FormaDePago: record.FormaDePago,
-              Sucursal: record.Sucursal, Notas: record.Notas, subtotal: record.subtotal,
-              impuesto: record.Iva, total: record.total, PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
-            }]);
-          }
-          db.preventas[editIdx] = record;
-          saveDb();
-          flash(isLiveEnabled() ? `Preventa ${record.IDTransacion} actualizada en AppSheet.` : `Preventa ${record.IDTransacion} actualizada localmente.`);
-        } else {
-          if (isLiveEnabled()) {
-            const pvIdEl = document.getElementById("pv-id");
-            const headerPayload = {
-              IDTransacion: record.IDTransacion, FECHA: record.FECHA, IDCliente: record.IDCliente,
-              NombreDelCliente: record.NombreDelCliente, FormaDePago: record.FormaDePago,
-              Sucursal: record.Sucursal, Notas: record.Notas, Estado: record.Estado,
-              UsuarioID: record.UsuarioID, UsuarioNombre: record.UsuarioNombre,
-              subtotal: record.subtotal, impuesto: record.Iva, total: record.total,
-              PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
-            };
-            if (pvIdEl?.dataset?.headerSynced === "1") {
-              await syncEdit("Preventa", [headerPayload]);
-            } else {
-              await syncAdd("Preventa", [headerPayload]);
-              if (pvIdEl?.dataset) pvIdEl.dataset.headerSynced = "1";
-            }
-            const detRows = items.map(buildDetRow);
-            if (detRows.length) await syncAdd("DETALLE_PREVENTA", detRows);
-            await syncEdit("Preventa", [{
-              IDTransacion: record.IDTransacion, subtotal: record.subtotal,
-              impuesto: record.Iva, total: record.total, PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
-            }]).catch(() => {});
-          }
-          db.preventas.unshift(record);
-          saveDb();
-          flash(isLiveEnabled() ? `Preventa ${record.IDTransacion} creada y sincronizada con AppSheet.` : `Preventa ${record.IDTransacion} guardada localmente (sin API activa).`);
-        }
-        closeModal();
-        renderCurrentView();
-      } catch (err) {
-        errEl.textContent = `Error al sincronizar con AppSheet: ${err.message}. Verifica tu conexión y vuelve a intentar.`;
-        flash(`Error al guardar en AppSheet: ${err.message}`, "err");
-      } finally {
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = origBtnText;
-        }
+      if (!liveApi) {
+        flash(isEditMode
+          ? `Preventa ${record.IDTransacion} actualizada localmente.`
+          : `Preventa ${record.IDTransacion} guardada localmente (sin API activa).`);
+        return;
       }
+
+      flash(shouldAutoPrint
+        ? `Ticket ${record.IDTransacion} enviado a impresión. Guardando en AppSheet en segundo plano...`
+        : `Guardando preventa ${record.IDTransacion} en AppSheet...`);
+
+      // 4. Sincronizar con AppSheet en segundo plano sin frenar la impresión
+      await syncPreventaToAppSheet(record, items, isEditMode, buildDetRow);
+    }
+
+    async function syncPreventaToAppSheet(record, items, isEditMode, buildDetRow) {
+      const target = db.preventas.find(p => String(p.IDTransacion) === String(record.IDTransacion)) || record;
+      const reqFactura = target.RequiereFactura || "NO";
+      const detRowBuilder = buildDetRow || ((it) => {
+        const rate = it.IMPUESTO ?? IVA_RATE;
+        const lineTotal = it.CANTIDAD * it.PRECIO;
+        const lineTax = (1 + rate) > 0 ? (lineTotal - (lineTotal / (1 + rate))) : 0;
+        return {
+          IDDETALLE: it.IDDETALLE,
+          IDTransaccion: target.IDTransacion,
+          CANTIDAD: String(it.CANTIDAD),
+          ARTICULO: it.ARTICULO,
+          PRECIO: String(it.PRECIO),
+          IMPUESTO: String(lineTax.toFixed(4)),
+          "TOTAL LINEA": String(lineTotal.toFixed(2)),
+          TextoBreve: it.TextoBreve,
+          PRECIOSS: String(it.PRECIO),
+          CambioDePrecio: "0",
+          Cliente: target.IDCliente,
+          NombreDelCliente: target.NombreDelCliente,
+          FechaYHora: target.FECHA,
+          TotalPreventaCount: String(Number(target.total || 0).toFixed(2)),
+          RequiereFactura: reqFactura,
+          UNMED: it.UNMED || "PZA",
+          UsuarioID: target.UsuarioID,
+          UsuarioNombre: target.UsuarioNombre,
+        };
+      });
+
+      try {
+        if (isEditMode) {
+          const existingDetRows = items.filter(it => !it._isNew).map(detRowBuilder);
+          const newDetRows = items.filter(it => it._isNew).map(detRowBuilder);
+          if (existingDetRows.length) await syncEdit("DETALLE_PREVENTA", existingDetRows);
+          if (newDetRows.length) await syncAdd("DETALLE_PREVENTA", newDetRows);
+          await syncEdit("Preventa", [{
+            IDTransacion: target.IDTransacion, FECHA: target.FECHA, IDCliente: target.IDCliente,
+            NombreDelCliente: target.NombreDelCliente, FormaDePago: target.FormaDePago,
+            Sucursal: target.Sucursal, Notas: target.Notas, subtotal: target.subtotal,
+            impuesto: target.Iva, total: target.total, PrecioSinIva: target.PrecioSinIva, Iva: target.Iva,
+          }]);
+          target._syncStatus = "synced";
+          target._syncError = "";
+          target._headerSynced = true;
+          saveDb();
+          if (activeModule === "preventas") renderCurrentView();
+          flash(`Preventa ${target.IDTransacion} actualizada en AppSheet.`);
+        } else {
+          const headerPayload = {
+            IDTransacion: target.IDTransacion, FECHA: target.FECHA, IDCliente: target.IDCliente,
+            NombreDelCliente: target.NombreDelCliente, FormaDePago: target.FormaDePago,
+            Sucursal: target.Sucursal, Notas: target.Notas, Estado: target.Estado,
+            UsuarioID: target.UsuarioID, UsuarioNombre: target.UsuarioNombre,
+            subtotal: target.subtotal, impuesto: target.Iva, total: target.total,
+            PrecioSinIva: target.PrecioSinIva, Iva: target.Iva,
+          };
+          if (target._headerSynced) {
+            await syncEdit("Preventa", [headerPayload]);
+          } else {
+            await syncAdd("Preventa", [headerPayload]);
+            target._headerSynced = true;
+          }
+          const detRows = items.map(detRowBuilder);
+          if (detRows.length) await syncAdd("DETALLE_PREVENTA", detRows);
+          await syncEdit("Preventa", [{
+            IDTransacion: target.IDTransacion, subtotal: target.subtotal,
+            impuesto: target.Iva, total: target.total, PrecioSinIva: target.PrecioSinIva, Iva: target.Iva,
+          }]).catch(() => {});
+          target._syncStatus = "synced";
+          target._syncError = "";
+          saveDb();
+          if (activeModule === "preventas") renderCurrentView();
+          flash(`Preventa ${target.IDTransacion} guardada y sincronizada con AppSheet.`);
+        }
+      } catch (err) {
+        target._syncStatus = "error";
+        target._syncError = err.message;
+        saveDb();
+        if (activeModule === "preventas") renderCurrentView();
+        flash(`Ticket ${target.IDTransacion} impreso/local, pero falló AppSheet: ${err.message}`, "err");
+      }
+    }
+
+    async function retryPreventaSyncById(txId) {
+      if (!isLiveEnabled()) {
+        flash("Activa la API en vivo de AppSheet para sincronizar.", "err");
+        return;
+      }
+      const pv = db.preventas.find(p => String(p.IDTransacion) === String(txId));
+      if (!pv) return;
+      pv._syncStatus = "syncing";
+      pv._syncError = "";
+      saveDb();
+      renderCurrentView();
+      const items = (pv.items || []).map(it => ({ ...it, _isNew: !pv._headerSynced }));
+      await syncPreventaToAppSheet(pv, items, false);
     }
 
     function getGerenteAndAdminUsers() {
@@ -2217,14 +2307,7 @@
       flash(`Solicitud ${reqId} rechazada.`);
     }
 
-    function openTicketModalById(txId) {
-      const idx = db.preventas.findIndex(p => String(p.IDTransacion) === String(txId));
-      if (idx >= 0) openTicketModal(idx);
-    }
-
-    function openTicketModal(pvIdx) {
-      const pv = db.preventas[pvIdx];
-      if (!pv) return;
+    function buildTicketPaperHtml(pv) {
       const total = Number(pv.total ?? pv.subtotal ?? 0);
       const iva = Number(pv.Iva ?? (total - total / (1 + IVA_RATE)));
       const itemsHtml = (pv.items || []).map(it => {
@@ -2241,6 +2324,63 @@
       const taxMeta = [empresaInfo.nit, empresaInfo.nrc].filter(Boolean).join(" | ");
       const contactMeta = [empresaInfo.telefono, empresaInfo.correo].filter(Boolean).join(" | ");
 
+      return `
+        <div class="ticket-paper">
+          <img class="ticket-logo" src="${escapeAttr(getRepoLogoSrc())}" alt="Logo" onerror="handleLogoFallback(this)" />
+          ${empresaInfo.slogan ? `<div class="ticket-center" style="font-style:italic;font-size:10.5px;">${escapeHtml(empresaInfo.slogan)}</div>` : ""}
+          <div class="ticket-center" style="font-weight:700;margin-top:4px;">${escapeHtml(empresaInfo.nombre || "Ferre Tormer")}</div>
+          ${taxMeta ? `<div class="ticket-center" style="font-size:10px;">${escapeHtml(taxMeta)}</div>` : ""}
+          ${empresaInfo.actividad ? `<div class="ticket-center" style="font-size:9.5px;">${escapeHtml(empresaInfo.actividad)}</div>` : ""}
+          ${contactMeta ? `<div class="ticket-center" style="font-size:10px;">${escapeHtml(contactMeta)}</div>` : ""}
+          <div class="ticket-hr"></div>
+          <div>FECHA: ${escapeHtml(pv.FECHA)}</div>
+          <div>TICKET: #${escapeHtml(pv.IDTransacion)}</div>
+          <div>SUCURSAL: ${escapeHtml(pv.Sucursal || "—")}</div>
+          <div>CLIENTE: ${escapeHtml(pv.NombreDelCliente)}</div>
+          ${pv.Telefono ? `<div>TELF: ${escapeHtml(pv.Telefono)}</div>` : ""}
+          <div>PAGO: ${escapeHtml(pv.FormaDePago || "Efectivo")} | ESTADO: ${escapeHtml(pv.Estado || "Completado")}</div>
+          <div class="ticket-hr"></div>
+          <div class="ticket-item-top" style="margin-bottom:5px;"><span>CONCEPTO</span><span>TOTAL</span></div>
+          ${itemsHtml || `<div class="ticket-item-sub">Sin detalle de artículos.</div>`}
+          <div class="ticket-hr"></div>
+          <div class="ticket-item-top" style="font-weight:400;"><span>IVA INCLUIDO:</span><span>$${iva.toFixed(2)}</span></div>
+          <div class="ticket-total"><span>TOTAL:</span><span>$${total.toFixed(2)}</span></div>
+          <div class="ticket-hr"></div>
+          <div class="ticket-center" style="font-weight:700;margin-top:6px;">${escapeHtml(empresaInfo.pie1 || "¡GRACIAS POR SU PREFERENCIA!")}</div>
+          <div class="ticket-center" style="font-size:9.5px;color:#4b5563;margin-top:2px;">${escapeHtml(empresaInfo.pie2 || "")}</div>
+          <img class="ticket-qr" src="${escapeAttr(getQrImageUrl(getStoreUrl()))}" alt="QR Tienda" onerror="this.classList.add('hidden')" />
+          <div class="ticket-center" style="font-size:10px;font-weight:700;">${escapeHtml(getStoreUrl().replace(/^https?:\/\//, ""))}</div>
+        </div>
+      `;
+    }
+
+    function printTicketImmediate(pv) {
+      if (!pv) return;
+      const zone = document.getElementById("instant-print-zone");
+      if (!zone) return;
+      zone.innerHTML = buildTicketPaperHtml(pv);
+      if (typeof zone.offsetHeight === "number") void zone.offsetHeight;
+      if (typeof window.print === "function") {
+        window.print();
+      }
+    }
+
+    window.addEventListener("afterprint", () => {
+      const zone = document.getElementById("instant-print-zone");
+      if (zone) zone.innerHTML = "";
+    });
+
+    function openTicketModalById(txId) {
+      const idx = db.preventas.findIndex(p => String(p.IDTransacion) === String(txId));
+      if (idx >= 0) openTicketModal(idx);
+    }
+
+    function openTicketModal(pvIdx) {
+      const pv = db.preventas[pvIdx];
+      if (!pv) return;
+      const instantZone = document.getElementById("instant-print-zone");
+      if (instantZone) instantZone.innerHTML = "";
+
       openModal(`
         <div class="row between" style="margin-bottom:12px;">
           <h3 style="margin:0;">Ticket 80mm — ${escapeHtml(pv.IDTransacion)}</h3>
@@ -2250,32 +2390,7 @@
           </div>
         </div>
         <div id="print-ticket-zone">
-          <div class="ticket-paper">
-            <img class="ticket-logo" src="${escapeAttr(getRepoLogoSrc())}" alt="Logo" onerror="handleLogoFallback(this)" />
-            ${empresaInfo.slogan ? `<div class="ticket-center" style="font-style:italic;font-size:10.5px;">${escapeHtml(empresaInfo.slogan)}</div>` : ""}
-            <div class="ticket-center" style="font-weight:700;margin-top:4px;">${escapeHtml(empresaInfo.nombre || "Ferre Tormer")}</div>
-            ${taxMeta ? `<div class="ticket-center" style="font-size:10px;">${escapeHtml(taxMeta)}</div>` : ""}
-            ${empresaInfo.actividad ? `<div class="ticket-center" style="font-size:9.5px;">${escapeHtml(empresaInfo.actividad)}</div>` : ""}
-            ${contactMeta ? `<div class="ticket-center" style="font-size:10px;">${escapeHtml(contactMeta)}</div>` : ""}
-            <div class="ticket-hr"></div>
-            <div>FECHA: ${escapeHtml(pv.FECHA)}</div>
-            <div>TICKET: #${escapeHtml(pv.IDTransacion)}</div>
-            <div>SUCURSAL: ${escapeHtml(pv.Sucursal || "—")}</div>
-            <div>CLIENTE: ${escapeHtml(pv.NombreDelCliente)}</div>
-            ${pv.Telefono ? `<div>TELF: ${escapeHtml(pv.Telefono)}</div>` : ""}
-            <div>PAGO: ${escapeHtml(pv.FormaDePago || "Efectivo")} | ESTADO: ${escapeHtml(pv.Estado || "Completado")}</div>
-            <div class="ticket-hr"></div>
-            <div class="ticket-item-top" style="margin-bottom:5px;"><span>CONCEPTO</span><span>TOTAL</span></div>
-            ${itemsHtml || `<div class="ticket-item-sub">Sin detalle de artículos.</div>`}
-            <div class="ticket-hr"></div>
-            <div class="ticket-item-top" style="font-weight:400;"><span>IVA INCLUIDO:</span><span>$${iva.toFixed(2)}</span></div>
-            <div class="ticket-total"><span>TOTAL:</span><span>$${total.toFixed(2)}</span></div>
-            <div class="ticket-hr"></div>
-            <div class="ticket-center" style="font-weight:700;margin-top:6px;">${escapeHtml(empresaInfo.pie1 || "¡GRACIAS POR SU PREFERENCIA!")}</div>
-            <div class="ticket-center" style="font-size:9.5px;color:#4b5563;margin-top:2px;">${escapeHtml(empresaInfo.pie2 || "")}</div>
-            <img class="ticket-qr" src="${escapeAttr(getQrImageUrl(getStoreUrl()))}" alt="QR Tienda" onerror="this.classList.add('hidden')" />
-            <div class="ticket-center" style="font-size:10px;font-weight:700;">${escapeHtml(getStoreUrl().replace(/^https?:\/\//, ""))}</div>
-          </div>
+          ${buildTicketPaperHtml(pv)}
         </div>
       `);
     }

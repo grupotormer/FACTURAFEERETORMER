@@ -1192,35 +1192,95 @@
       `;
     }
 
-    function buildClienteOptions(selectedId = "", fallbackName = "") {
-      const opts = db.clientes.map(c => {
+    function rankAndFilterItems(items, query, getFields) {
+      const q = String(query || "").trim().toLowerCase();
+      if (!q) return items;
+      const starts = [];
+      const contains = [];
+      items.forEach(item => {
+        const fields = getFields(item).map(v => String(v ?? "").toLowerCase());
+        if (fields.some(f => f.startsWith(q))) {
+          starts.push(item);
+        } else if (fields.some(f => f.includes(q))) {
+          contains.push(item);
+        }
+      });
+      return starts.concat(contains);
+    }
+
+    function buildClienteOptions(selectedId = "", fallbackName = "", query = "") {
+      const q = String(query || "").trim();
+      const filtered = rankAndFilterItems(db.clientes, q, c => [c.NombreCliente, c.IDCliente, c.NIT]);
+      const opts = filtered.map(c => {
         const sel = String(c.IDCliente) === String(selectedId) || String(c.NombreCliente) === String(selectedId) ? "selected" : "";
         return `<option value="${escapeAttr(c.IDCliente)}" data-nombre="${escapeAttr(c.NombreCliente)}" data-tel="${escapeAttr(c.Telefono || "")}" data-dir="${escapeAttr(c.Direccion || "")}" data-pago="${escapeAttr(c.FormaDePago || "Efectivo")}" ${sel}>${escapeHtml(c.NombreCliente)} (${escapeHtml(c.IDCliente)})</option>`;
       });
       const exists = db.clientes.some(c => String(c.IDCliente) === String(selectedId));
-      if (selectedId && !exists) {
+      if (!q && selectedId && !exists) {
         opts.unshift(`<option value="${escapeAttr(selectedId)}" data-nombre="${escapeAttr(fallbackName || selectedId)}" selected>${escapeHtml(fallbackName || selectedId)} (${escapeHtml(selectedId)})</option>`);
       }
       if (!opts.length) {
-        return `<option value="">-- Agrega un cliente en el módulo Clientes --</option>`;
+        return q
+          ? `<option value="">-- Sin coincidencias para "${escapeHtml(q)}" --</option>`
+          : `<option value="">-- Agrega un cliente en el módulo Clientes --</option>`;
       }
       return opts.join("");
     }
 
-    function buildProductoOptions(selectedId = "", fallbackDesc = "", fallbackPrice = 0, fallbackUnmed = "PZA") {
-      const opts = db.costos.map(p => {
+    function buildProductoOptions(selectedId = "", fallbackDesc = "", fallbackPrice = 0, fallbackUnmed = "PZA", query = "") {
+      const q = String(query || "").trim();
+      const filtered = rankAndFilterItems(db.costos, q, p => [p.TextoBreve, p.IDProducto, p.Categoria, p.Marca]);
+      const opts = filtered.map(p => {
         const precio = getProductSellPrice(p);
         const sel = String(p.IDProducto) === String(selectedId) ? "selected" : "";
         return `<option value="${escapeAttr(p.IDProducto)}" data-desc="${escapeAttr(p.TextoBreve)}" data-precio="${precio}" data-unmed="${escapeAttr(p.UnidadMD || "PZA")}" ${sel}>${escapeHtml(p.IDProducto)} — ${escapeHtml(p.TextoBreve)} ($${precio.toFixed(2)})</option>`;
       });
       const exists = db.costos.some(p => String(p.IDProducto) === String(selectedId));
-      if (selectedId && !exists) {
+      if (!q && selectedId && !exists) {
         opts.unshift(`<option value="${escapeAttr(selectedId)}" data-desc="${escapeAttr(fallbackDesc || selectedId)}" data-precio="${Number(fallbackPrice || 0)}" data-unmed="${escapeAttr(fallbackUnmed || "PZA")}" selected>${escapeHtml(selectedId)} — ${escapeHtml(fallbackDesc || "Producto")}</option>`);
       }
       if (!opts.length) {
-        return `<option value="">-- Agrega productos en el módulo Costos --</option>`;
+        return q
+          ? `<option value="">-- Sin coincidencias para "${escapeHtml(q)}" --</option>`
+          : `<option value="">-- Agrega productos en el módulo Costos --</option>`;
       }
       return opts.join("");
+    }
+
+    function buildProveedorOptions(selectedId = "", fallbackName = "", query = "") {
+      const q = String(query || "").trim();
+      const filtered = rankAndFilterItems(db.proveedores, q, pr => [pr.NombreProveedor, pr.IDProveedro]);
+      const opts = filtered.map(pr => {
+        const sel = String(pr.IDProveedro) === String(selectedId) ? "selected" : "";
+        return `<option value="${escapeAttr(pr.IDProveedro)}" data-nombre="${escapeAttr(pr.NombreProveedor)}" ${sel}>${escapeHtml(pr.NombreProveedor)} (${escapeHtml(pr.IDProveedro)})</option>`;
+      });
+      const exists = db.proveedores.some(pr => String(pr.IDProveedro) === String(selectedId));
+      if (!q && selectedId && !exists) {
+        opts.unshift(`<option value="${escapeAttr(selectedId)}" data-nombre="${escapeAttr(fallbackName || selectedId)}" selected>${escapeHtml(fallbackName || selectedId)} (${escapeHtml(selectedId)})</option>`);
+      }
+      if (!opts.length) {
+        return q
+          ? `<option value="">-- Sin coincidencias para "${escapeHtml(q)}" --</option>`
+          : `<option value="">-- Agrega un proveedor en el módulo Proveedores --</option>`;
+      }
+      return opts.join("");
+    }
+
+    function filterComboSelect(inputEl, kind) {
+      const sel = inputEl?.parentElement?.querySelector("select");
+      if (!sel || sel.disabled) return;
+      const prevVal = sel.value;
+      const q = inputEl.value || "";
+      if (kind === "cliente") {
+        sel.innerHTML = buildClienteOptions(prevVal, "", q);
+      } else if (kind === "producto") {
+        sel.innerHTML = buildProductoOptions(prevVal, "", 0, "PZA", q);
+      } else if (kind === "proveedor") {
+        sel.innerHTML = buildProveedorOptions(prevVal, "", q);
+      }
+      if (sel.value !== prevVal) {
+        sel.dispatchEvent(new Event("change"));
+      }
     }
 
     function openPreventaModalById(txId) {
@@ -1267,6 +1327,7 @@
         <div class="line-row" data-line="${i}" data-det-id="${escapeAttr(it.IDDETALLE || "")}">
           <div>
             <label>Producto (Costos)</label>
+            <input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" ${isEdit && it.IDDETALLE ? "disabled" : ""} />
             <select class="pv-prod" onchange="onPreventaProdChange(this, ${Boolean(isEdit && it.IDDETALLE)})" ${isEdit && it.IDDETALLE ? "disabled" : ""}>
               ${buildProductoOptions(it.ARTICULO, it.TextoBreve, it.PRECIO, it.UNMED)}
             </select>
@@ -1305,6 +1366,7 @@
           <div class="grid-3">
             <div>
               <label>Cliente (Tabla CLIENTES)</label>
+              <input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar cliente o NIT..." oninput="filterComboSelect(this, 'cliente')" ${isEdit ? "disabled" : ""} />
               <select id="pv-cliente-sel" onchange="onPreventaClienteChange()" ${isEdit ? "disabled" : ""}>
                 ${buildClienteOptions(pv.IDCliente, pv.NombreDelCliente)}
               </select>
@@ -1385,7 +1447,7 @@
       div.className = "line-row";
       div.dataset.line = idx;
       div.innerHTML = `
-        <div><label>Producto (Costos)</label><select class="pv-prod" onchange="onPreventaProdChange(this, false)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
+        <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="pv-prod" onchange="onPreventaProdChange(this, false)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
         <div><label>Descripción</label><input class="pv-desc" value="${escapeAttr(p0.TextoBreve || "")}" readonly /></div>
         <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="pv-cant" value="1" oninput="recalcPreventaModal()" /></div>
         <div><label>Precio</label><input type="number" step="0.01" min="0" required class="pv-precio" value="${precio0.toFixed(2)}" oninput="recalcPreventaModal()" /></div>
@@ -2033,7 +2095,7 @@
 
       const linesHtml = safeItems.map(it => `
         <div class="line-row" data-det-id="${escapeAttr(it.IDDETALLE || "")}">
-          <div><label>Producto (Costos)</label><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(it.ARTICULO || "", it.TextoBreve, it.PRECIO, it.UNMED)}</select></div>
+          <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(it.ARTICULO || "", it.TextoBreve, it.PRECIO, it.UNMED)}</select></div>
           <div><label>Texto Breve</label><input class="cot-desc" value="${escapeAttr(it.TextoBreve || "")}" placeholder="Descripción" /></div>
           <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cot-cant" value="${Number(it.CANTIDAD || 1)}" oninput="recalcCotModal()" /></div>
           <div><label>Precio Unidad</label><input type="number" step="0.01" min="0" required class="cot-precio" value="${Number(it.PRECIO || 0).toFixed(2)}" oninput="recalcCotModal()" /></div>
@@ -2051,7 +2113,7 @@
             <div><label>Sucursal</label><input id="cot-sucursal" value="${escapeAttr(cot.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
           </div>
           <div class="grid-3">
-            <div><label>Cliente (Tabla CLIENTES)</label><select id="cot-cliente-sel" onchange="onCotClienteChange()">${buildClienteOptions(cot.IDcliente || cot.IDCliente || "", cot.NombreDelCliente)}</select></div>
+            <div><label>Cliente (Tabla CLIENTES)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar cliente o NIT..." oninput="filterComboSelect(this, 'cliente')" /><select id="cot-cliente-sel" onchange="onCotClienteChange()">${buildClienteOptions(cot.IDcliente || cot.IDCliente || "", cot.NombreDelCliente)}</select></div>
             <div><label>Teléfono</label><input id="cot-tel" value="${escapeAttr(cot.Telefono || "")}" placeholder="Teléfono" /></div>
             <div><label>Email</label><input id="cot-email" value="${escapeAttr(cot.Email || "")}" placeholder="correo@ejemplo.com" /></div>
           </div>
@@ -2103,7 +2165,7 @@
       const div = document.createElement("div");
       div.className = "line-row";
       div.innerHTML = `
-        <div><label>Producto (Costos)</label><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
+        <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
         <div><label>Texto Breve</label><input class="cot-desc" value="${escapeAttr(p0.TextoBreve || "")}" placeholder="Descripción" /></div>
         <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cot-cant" value="1" oninput="recalcCotModal()" /></div>
         <div><label>Precio Unidad</label><input type="number" step="0.01" min="0" required class="cot-precio" value="${precio0.toFixed(2)}" oninput="recalcCotModal()" /></div>
@@ -2721,21 +2783,10 @@
         items: [{ SKU: p0.IDProducto || "", TEXTO: p0.TextoBreve || "", CANTIDAD: 1, PRECIO: costo0, CATEGORIA: "compra" }],
       };
 
-      const buildProvOpts = (selId) => {
-        const opts = db.proveedores.map(pr => {
-          const sel = String(pr.IDProveedro) === String(selId) ? "selected" : "";
-          return `<option value="${escapeAttr(pr.IDProveedro)}" data-nombre="${escapeAttr(pr.NombreProveedor)}" ${sel}>${escapeHtml(pr.NombreProveedor)} (${escapeHtml(pr.IDProveedro)})</option>`;
-        });
-        if (selId && !db.proveedores.some(pr => String(pr.IDProveedro) === String(selId))) {
-          opts.unshift(`<option value="${escapeAttr(selId)}" data-nombre="${escapeAttr(cmp.NombreDelProveedor || selId)}" selected>${escapeHtml(cmp.NombreDelProveedor || selId)} (${escapeHtml(selId)})</option>`);
-        }
-        return opts.length ? opts.join("") : `<option value="">-- Agrega un proveedor en el módulo Proveedores --</option>`;
-      };
-
       const safeItems = (cmp.items && cmp.items.length) ? cmp.items : [{ SKU: p0.IDProducto || "", TEXTO: p0.TextoBreve || "", CANTIDAD: 1, PRECIO: costo0, CATEGORIA: "compra" }];
       const linesHtml = safeItems.map(it => `
         <div class="line-row" data-det-id="${escapeAttr(it.IDDETALLE || "")}">
-          <div><label>Producto (Costos)</label><select class="cmp-prod" onchange="onCompraProdChange(this)">${buildProductoOptions(it.SKU || "", it.TEXTO, it.PRECIO)}</select></div>
+          <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="cmp-prod" onchange="onCompraProdChange(this)">${buildProductoOptions(it.SKU || "", it.TEXTO, it.PRECIO)}</select></div>
           <div><label>Descripción</label><input class="cmp-desc" value="${escapeAttr(it.TEXTO || "")}" placeholder="Descripción" /></div>
           <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cmp-cant" value="${Number(it.CANTIDAD || 1)}" oninput="recalcCompraModal()" /></div>
           <div><label>Costo Unitario</label><input type="number" step="0.01" min="0" required class="cmp-precio" value="${Number(it.PRECIO || 0).toFixed(2)}" oninput="recalcCompraModal()" /></div>
@@ -2750,7 +2801,7 @@
           <div class="grid-3">
             <div><label>IDCompra</label><input id="cmp-id" value="${escapeAttr(cmp.IDCompra)}" ${isEdit ? "readonly" : "required"} /></div>
             <div><label>Fecha</label><input id="cmp-fecha" value="${escapeAttr(cmp.Fecha)}" required /></div>
-            <div><label>Proveedor (Tabla Proveedores)</label><select id="cmp-prov-sel">${buildProvOpts(cmp.IDProveedor)}</select></div>
+            <div><label>Proveedor (Tabla Proveedores)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar proveedor..." oninput="filterComboSelect(this, 'proveedor')" /><select id="cmp-prov-sel">${buildProveedorOptions(cmp.IDProveedor, cmp.NombreDelProveedor)}</select></div>
           </div>
           <div class="grid-2">
             <div><label>No. DTE</label><input id="cmp-dte" value="${escapeAttr(cmp.DTENo || "")}" placeholder="Número de DTE (opcional)" /></div>
@@ -2786,7 +2837,7 @@
       const div = document.createElement("div");
       div.className = "line-row";
       div.innerHTML = `
-        <div><label>Producto (Costos)</label><select class="cmp-prod" onchange="onCompraProdChange(this)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
+        <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="cmp-prod" onchange="onCompraProdChange(this)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
         <div><label>Descripción</label><input class="cmp-desc" value="${escapeAttr(p0.TextoBreve || "")}" placeholder="Descripción" /></div>
         <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cmp-cant" value="1" oninput="recalcCompraModal()" /></div>
         <div><label>Costo Unitario</label><input type="number" step="0.01" min="0" required class="cmp-precio" value="${costo0.toFixed(2)}" oninput="recalcCompraModal()" /></div>

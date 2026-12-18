@@ -1,0 +1,2834 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tormer System — Ferre Tormer</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --sidebar-bg: #0f172a;
+      --sidebar-hover: #1e293b;
+      --card: #ffffff;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --success: #15803d;
+      --warning: #b45309;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .hidden { display: none !important; }
+
+    /* LOGIN */
+    .login-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 20px; background: linear-gradient(135deg, #e2e8f0 0%, #f8fafc 100%);
+    }
+    .login-card {
+      width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 26px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+    .login-logo-box {
+      width: 100%; min-height: 110px; max-height: 160px; display: flex; align-items: center;
+      justify-content: center; margin-bottom: 16px; padding: 10px; border-radius: 12px;
+      background: #f8fafc; border: 1px dashed #cbd5e1;
+    }
+    .login-logo-box img {
+      max-width: 100%; max-height: 140px; width: auto; height: auto; object-fit: contain;
+    }
+    .logo-fallback-title {
+      font-weight: 800; font-size: 20px; color: var(--sidebar-bg); letter-spacing: 0.4px;
+    }
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .mode-btn {
+      padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: #f8fafc; color: var(--text); font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .mode-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+    input, select, textarea {
+      width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 13.5px; color: var(--text); background: #fff; margin-bottom: 12px;
+    }
+    input[readonly], select[disabled], textarea[readonly] {
+      background: #f1f5f9; color: #475569; cursor: not-allowed;
+    }
+    button {
+      background: var(--primary); color: #fff; border: none; padding: 9px 14px;
+      border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button.secondary:hover { background: #cbd5e1; }
+    button.danger { background: var(--danger); color: #fff; }
+    button.danger:hover { background: #b91c1c; }
+    button.success { background: var(--success); color: #fff; }
+    button.success:hover { background: #166534; }
+    button.warning { background: #d97706; color: #fff; }
+    button.warning:hover { background: #b45309; }
+    button.sm { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
+
+    /* SETUP BOX (SOLO PRIMERA VEZ SIN CONFIGURACIÓN) */
+    .setup-box {
+      margin-top: 14px; padding: 14px; border-radius: 10px;
+      background: #f8fafc; border: 1px solid #cbd5e1;
+    }
+    .setup-box h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--text); }
+    .setup-box p { margin: 0 0 10px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    /* LAYOUT CON SIDEBAR IZQUIERDA */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 245px; flex-shrink: 0; background: var(--sidebar-bg); color: #e2e8f0;
+      display: flex; flex-direction: column; justify-content: space-between;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 30;
+    }
+    .sidebar-brand { padding: 16px; border-bottom: 1px solid #1e293b; }
+    .sidebar-brand h2 { margin: 0; font-size: 16px; color: #fff; letter-spacing: 0.3px; }
+    .sidebar-brand small { color: #94a3b8; font-size: 11.5px; display: block; margin-top: 3px; }
+    .session-pill {
+      margin: 12px 14px 4px; padding: 8px 10px; border-radius: 8px;
+      background: #1e293b; border: 1px solid #334155; font-size: 12px;
+      display: flex; justify-content: space-between; align-items: center; color: #38bdf8;
+    }
+    .nav-list { padding: 8px 10px; flex: 1; }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; color: #cbd5e1;
+      padding: 9px 12px; border-radius: 8px; margin-bottom: 4px; display: flex;
+      justify-content: space-between; align-items: center; font-size: 13px; font-weight: 500;
+    }
+    .nav-btn:hover { background: var(--sidebar-hover); color: #fff; }
+    .nav-btn.active { background: var(--primary); color: #fff; font-weight: 700; }
+    .sidebar-footer { padding: 14px; border-top: 1px solid #1e293b; font-size: 12px; }
+    .sidebar-footer .u-name { font-weight: 700; color: #fff; margin-bottom: 2px; }
+    .sidebar-footer .u-meta { color: #94a3b8; margin-bottom: 10px; }
+
+    .main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      background: #fff; border-bottom: 1px solid var(--border); padding: 12px 20px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .content-wrap { padding: 20px; max-width: 1320px; width: 100%; margin: 0 auto; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .between { justify-content: space-between; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .search-input { max-width: 340px; margin-bottom: 12px; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: #f8fafc; font-weight: 700; color: #334155; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-off { background: #fee2e2; color: #991b1b; }
+    .badge-info { background: #dbeafe; color: #1e40af; }
+
+    .err { color: var(--danger); font-size: 12.5px; margin-top: 6px; font-weight: 600; }
+    .ok { color: var(--success); font-size: 12.5px; margin-top: 6px; font-weight: 600; }
+
+    /* ON/OFF TOGGLE */
+    .switch { position: relative; display: inline-block; width: 42px; height: 22px; }
+    .switch input { opacity: 0; width: 0; height: 0; margin: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0; background: #cbd5e1;
+      transition: .2s; border-radius: 999px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px;
+      background: white; transition: .2s; border-radius: 50%;
+    }
+    input:checked + .slider { background: #16a34a; }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    /* MODALS */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 60;
+    }
+    .modal-box {
+      width: 100%; max-width: 780px; max-height: 90vh; overflow-y: auto;
+      background: #fff; border-radius: 14px; padding: 20px; border: 1px solid var(--border);
+      box-shadow: 0 20px 45px rgba(0,0,0,0.2);
+    }
+    .line-row {
+      display: grid; grid-template-columns: 2.2fr 1.8fr 0.8fr 0.9fr 0.9fr auto;
+      gap: 8px; align-items: end; margin-bottom: 8px;
+    }
+
+    /* 80MM THERMAL TICKET PREVIEW */
+    .ticket-paper {
+      width: 80mm; max-width: 100%; margin: 0 auto; background: #fffdf7; color: #111827;
+      padding: 10px 10px 14px; border: 1px solid #d1d5db; font-family: "Courier New", monospace;
+      font-size: 11.5px; line-height: 1.35;
+    }
+    .ticket-logo { display: block; max-width: 150px; max-height: 68px; margin: 0 auto 6px; object-fit: contain; }
+    .ticket-center { text-align: center; }
+    .ticket-hr { border-top: 1px dashed #6b7280; margin: 7px 0; }
+    .ticket-item { margin-bottom: 6px; }
+    .ticket-item-top { display: flex; justify-content: space-between; font-weight: 700; gap: 6px; }
+    .ticket-item-sub { font-size: 10.5px; color: #374151; }
+    .ticket-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; margin-top: 4px; }
+    .ticket-qr { display: block; width: 112px; height: 112px; margin: 8px auto 4px; }
+
+    /* MOBILE DRAWER */
+    .mobile-menu-btn { display: none; }
+    @media (max-width: 860px) {
+      .mobile-menu-btn { display: inline-flex; }
+      .sidebar {
+        position: fixed; left: -260px; top: 0; bottom: 0; transition: left .22s ease;
+      }
+      .sidebar.open { left: 0; }
+      .line-row { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-ticket-zone, #print-ticket-zone * { visibility: visible !important; }
+      #print-ticket-zone {
+        position: fixed; left: 0; top: 0; width: 80mm; margin: 0; padding: 0; border: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PANTALLA DE LOGIN Y RECUPERACIÓN -->
+  <div id="login-screen" class="login-wrap">
+    <div class="login-card">
+      <div class="login-logo-box" id="login-logo-box">
+        <img id="login-repo-logo" src="./LogoGrupo.png" alt="Logo del sistema" onerror="handleLogoFallback(this)" />
+      </div>
+
+      <div class="mode-switch">
+        <button type="button" id="btn-mode-login" class="mode-btn active" onclick="switchAuthMode('login')">Iniciar sesión</button>
+        <button type="button" id="btn-mode-recover" class="mode-btn" onclick="switchAuthMode('recover')">Recuperar clave</button>
+      </div>
+
+      <form id="form-login" onsubmit="doLogin(event)">
+        <label for="login-ident">Usuario o Correo</label>
+        <input id="login-ident" required autocomplete="username" placeholder="Ingresa tu usuario o correo" />
+
+        <label for="login-pass">Contraseña</label>
+        <input id="login-pass" type="password" required autocomplete="current-password" placeholder="Ingresa tu contraseña" />
+
+        <button type="submit" id="btn-login-submit" style="width:100%;">Iniciar sesión</button>
+        <div id="login-err" class="err"></div>
+      </form>
+
+      <form id="form-recover" class="hidden" onsubmit="doRecoverPassword(event)">
+        <label for="recover-email">Correo registrado</label>
+        <input id="recover-email" type="email" required autocomplete="email" placeholder="correo@ejemplo.com" />
+        <button type="submit" style="width:100%;">Solicitar recuperación</button>
+        <div id="recover-msg" class="ok"></div>
+        <div id="recover-err" class="err"></div>
+      </form>
+
+      <!-- SOLO VISIBLE EN PRIMERA CONFIGURACIÓN (CUANDO NO HAY USUARIOS NI API CONFIGURADA) -->
+      <div id="initial-setup-box" class="setup-box hidden">
+        <h4>Configuración inicial requerida</h4>
+        <p>El sistema no tiene usuarios locales ni una conexión AppSheet configurada todavía. Configura tu conexión o crea el primer Administrador.</p>
+        <div class="row">
+          <button type="button" class="sm" style="flex:1;" onclick="openInitialApiSetupModal()">Conectar AppSheet API</button>
+          <button type="button" class="secondary sm" style="flex:1;" onclick="openInitialAdminModal()">Crear Admin inicial</button>
+        </div>
+      </div>
+
+      <div style="font-size:11.5px;color:var(--muted);margin-top:12px;text-align:center;">
+        Acceso protegido • Cierre automático tras 10 min de inactividad
+      </div>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL CON SIDEBAR IZQUIERDA -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div>
+        <div class="sidebar-brand">
+          <h2>TORMER SYSTEM</h2>
+          <small id="sb-sucursal">Sucursal: —</small>
+        </div>
+
+        <div class="session-pill">
+          <span>Inactividad</span>
+          <strong id="session-countdown">10:00</strong>
+        </div>
+
+        <nav id="sidebar-nav" class="nav-list"></nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div id="sb-user-name" class="u-name">Usuario</div>
+        <div id="sb-user-role" class="u-meta">Perfil</div>
+        <button type="button" class="danger" style="width:100%;" onclick="logout('Cerraste sesión.')">
+          Cerrar sesión
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="row">
+          <button type="button" class="secondary mobile-menu-btn" onclick="toggleMobileSidebar()">☰ Menú</button>
+          <div>
+            <h3 id="view-title" style="margin:0;font-size:17px;">Preventas</h3>
+            <small id="view-subtitle" style="color:var(--muted);"></small>
+          </div>
+        </div>
+        <div id="topbar-actions" class="row"></div>
+      </header>
+
+      <main class="content-wrap">
+        <div id="flash-banner" class="hidden card" style="padding:12px 16px;"></div>
+        <div id="main-content"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL GENÉRICO -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" onclick="backdropClose(event)">
+    <div id="modal-box" class="modal-box" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <script>
+    const IVA_RATE = 0.13;
+    const IDLE_LIMIT_MS = 10 * 60 * 1000;
+    const DEFAULT_STORE_URL = "https://ferre-tormer.gtormer.com";
+    const FALLBACK_LOGOS = ["./Logoferre.png", "./LogoGrupo.png", "./logoferre.jpg"];
+
+    const MODULES = [
+      { id: "preventas", label: "Preventas" },
+      { id: "cotizaciones", label: "Cotizaciones" },
+      { id: "solicitudes", label: "Solicitudes Anulación" },
+      { id: "costos", label: "Costos (Productos)" },
+      { id: "stock", label: "Stock (Web)" },
+      { id: "compras", label: "Registro de Compras" },
+      { id: "clientes", label: "Clientes" },
+      { id: "proveedores", label: "Proveedores" },
+      { id: "caja", label: "Caja" },
+      { id: "planilla", label: "Planilla" },
+      { id: "usuarios", label: "Usuarios" },
+      { id: "permisos", label: "Permisos ON/OFF", adminOnly: true },
+      { id: "config_apis", label: "Config APIs / Empresa", adminOnly: true },
+    ];
+
+    const DEFAULT_ROLE_PERMS = {
+      Admin: MODULES.map(m => m.id),
+      Gerente: MODULES.filter(m => m.id !== "config_apis").map(m => m.id),
+      Administrativo: ["preventas", "cotizaciones", "costos", "stock", "compras", "clientes", "proveedores", "caja", "planilla"],
+      Contabilidad: ["compras", "clientes", "proveedores", "caja", "planilla"],
+      Facturador: ["preventas", "cotizaciones", "costos", "stock", "clientes"],
+    };
+
+    const DEFAULT_EMPRESA_INFO = {
+      nombre: "Ferre Tormer",
+      nit: "",
+      nrc: "",
+      actividad: "Venta al por menor de artículos de ferretería",
+      telefono: "",
+      correo: "",
+      slogan: "Calidad y confianza en nuestros productos",
+      pie1: "¡GRACIAS POR SU PREFERENCIA!",
+      pie2: "Documento generado con software de Tormer Technologies.",
+      storeUrl: DEFAULT_STORE_URL,
+    };
+
+    const INITIAL_DB = {
+      usuarios: [],
+      perfiles: ["Facturador", "Administrativo", "Admin", "Gerente", "Contabilidad"],
+      clientes: [],
+      proveedores: [],
+      costos: [],
+      stock: [],
+      preventas: [],
+      cotizaciones: [],
+      solicitudesAnulacion: [],
+      compras: [],
+      caja: [],
+      planilla: [],
+    };
+
+    let db = loadState("ts_db_v1", INITIAL_DB);
+    let customUserPerms = loadState("ts_custom_user_perms_v1", {});
+    let empresaInfo = loadState("ts_empresa_cfg_v1", DEFAULT_EMPRESA_INFO);
+    let apiConfig = loadState("ts_api_cfg_v1", {
+      tormerAppId: "",
+      tormerApiKey: "",
+      usersAppId: "",
+      usersApiKey: "",
+      logoPath: "./Logoferre.png",
+      useLiveApi: false,
+    });
+
+    let session = null;
+    let activeModule = "preventas";
+    let idleTimer = null;
+    let countdownInterval = null;
+    let lastActivityAt = Date.now();
+    let inactivityAttached = false;
+    let searchFilter = "";
+    let flashTimer = null;
+
+    function cloneValue(val) {
+      if (typeof structuredClone === "function") return structuredClone(val);
+      return JSON.parse(JSON.stringify(val));
+    }
+
+    function loadState(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return cloneValue(fallback);
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && !Array.isArray(fallback)) {
+          return { ...cloneValue(fallback), ...parsed };
+        }
+        return parsed;
+      } catch {
+        return cloneValue(fallback);
+      }
+    }
+
+    function saveDb() { localStorage.setItem("ts_db_v1", JSON.stringify(db)); }
+    function saveCustomPerms() { localStorage.setItem("ts_custom_user_perms_v1", JSON.stringify(customUserPerms)); }
+    function saveApiConfig() { localStorage.setItem("ts_api_cfg_v1", JSON.stringify(apiConfig)); }
+    function saveEmpresaInfo() { localStorage.setItem("ts_empresa_cfg_v1", JSON.stringify(empresaInfo)); }
+
+    function handleLogoFallback(imgEl) {
+      const idx = Number(imgEl.dataset.fbIdx || "0");
+      for (let i = idx; i < FALLBACK_LOGOS.length; i++) {
+        const candidate = FALLBACK_LOGOS[i];
+        const normalized = candidate.replace("./", "");
+        if (!imgEl.src.endsWith("/" + normalized) && !imgEl.src.endsWith(normalized)) {
+          imgEl.dataset.fbIdx = String(i + 1);
+          imgEl.src = candidate;
+          return;
+        }
+      }
+      imgEl.classList.add("hidden");
+      const box = imgEl.parentElement;
+      if (box && !box.querySelector(".logo-fallback-title")) {
+        const fallbackText = document.createElement("div");
+        fallbackText.className = "logo-fallback-title";
+        fallbackText.textContent = empresaInfo.nombre || "Tormer System";
+        box.appendChild(fallbackText);
+      }
+    }
+
+    function getRepoLogoSrc() {
+      return (apiConfig.logoPath || "./Logoferre.png").trim();
+    }
+
+    function getStoreUrl() {
+      return (empresaInfo.storeUrl || DEFAULT_STORE_URL).trim();
+    }
+
+    function getQrImageUrl(url = getStoreUrl()) {
+      return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=4&data=${encodeURIComponent(url)}`;
+    }
+
+    async function appSheetAction(appId, apiKey, tableName, action, rows = null, properties = {}) {
+      const url = `https://api.appsheet.com/api/v2/apps/${encodeURIComponent(appId)}/tables/${encodeURIComponent(tableName)}/Action`;
+      const body = {
+        Action: action,
+        Properties: { Locale: "en-US", ...properties },
+        Rows: rows ?? [],
+      };
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "ApplicationAccessKey": apiKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => "");
+        throw new Error(`AppSheet ${tableName} (${res.status}): ${errTxt || res.statusText}`);
+      }
+      const txt = await res.text();
+      return txt ? JSON.parse(txt) : [];
+    }
+
+    function isLiveEnabled() {
+      return Boolean(apiConfig.useLiveApi && apiConfig.tormerAppId && apiConfig.tormerApiKey);
+    }
+
+    function isUsersApiEnabled() {
+      return Boolean(apiConfig.useLiveApi && apiConfig.usersAppId && apiConfig.usersApiKey);
+    }
+
+    async function syncAdd(tableName, rows) {
+      if (!isLiveEnabled()) return;
+      await appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, tableName, "Add", rows);
+    }
+
+    async function syncEdit(tableName, rows) {
+      if (!isLiveEnabled()) return;
+      await appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, tableName, "Edit", rows);
+    }
+
+    function getProductSellPrice(p) {
+      if (!p) return 0;
+      return (
+        parseFloat(p.PrecioDeVenta) ||
+        parseFloat(p.PrecioRecomendado) ||
+        parseFloat(p.PrecioVenta) ||
+        parseFloat(p.PVPV) ||
+        parseFloat(p.Precio) ||
+        parseFloat(p.CostoDeCompra) ||
+        0
+      );
+    }
+
+    async function syncAllFromAppSheet(silent = false) {
+      if (!isLiveEnabled() && !isUsersApiEnabled()) return;
+      const tasks = [];
+
+      if (isUsersApiEnabled()) {
+        tasks.push(
+          appSheetAction(apiConfig.usersAppId, apiConfig.usersApiKey, "Usuarios", "Find", [])
+            .then(rows => { if (Array.isArray(rows)) db.usuarios = rows; })
+        );
+        tasks.push(
+          appSheetAction(apiConfig.usersAppId, apiConfig.usersApiKey, "Perfiles", "Find", [])
+            .then(rows => {
+              if (!Array.isArray(rows) || !rows.length) return;
+              const list = rows.map(r => String(r.PerfilID || "").trim()).filter(Boolean);
+              if (list.length) db.perfiles = list;
+            })
+            .catch(() => {})
+        );
+      }
+
+      if (isLiveEnabled()) {
+        const mapTable = [
+          ["CLIENTES", "clientes"],
+          ["Proveedores", "proveedores"],
+          ["Costos", "costos"],
+          ["stock", "stock"],
+          ["Caja", "caja"],
+          ["Planilla", "planilla"],
+        ];
+        mapTable.forEach(([table, key]) => {
+          tasks.push(
+            appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, table, "Find", [])
+              .then(rows => { if (Array.isArray(rows)) db[key] = rows; })
+          );
+        });
+
+        tasks.push(
+          appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "DATOS EMPRESA", "Find", [])
+            .then(rows => {
+              if (!Array.isArray(rows) || !rows.length) return;
+              const r = rows[0];
+              empresaInfo = {
+                ...empresaInfo,
+                nombre: r["NOMBRES  DE EMPRESA"] || r["NOMBRES DE EMPRESA"] || empresaInfo.nombre,
+                nit: r["NIT / ID EMPRESA"] ?? empresaInfo.nit,
+                nrc: r["NRC"] ?? empresaInfo.nrc,
+                actividad: r["ACTIVIDAD ECONOMICA"] || r["ACTIVIDAD ECONÓMICA"] || empresaInfo.actividad,
+                telefono: r["TELEFONO"] ?? empresaInfo.telefono,
+                correo: r["CORREO"] ?? empresaInfo.correo,
+                slogan: r["SLOGAN"] ?? empresaInfo.slogan,
+                pie1: r["PIE DE PAGINA LINEA 1"] ?? empresaInfo.pie1,
+                pie2: r["PIE DE PAGINA LINEA 2"] ?? empresaInfo.pie2,
+              };
+              saveEmpresaInfo();
+            })
+        );
+
+        tasks.push(
+          Promise.all([
+            appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "Preventa", "Find", []),
+            appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "DETALLE_PREVENTA", "Find", []).catch(() => []),
+          ]).then(([rows, detRows]) => {
+            if (!Array.isArray(rows)) return;
+            const detMap = new Map();
+            if (Array.isArray(detRows)) {
+              detRows.forEach(d => {
+                const key = String(d.IDTransaccion || d.IDTransacion || "");
+                if (!key) return;
+                if (!detMap.has(key)) detMap.set(key, []);
+                detMap.get(key).push({
+                  IDDETALLE: d.IDDETALLE,
+                  ARTICULO: d.ARTICULO,
+                  TextoBreve: d.TextoBreve || d.ARTICULO,
+                  CANTIDAD: parseFloat(d.CANTIDAD) || 0,
+                  PRECIO: parseFloat(d.PRECIO) || 0,
+                  UNMED: d.UNMED || "PZA",
+                  IMPUESTO: parseFloat(d.IMPUESTO) || IVA_RATE,
+                });
+              });
+            }
+            const byId = new Map(db.preventas.map(p => [String(p.IDTransacion), p]));
+            db.preventas = rows.map(r => {
+              const id = String(r.IDTransacion || "");
+              const prev = byId.get(id);
+              const totalVal = parseFloat(r.total ?? r["total "] ?? r.subtotal ?? 0) || 0;
+              const items = detMap.get(id) || (Array.isArray(r.items) ? r.items : (prev?.items || []));
+              return {
+                ...r,
+                NombreDelCliente: r.NombreDelCliente || r.NombreCliente || "",
+                subtotal: parseFloat(r.subtotal ?? totalVal) || 0,
+                total: totalVal,
+                PrecioSinIva: parseFloat(r.PrecioSinIva ?? (totalVal / (1 + IVA_RATE))) || 0,
+                Iva: parseFloat(r.Iva ?? (totalVal - totalVal / (1 + IVA_RATE))) || 0,
+                items,
+              };
+            }).reverse();
+          })
+        );
+
+        tasks.push(
+          Promise.all([
+            appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "Cotizacion", "Find", []),
+            appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "DetalleDeCotizacion", "Find", []).catch(() => []),
+          ]).then(([rows, detRows]) => {
+            if (!Array.isArray(rows)) return;
+            const detMap = new Map();
+            if (Array.isArray(detRows)) {
+              detRows.forEach(d => {
+                const key = String(d.IDTransaccion || d.IDTransacion || "");
+                if (!key) return;
+                if (!detMap.has(key)) detMap.set(key, []);
+                detMap.get(key).push({
+                  IDDETALLE: d.IDDETALLE,
+                  ARTICULO: d.ARTICULO,
+                  TextoBreve: d.TextoBreve || d.ARTICULO,
+                  CANTIDAD: parseFloat(d.CANTIDAD) || 0,
+                  PRECIO: parseFloat(d.PRECIO) || 0,
+                  UNMED: "PZA",
+                  IMPUESTO: parseFloat(d.IMPUESTO) || IVA_RATE,
+                });
+              });
+            }
+            const byId = new Map(db.cotizaciones.map(c => [String(c.IDTransacion), c]));
+            db.cotizaciones = rows.map(r => {
+              const id = String(r.IDTransacion || "");
+              const prev = byId.get(id);
+              const totalVal = parseFloat(r.total ?? r["total "] ?? r.subtotal ?? 0) || 0;
+              const items = detMap.get(id) || (Array.isArray(r.items) ? r.items : (prev?.items || []));
+              return {
+                ...r,
+                subtotal: parseFloat(r.subtotal ?? totalVal) || 0,
+                total: totalVal,
+                Iva: parseFloat(r.Iva ?? (totalVal - totalVal / (1 + IVA_RATE))) || 0,
+                items,
+              };
+            }).reverse();
+          })
+        );
+
+        tasks.push(
+          Promise.all([
+            appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "RegistroDeCompras", "Find", []),
+            appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "IngresoDeCompras", "Find", []).catch(() => []),
+          ]).then(([rows, detRows]) => {
+            if (!Array.isArray(rows)) return;
+            const detMap = new Map();
+            if (Array.isArray(detRows)) {
+              detRows.forEach(d => {
+                const key = String(d.IDCompra || "");
+                if (!key) return;
+                if (!detMap.has(key)) detMap.set(key, []);
+                detMap.get(key).push({
+                  IDDETALLE: d.IDDETALLE,
+                  SKU: d.SKU,
+                  TEXTO: d["TEXTO BREVE"] || d.SKU,
+                  CANTIDAD: parseFloat(d.CANTIDAD) || 0,
+                  PRECIO: parseFloat(d.PRECIO) || 0,
+                  CATEGORIA: d.Categoria || "compra",
+                });
+              });
+            }
+            const byId = new Map(db.compras.map(c => [String(c.IDCompra), c]));
+            db.compras = rows.map(r => {
+              const id = String(r.IDCompra || "");
+              const prev = byId.get(id);
+              const subVal = parseFloat(r.SubTotal ?? r[" SubTotal"] ?? r.subtotal ?? 0) || 0;
+              const totVal = parseFloat(r.Total ?? r[" Total"] ?? r.total ?? subVal) || 0;
+              const items = detMap.get(id) || (Array.isArray(r.items) ? r.items : (prev?.items || []));
+              return {
+                ...r,
+                subtotal: subVal,
+                total: totVal,
+                Iva: parseFloat(r.Iva ?? 0) || 0,
+                items,
+              };
+            }).reverse();
+          })
+        );
+      }
+
+      const results = await Promise.allSettled(tasks);
+      saveDb();
+      const failed = results.filter(r => r.status === "rejected");
+      if (!silent) {
+        if (failed.length) {
+          flash(`Sincronización parcial (${failed.length} tabla(s) con error): ${failed[0].reason?.message || "Error"}`, "err");
+        } else {
+          flash("Datos sincronizados desde AppSheet.");
+        }
+      }
+    }
+
+    function updateInitialSetupVisibility() {
+      const box = document.getElementById("initial-setup-box");
+      if (!box) return;
+      const hasConfig = isUsersApiEnabled() || db.usuarios.length > 0;
+      box.classList.toggle("hidden", hasConfig);
+    }
+
+    function openInitialApiSetupModal() {
+      openModal(`
+        <h3>Conectar AppSheet API</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
+          Ingresa tus credenciales de AppSheet. Se guardarán únicamente en este navegador y se validarán antes de continuar.
+        </p>
+        <form onsubmit="saveInitialApiSetup(event)">
+          <div class="grid-2">
+            <div><label>Usuarios App ID</label><input id="init-users-id" required placeholder="ID de aplicación de Usuarios" value="${escapeAttr(apiConfig.usersAppId)}" /></div>
+            <div><label>Usuarios API Key</label><input id="init-users-key" type="password" required placeholder="ApplicationAccessKey" value="${escapeAttr(apiConfig.usersApiKey)}" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label>Tormer System App ID (Opcional)</label><input id="init-tormer-id" placeholder="ID de aplicación principal" value="${escapeAttr(apiConfig.tormerAppId)}" /></div>
+            <div><label>Tormer System API Key (Opcional)</label><input id="init-tormer-key" type="password" placeholder="ApplicationAccessKey" value="${escapeAttr(apiConfig.tormerApiKey)}" /></div>
+          </div>
+          <div id="init-api-err" class="err"></div>
+          <div class="row" style="justify-content:flex-end;margin-top:12px;">
+            <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
+            <button type="submit" id="btn-init-api">Probar y Guardar</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function saveInitialApiSetup(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("init-api-err");
+      const btn = document.getElementById("btn-init-api");
+      errEl.textContent = "";
+
+      const usersAppId = document.getElementById("init-users-id").value.trim();
+      const usersApiKey = document.getElementById("init-users-key").value.trim();
+      const tormerAppId = document.getElementById("init-tormer-id").value.trim();
+      const tormerApiKey = document.getElementById("init-tormer-key").value.trim();
+
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+      try {
+        const users = await appSheetAction(usersAppId, usersApiKey, "Usuarios", "Find", []);
+        if (!Array.isArray(users)) throw new Error("Respuesta inválida de la tabla Usuarios.");
+        apiConfig = {
+          ...apiConfig,
+          usersAppId,
+          usersApiKey,
+          tormerAppId,
+          tormerApiKey,
+          useLiveApi: true,
+        };
+        saveApiConfig();
+        db.usuarios = users;
+        saveDb();
+        closeModal();
+        updateInitialSetupVisibility();
+        document.getElementById("login-err").textContent = "";
+      } catch (err) {
+        errEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Probar y Guardar";
+      }
+    }
+
+    function openInitialAdminModal() {
+      if (db.usuarios.length > 0) return;
+      openModal(`
+        <h3>Crear Administrador Inicial</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
+          Crea el primer usuario Administrador local. Podrás configurar las APIs de AppSheet al iniciar sesión.
+        </p>
+        <form onsubmit="saveInitialAdmin(event)">
+          <div class="grid-2">
+            <div><label>UsuarioID</label><input id="init-adm-id" required placeholder="Ej: admin" /></div>
+            <div><label>Nombre completo</label><input id="init-adm-nombre" required placeholder="Nombre del administrador" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label>Correo electrónico</label><input id="init-adm-correo" type="email" required placeholder="correo@ejemplo.com" /></div>
+            <div><label>Sucursal</label><input id="init-adm-suc" required placeholder="Sucursal principal" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label>Contraseña</label><input id="init-adm-pass" type="password" minlength="6" required placeholder="Mínimo 6 caracteres" /></div>
+            <div><label>Confirmar contraseña</label><input id="init-adm-pass2" type="password" minlength="6" required placeholder="Repite la contraseña" /></div>
+          </div>
+          <div id="init-adm-err" class="err"></div>
+          <div class="row" style="justify-content:flex-end;margin-top:12px;">
+            <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
+            <button type="submit">Crear Administrador</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveInitialAdmin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("init-adm-err");
+      const p1 = document.getElementById("init-adm-pass").value;
+      const p2 = document.getElementById("init-adm-pass2").value;
+      if (p1 !== p2) { errEl.textContent = "Las contraseñas no coinciden."; return; }
+
+      const newAdmin = {
+        UsuarioID: document.getElementById("init-adm-id").value.trim(),
+        UsuarioNombre: document.getElementById("init-adm-nombre").value.trim(),
+        UsuarioNombreCorto: document.getElementById("init-adm-nombre").value.trim().split(" ")[0] || "Admin",
+        UsuarioContraseña: p1,
+        UsuarioPerfil: "Admin",
+        UsuarioTelefono: "",
+        UsuarioStatus: "Y",
+        Correo: document.getElementById("init-adm-correo").value.trim(),
+        Sucursal: document.getElementById("init-adm-suc").value.trim(),
+      };
+      db.usuarios.push(newAdmin);
+      saveDb();
+      closeModal();
+      updateInitialSetupVisibility();
+      document.getElementById("login-ident").value = newAdmin.UsuarioID;
+      document.getElementById("login-err").textContent = "";
+    }
+
+    function switchAuthMode(mode) {
+      const isLogin = mode === "login";
+      document.getElementById("btn-mode-login").classList.toggle("active", isLogin);
+      document.getElementById("btn-mode-recover").classList.toggle("active", !isLogin);
+      document.getElementById("form-login").classList.toggle("hidden", !isLogin);
+      document.getElementById("form-recover").classList.toggle("hidden", isLogin);
+      document.getElementById("login-err").textContent = "";
+      document.getElementById("recover-msg").textContent = "";
+      document.getElementById("recover-err").textContent = "";
+    }
+
+    function isUserActive(statusVal) {
+      if (typeof statusVal === "boolean") return statusVal;
+      return ["true", "1", "si", "sí", "yes", "y", "activo"].includes(String(statusVal ?? "").trim().toLowerCase());
+    }
+
+    async function getUsersList() {
+      if (isUsersApiEnabled()) {
+        const remote = await appSheetAction(apiConfig.usersAppId, apiConfig.usersApiKey, "Usuarios", "Find", []);
+        if (Array.isArray(remote)) {
+          db.usuarios = remote;
+          saveDb();
+          return remote;
+        }
+      }
+      return db.usuarios;
+    }
+
+    async function doLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("login-err");
+      const btn = document.getElementById("btn-login-submit");
+      errEl.textContent = "";
+      const ident = document.getElementById("login-ident").value.trim().toLowerCase();
+      const pass = document.getElementById("login-pass").value;
+
+      if (!ident || !pass) {
+        errEl.textContent = "Completa usuario y contraseña.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Validando...";
+      try {
+        const users = await getUsersList();
+        if (!users.length) {
+          errEl.textContent = "No hay usuarios configurados. Configura la API de AppSheet o crea un Administrador inicial.";
+          updateInitialSetupVisibility();
+          return;
+        }
+        const found = users.find(u =>
+          String(u.UsuarioID || "").trim().toLowerCase() === ident ||
+          String(u.Correo || "").trim().toLowerCase() === ident
+        );
+        if (!found) { errEl.textContent = "Credenciales inválidas."; return; }
+        if (!isUserActive(found.UsuarioStatus)) { errEl.textContent = "El usuario está inactivo."; return; }
+        if (String(found["UsuarioContraseña"] || "") !== pass) { errEl.textContent = "Credenciales inválidas."; return; }
+
+        await startSession(found);
+      } catch (err) {
+        errEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Iniciar sesión";
+      }
+    }
+
+    async function doRecoverPassword(e) {
+      e.preventDefault();
+      const msgEl = document.getElementById("recover-msg");
+      const errEl = document.getElementById("recover-err");
+      msgEl.textContent = "";
+      errEl.textContent = "";
+      const emailInput = document.getElementById("recover-email").value.trim().toLowerCase();
+      if (!emailInput) { errEl.textContent = "Ingresa un correo válido."; return; }
+
+      try {
+        const users = await getUsersList();
+        const admins = users.filter(u =>
+          isUserActive(u.UsuarioStatus) &&
+          String(u.UsuarioPerfil || "").trim().toLowerCase() === "admin" &&
+          String(u.Correo || "").trim()
+        );
+        const adminEmails = admins.map(a => a.Correo.trim()).join(",");
+        const mailLink = adminEmails
+          ? `<br/><a href="mailto:${encodeURIComponent(adminEmails)}?subject=${encodeURIComponent("Solicitud de restablecimiento de clave — Tormer System")}&body=${encodeURIComponent("Solicito restablecimiento de contraseña para el correo: " + emailInput)}" style="display:inline-block;margin-top:6px;color:#1d4ed8;font-weight:700;">Enviar solicitud al Administrador</a>`
+          : "";
+        msgEl.innerHTML =
+          `Si el correo <strong>${escapeHtml(emailInput)}</strong> está registrado, solicita el restablecimiento de clave con un Administrador del sistema.` +
+          mailLink;
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    }
+
+    function getUserPermissions(user) {
+      const uid = String(user.UsuarioID || "");
+      const perfil = String(user.UsuarioPerfil || "Facturador");
+      const base = customUserPerms[uid] || DEFAULT_ROLE_PERMS[perfil] || DEFAULT_ROLE_PERMS.Facturador;
+      if (perfil === "Admin") return MODULES.map(m => m.id);
+      return base.filter(id => id !== "config_apis");
+    }
+
+    function canAccess(modId) {
+      return Boolean(session && session.permissions.includes(modId));
+    }
+
+    async function startSession(user) {
+      session = {
+        user,
+        perfil: String(user.UsuarioPerfil || "Facturador"),
+        permissions: getUserPermissions(user),
+      };
+      searchFilter = "";
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("app-shell").classList.remove("hidden");
+      document.getElementById("sb-user-name").textContent = user.UsuarioNombre || user.UsuarioID;
+      document.getElementById("sb-user-role").textContent = `${session.perfil} (${user.UsuarioID})`;
+      document.getElementById("sb-sucursal").textContent = `Sucursal: ${user.Sucursal || "Principal"}`;
+
+      activeModule = MODULES.find(m => session.permissions.includes(m.id))?.id || "preventas";
+      setupInactivityWatcher();
+      renderSidebar();
+      renderCurrentView();
+
+      if (isLiveEnabled()) {
+        await syncAllFromAppSheet(true);
+        renderSidebar();
+        renderCurrentView();
+      }
+    }
+
+    function logout(reason = "Sesión cerrada.") {
+      session = null;
+      clearTimeout(idleTimer);
+      clearInterval(countdownInterval);
+      idleTimer = null;
+      countdownInterval = null;
+      detachInactivityListeners();
+      closeModal();
+      document.getElementById("app-shell").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+      document.getElementById("login-pass").value = "";
+      updateInitialSetupVisibility();
+      if (reason) document.getElementById("login-err").textContent = reason;
+    }
+
+    const ACTIVITY_EVENTS = ["click", "mousemove", "keydown", "scroll", "touchstart"];
+
+    function resetActivity() {
+      if (!session) return;
+      lastActivityAt = Date.now();
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        logout("Tu sesión se cerró automáticamente por 10 minutos de inactividad.");
+      }, IDLE_LIMIT_MS);
+    }
+
+    function detachInactivityListeners() {
+      if (!inactivityAttached) return;
+      ACTIVITY_EVENTS.forEach(evt => window.removeEventListener(evt, resetActivity));
+      inactivityAttached = false;
+    }
+
+    function setupInactivityWatcher() {
+      lastActivityAt = Date.now();
+      if (!inactivityAttached) {
+        ACTIVITY_EVENTS.forEach(evt => window.addEventListener(evt, resetActivity, { passive: true }));
+        inactivityAttached = true;
+      }
+
+      clearInterval(countdownInterval);
+      countdownInterval = setInterval(() => {
+        if (!session) return;
+        const remainingMs = Math.max(0, IDLE_LIMIT_MS - (Date.now() - lastActivityAt));
+        const totalSec = Math.floor(remainingMs / 1000);
+        const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+        const secs = String(totalSec % 60).padStart(2, "0");
+        const el = document.getElementById("session-countdown");
+        if (el) el.textContent = `${mins}:${secs}`;
+        if (remainingMs <= 0) {
+          logout("Tu sesión se cerró automáticamente por 10 minutos de inactividad.");
+        }
+      }, 1000);
+
+      resetActivity();
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById("sidebar-nav");
+      const pendingCount = db.solicitudesAnulacion.filter(s => s.estado === "Pendiente").length;
+      nav.innerHTML = MODULES
+        .filter(m => session.permissions.includes(m.id))
+        .map(m => {
+          const isActive = m.id === activeModule;
+          const badgeHtml = (m.id === "solicitudes" && pendingCount > 0) ? `<span class="badge badge-warn">${pendingCount}</span>` : "";
+          return `<button type="button" class="nav-btn ${isActive ? "active" : ""}" data-mod="${escapeAttr(m.id)}" onclick="selectModule(this.dataset.mod)"><span>${escapeHtml(m.label)}</span>${badgeHtml}</button>`;
+        }).join("");
+    }
+
+    function selectModule(modId) {
+      if (!canAccess(modId)) { flash("No tienes permiso para acceder a ese módulo.", "err"); return; }
+      activeModule = modId;
+      searchFilter = "";
+      document.getElementById("sidebar").classList.remove("open");
+      renderSidebar();
+      renderCurrentView();
+    }
+
+    function toggleMobileSidebar() { document.getElementById("sidebar").classList.toggle("open"); }
+
+    function flash(msg, type = "ok") {
+      const el = document.getElementById("flash-banner");
+      el.classList.remove("hidden");
+      el.className = `card ${type === "err" ? "err" : "ok"}`;
+      el.textContent = msg;
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => el.classList.add("hidden"), 4500);
+    }
+
+    function updateSearchFilter(val) {
+      searchFilter = val.trim().toLowerCase();
+      renderCurrentView();
+    }
+
+    function matchesSearch(fields) {
+      if (!searchFilter) return true;
+      return fields.some(f => String(f ?? "").toLowerCase().includes(searchFilter));
+    }
+
+    function renderSearchBar(placeholderText) {
+      return `<input class="search-input" type="search" value="${escapeAttr(searchFilter)}" placeholder="${escapeAttr(placeholderText)}" oninput="updateSearchFilter(this.value)" />`;
+    }
+
+    function renderCurrentView() {
+      const titleEl = document.getElementById("view-title");
+      const subEl = document.getElementById("view-subtitle");
+      const actEl = document.getElementById("topbar-actions");
+      const contentEl = document.getElementById("main-content");
+
+      const modMeta = MODULES.find(m => m.id === activeModule);
+      titleEl.textContent = modMeta ? modMeta.label : activeModule;
+      const syncBtnHtml = isLiveEnabled()
+        ? `<button type="button" class="secondary" onclick="handleManualSync()">↻ Sincronizar AppSheet</button>`
+        : "";
+
+      if (activeModule === "preventas") {
+        subEl.textContent = "Listas desplegables desde CLIENTES y Costos • Al editar, Cliente y Descripción quedan bloqueados";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openPreventaModal()">+ Nueva Preventa</button>`;
+        renderPreventasView(contentEl);
+      } else if (activeModule === "cotizaciones") {
+        subEl.textContent = "Genera cotizaciones desde CLIENTES y Costos y descarga el PDF con Logo y QR";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openCotizacionModal()">+ Nueva Cotización</button>`;
+        renderCotizacionesView(contentEl);
+      } else if (activeModule === "solicitudes") {
+        subEl.textContent = "Solicitudes de anulación de ticket enviadas a usuarios con perfil Gerente y Admin";
+        actEl.innerHTML = syncBtnHtml;
+        renderSolicitudesView(contentEl);
+      } else if (activeModule === "costos") {
+        subEl.textContent = "Tabla maestra de productos (Costos) • Stock es copia espejo para la página web";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openNuevoProductoModal()">+ Nuevo Producto (Costos)</button>`;
+        renderCostosView(contentEl);
+      } else if (activeModule === "stock") {
+        subEl.textContent = "Copia de productos para suministro de información a la página web";
+        actEl.innerHTML = syncBtnHtml;
+        renderStockView(contentEl);
+      } else if (activeModule === "compras") {
+        subEl.textContent = "Proveedores desde tabla Proveedores y productos desde tabla Costos";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openCompraModal()">+ Nueva Compra</button>`;
+        renderComprasView(contentEl);
+      } else if (activeModule === "clientes") {
+        subEl.textContent = "Catálogo de clientes (tabla CLIENTES)";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openNuevoClienteModal()">+ Nuevo Cliente</button>`;
+        renderClientesView(contentEl);
+      } else if (activeModule === "proveedores") {
+        subEl.textContent = "Catálogo de proveedores (tabla Proveedores)";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openNuevoProveedorModal()">+ Nuevo Proveedor</button>`;
+        renderProveedoresView(contentEl);
+      } else if (activeModule === "caja") {
+        subEl.textContent = "Arqueos y cierres de caja";
+        actEl.innerHTML = syncBtnHtml;
+        renderCajaView(contentEl);
+      } else if (activeModule === "planilla") {
+        subEl.textContent = "Registro de ingresos y salidas";
+        actEl.innerHTML = syncBtnHtml;
+        renderPlanillaView(contentEl);
+      } else if (activeModule === "usuarios") {
+        subEl.textContent = "Usuarios registrados y alta de nuevos usuarios";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openNuevoUsuarioModal()">+ Nuevo Usuario</button>`;
+        renderUsuariosView(contentEl);
+      } else if (activeModule === "permisos") {
+        subEl.textContent = "Control granular por usuario y módulo";
+        actEl.innerHTML = syncBtnHtml;
+        renderPermisosOnOffView(contentEl);
+      } else if (activeModule === "config_apis") {
+        subEl.textContent = "Configuración exclusiva de Admin para AppSheet API, Logo y Datos de Empresa";
+        actEl.innerHTML = syncBtnHtml;
+        renderConfigApisView(contentEl);
+      }
+    }
+
+    async function handleManualSync() {
+      await syncAllFromAppSheet(false);
+      renderSidebar();
+      renderCurrentView();
+    }
+
+    function renderPreventasView(container) {
+      const filtered = db.preventas.filter(pv =>
+        matchesSearch([pv.IDTransacion, pv.NombreDelCliente, pv.FECHA, pv.Estado, pv.FormaDePago])
+      );
+      const rowsHtml = filtered.map(pv => {
+        const estado = pv.Estado || "Completado";
+        const badgeCls = estado === "Anulado" ? "badge-off" : (estado === "Anulación Pendiente" ? "badge-warn" : "badge-ok");
+        const canEdit = estado !== "Anulado";
+        const canCancel = estado !== "Anulado" && estado !== "Anulación Pendiente";
+        const safeId = escapeAttr(pv.IDTransacion);
+        return `
+          <tr>
+            <td><strong>${escapeHtml(pv.IDTransacion)}</strong></td>
+            <td>${escapeHtml(pv.FECHA)}</td>
+            <td>${escapeHtml(pv.NombreDelCliente)}</td>
+            <td>${escapeHtml(pv.FormaDePago || "Efectivo")}</td>
+            <td>$${Number(pv.total ?? pv.subtotal ?? 0).toFixed(2)}</td>
+            <td><span class="badge ${badgeCls}">${escapeHtml(estado)}</span></td>
+            <td>
+              <div class="row">
+                <button type="button" class="secondary sm" data-id="${safeId}" onclick="openTicketModalById(this.dataset.id)">Ticket</button>
+                ${canEdit ? `<button type="button" class="secondary sm" data-id="${safeId}" onclick="openPreventaModalById(this.dataset.id)">Editar</button>` : ""}
+                ${canCancel ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="openAnularTicketModalById(this.dataset.id)">Anular</button>` : ""}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="card">
+          ${renderSearchBar("Buscar preventa por ID, cliente, fecha o estado...")}
+          <div class="table-wrap"><table>
+            <thead><tr><th>IDTransacion</th><th>Fecha</th><th>Cliente</th><th>Pago</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>${rowsHtml || `<tr><td colspan="7">Sin preventas registradas.</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      `;
+    }
+
+    function buildClienteOptions(selectedId = "", fallbackName = "") {
+      const opts = db.clientes.map(c => {
+        const sel = String(c.IDCliente) === String(selectedId) || String(c.NombreCliente) === String(selectedId) ? "selected" : "";
+        return `<option value="${escapeAttr(c.IDCliente)}" data-nombre="${escapeAttr(c.NombreCliente)}" data-tel="${escapeAttr(c.Telefono || "")}" data-dir="${escapeAttr(c.Direccion || "")}" data-pago="${escapeAttr(c.FormaDePago || "Efectivo")}" ${sel}>${escapeHtml(c.NombreCliente)} (${escapeHtml(c.IDCliente)})</option>`;
+      });
+      const exists = db.clientes.some(c => String(c.IDCliente) === String(selectedId));
+      if (selectedId && !exists) {
+        opts.unshift(`<option value="${escapeAttr(selectedId)}" data-nombre="${escapeAttr(fallbackName || selectedId)}" selected>${escapeHtml(fallbackName || selectedId)} (${escapeHtml(selectedId)})</option>`);
+      }
+      if (!opts.length) {
+        return `<option value="">-- Agrega un cliente en el módulo Clientes --</option>`;
+      }
+      return opts.join("");
+    }
+
+    function buildProductoOptions(selectedId = "", fallbackDesc = "", fallbackPrice = 0, fallbackUnmed = "PZA") {
+      const opts = db.costos.map(p => {
+        const precio = getProductSellPrice(p);
+        const sel = String(p.IDProducto) === String(selectedId) ? "selected" : "";
+        return `<option value="${escapeAttr(p.IDProducto)}" data-desc="${escapeAttr(p.TextoBreve)}" data-precio="${precio}" data-unmed="${escapeAttr(p.UnidadMD || "PZA")}" ${sel}>${escapeHtml(p.IDProducto)} — ${escapeHtml(p.TextoBreve)} ($${precio.toFixed(2)})</option>`;
+      });
+      const exists = db.costos.some(p => String(p.IDProducto) === String(selectedId));
+      if (selectedId && !exists) {
+        opts.unshift(`<option value="${escapeAttr(selectedId)}" data-desc="${escapeAttr(fallbackDesc || selectedId)}" data-precio="${Number(fallbackPrice || 0)}" data-unmed="${escapeAttr(fallbackUnmed || "PZA")}" selected>${escapeHtml(selectedId)} — ${escapeHtml(fallbackDesc || "Producto")}</option>`);
+      }
+      if (!opts.length) {
+        return `<option value="">-- Agrega productos en el módulo Costos --</option>`;
+      }
+      return opts.join("");
+    }
+
+    function openPreventaModalById(txId) {
+      const idx = db.preventas.findIndex(p => String(p.IDTransacion) === String(txId));
+      if (idx >= 0) openPreventaModal(idx);
+    }
+
+    function openPreventaModal(editIdx = null) {
+      const isEdit = editIdx !== null && db.preventas[editIdx];
+      const defaultCli = db.clientes[0] || {};
+      const defaultProd = db.costos[0] || {};
+
+      const pv = isEdit ? cloneValue(db.preventas[editIdx]) : {
+        IDTransacion: `PV-${new Date().toISOString().slice(0,10).replace(/-/g,"")}-${Math.floor(100+Math.random()*900)}`,
+        FECHA: nowSqlString(),
+        IDCliente: defaultCli.IDCliente || "",
+        NombreDelCliente: defaultCli.NombreCliente || "",
+        Telefono: defaultCli.Telefono || "",
+        Direccion: defaultCli.Direccion || "",
+        FormaDePago: defaultCli.FormaDePago || "Efectivo",
+        Sucursal: session.user.Sucursal || "",
+        Estado: "Completado",
+        Notas: "",
+        items: [{
+          ARTICULO: defaultProd.IDProducto || "",
+          TextoBreve: defaultProd.TextoBreve || "",
+          CANTIDAD: 1,
+          PRECIO: getProductSellPrice(defaultProd),
+          UNMED: defaultProd.UnidadMD || "PZA",
+          IMPUESTO: IVA_RATE,
+        }],
+      };
+
+      const safeItems = (pv.items && pv.items.length) ? pv.items : [{
+        ARTICULO: defaultProd.IDProducto || "",
+        TextoBreve: defaultProd.TextoBreve || "",
+        CANTIDAD: 1,
+        PRECIO: getProductSellPrice(defaultProd),
+        UNMED: defaultProd.UnidadMD || "PZA",
+        IMPUESTO: IVA_RATE,
+      }];
+
+      const linesHtml = safeItems.map((it, i) => `
+        <div class="line-row" data-line="${i}">
+          <div>
+            <label>Producto (Costos)</label>
+            <select class="pv-prod" onchange="onPreventaProdChange(this, ${Boolean(isEdit)})" ${isEdit ? "disabled" : ""}>
+              ${buildProductoOptions(it.ARTICULO, it.TextoBreve, it.PRECIO, it.UNMED)}
+            </select>
+          </div>
+          <div>
+            <label>Descripción ${isEdit ? "(Bloqueado)" : ""}</label>
+            <input class="pv-desc" value="${escapeAttr(it.TextoBreve)}" readonly />
+          </div>
+          <div>
+            <label>Cantidad</label>
+            <input type="number" step="any" min="0.0001" required class="pv-cant" value="${Number(it.CANTIDAD || 1)}" oninput="recalcPreventaModal()" />
+          </div>
+          <div>
+            <label>Precio</label>
+            <input type="number" step="0.01" min="0" required class="pv-precio" value="${Number(it.PRECIO || 0)}" oninput="recalcPreventaModal()" />
+          </div>
+          <div>
+            <label>IVA (%)</label>
+            <input type="number" step="0.01" min="0" required class="pv-iva" value="${(Number(it.IMPUESTO ?? IVA_RATE) * 100).toFixed(0)}" oninput="recalcPreventaModal()" />
+          </div>
+          <div>
+            ${!isEdit ? `<button type="button" class="danger sm" onclick="removeLineRow(this, 'pv-lines', recalcPreventaModal)">✕</button>` : ""}
+          </div>
+        </div>
+      `).join("");
+
+      openModal(`
+        <h3>${isEdit ? `Editar Preventa: ${escapeHtml(pv.IDTransacion)}` : "Nueva Preventa"}</h3>
+        <form onsubmit="savePreventa(event, ${isEdit ? editIdx : "null"})">
+          <div class="grid-3">
+            <div><label>IDTransacion</label><input id="pv-id" value="${escapeAttr(pv.IDTransacion)}" ${isEdit ? "readonly" : "required"} placeholder="Código de transacción" /></div>
+            <div><label>Fecha y Hora</label><input id="pv-fecha" value="${escapeAttr(pv.FECHA)}" required /></div>
+            <div><label>Sucursal</label><input id="pv-sucursal" value="${escapeAttr(pv.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
+          </div>
+
+          <div class="grid-3">
+            <div>
+              <label>Cliente (Tabla CLIENTES)</label>
+              <select id="pv-cliente-sel" onchange="onPreventaClienteChange()" ${isEdit ? "disabled" : ""}>
+                ${buildClienteOptions(pv.IDCliente, pv.NombreDelCliente)}
+              </select>
+            </div>
+            <div>
+              <label>Nombre del Cliente ${isEdit ? "(Bloqueado)" : ""}</label>
+              <input id="pv-cliente-nombre" value="${escapeAttr(pv.NombreDelCliente)}" readonly />
+            </div>
+            <div>
+              <label>Forma de Pago</label>
+              <select id="pv-pago">
+                ${["Efectivo", "Tarjeta", "Transferencia", "Crédito"].map(fp => `<option ${pv.FormaDePago === fp ? "selected" : ""}>${fp}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div><label>Teléfono</label><input id="pv-tel" value="${escapeAttr(pv.Telefono || "")}" placeholder="Teléfono del cliente" /></div>
+            <div><label>Notas</label><input id="pv-notas" value="${escapeAttr(pv.Notas || "")}" placeholder="Observaciones opcionales" /></div>
+          </div>
+
+          <div class="row between" style="margin:8px 0;">
+            <strong>Detalle de Productos</strong>
+            ${!isEdit ? `<button type="button" class="secondary sm" onclick="addPreventaLine()">+ Agregar línea</button>` : ""}
+          </div>
+          <div id="pv-lines">${linesHtml}</div>
+
+          <div class="card" style="background:#f8fafc;margin-top:12px;padding:12px;">
+            <div class="row between"><span>Subtotal (con precios ingresados):</span><strong id="pv-sum-sub">$0.00</strong></div>
+            <div class="row between" style="margin-top:4px;"><span>Precio sin IVA:</span><strong id="pv-sum-neto">$0.00</strong></div>
+            <div class="row between" style="margin-top:4px;"><span>IVA desglosado:</span><strong id="pv-sum-iva">$0.00</strong></div>
+          </div>
+          <div id="pv-form-err" class="err"></div>
+
+          <div class="row" style="justify-content:flex-end;margin-top:14px;">
+            <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
+            <button type="submit">${isEdit ? "Guardar cambios" : "Guardar Preventa"}</button>
+          </div>
+        </form>
+      `);
+      recalcPreventaModal();
+    }
+
+    function removeLineRow(btn, containerId, recalcFn) {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return;
+      if (wrap.querySelectorAll(".line-row").length <= 1) {
+        flash("Debe haber al menos una línea de producto.", "err");
+        return;
+      }
+      btn.closest(".line-row")?.remove();
+      if (typeof recalcFn === "function") recalcFn();
+    }
+
+    function onPreventaClienteChange() {
+      const sel = document.getElementById("pv-cliente-sel");
+      const opt = sel.options[sel.selectedIndex];
+      document.getElementById("pv-cliente-nombre").value = opt?.dataset.nombre || "";
+      document.getElementById("pv-tel").value = opt?.dataset.tel || "";
+      if (opt?.dataset.pago) document.getElementById("pv-pago").value = opt.dataset.pago;
+    }
+
+    function onPreventaProdChange(selectEl, isEdit) {
+      if (isEdit) return;
+      const opt = selectEl.options[selectEl.selectedIndex];
+      const row = selectEl.closest(".line-row");
+      row.querySelector(".pv-desc").value = opt?.dataset.desc || "";
+      row.querySelector(".pv-precio").value = Number(opt?.dataset.precio || 0).toFixed(2);
+      recalcPreventaModal();
+    }
+
+    function addPreventaLine() {
+      const wrap = document.getElementById("pv-lines");
+      const idx = wrap.querySelectorAll(".line-row").length;
+      const p0 = db.costos[0] || {};
+      const precio0 = getProductSellPrice(p0);
+      const div = document.createElement("div");
+      div.className = "line-row";
+      div.dataset.line = idx;
+      div.innerHTML = `
+        <div><label>Producto (Costos)</label><select class="pv-prod" onchange="onPreventaProdChange(this, false)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
+        <div><label>Descripción</label><input class="pv-desc" value="${escapeAttr(p0.TextoBreve || "")}" readonly /></div>
+        <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="pv-cant" value="1" oninput="recalcPreventaModal()" /></div>
+        <div><label>Precio</label><input type="number" step="0.01" min="0" required class="pv-precio" value="${precio0.toFixed(2)}" oninput="recalcPreventaModal()" /></div>
+        <div><label>IVA (%)</label><input type="number" step="0.01" min="0" required class="pv-iva" value="13" oninput="recalcPreventaModal()" /></div>
+        <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'pv-lines', recalcPreventaModal)">✕</button></div>
+      `;
+      wrap.appendChild(div);
+      recalcPreventaModal();
+    }
+
+    function recalcPreventaModal() {
+      let sub = 0, ivaTotal = 0;
+      document.querySelectorAll("#pv-lines .line-row").forEach(row => {
+        const cant = Math.max(0, parseFloat(row.querySelector(".pv-cant")?.value) || 0);
+        const precio = Math.max(0, parseFloat(row.querySelector(".pv-precio")?.value) || 0);
+        const ivaPct = Math.max(0, (parseFloat(row.querySelector(".pv-iva")?.value) || 0) / 100);
+        const lineTot = cant * precio;
+        const denom = 1 + ivaPct;
+        sub += lineTot;
+        ivaTotal += denom > 0 ? (lineTot - (lineTot / denom)) : 0;
+      });
+      document.getElementById("pv-sum-sub").textContent = `$${sub.toFixed(2)}`;
+      document.getElementById("pv-sum-neto").textContent = `$${(sub - ivaTotal).toFixed(2)}`;
+      document.getElementById("pv-sum-iva").textContent = `$${ivaTotal.toFixed(2)}`;
+    }
+
+    async function savePreventa(e, editIdx) {
+      e.preventDefault();
+      const errEl = document.getElementById("pv-form-err");
+      errEl.textContent = "";
+
+      const txId = document.getElementById("pv-id").value.trim();
+      const cliSel = document.getElementById("pv-cliente-sel");
+      if (!txId) { errEl.textContent = "El IDTransacion es obligatorio."; return; }
+      if (!cliSel.value) { errEl.textContent = "Selecciona un cliente válido."; return; }
+      if (editIdx === null && db.preventas.some(p => String(p.IDTransacion) === txId)) {
+        errEl.textContent = `Ya existe una preventa con el ID ${txId}.`;
+        return;
+      }
+
+      const items = Array.from(document.querySelectorAll("#pv-lines .line-row")).map(row => {
+        const sel = row.querySelector(".pv-prod");
+        const opt = sel.options[sel.selectedIndex];
+        return {
+          ARTICULO: sel.value,
+          TextoBreve: row.querySelector(".pv-desc").value,
+          CANTIDAD: parseFloat(row.querySelector(".pv-cant").value) || 0,
+          PRECIO: parseFloat(row.querySelector(".pv-precio").value) || 0,
+          UNMED: opt?.dataset.unmed || "PZA",
+          IMPUESTO: Math.max(0, (parseFloat(row.querySelector(".pv-iva").value) || 0) / 100),
+        };
+      });
+
+      if (!items.length || items.some(it => !it.ARTICULO || it.CANTIDAD <= 0 || it.PRECIO < 0)) {
+        errEl.textContent = "Verifica que cada línea tenga un producto válido y cantidad mayor a cero.";
+        return;
+      }
+
+      let subtotal = 0;
+      let iva = 0;
+      items.forEach(it => {
+        const lineTot = it.CANTIDAD * it.PRECIO;
+        const denom = 1 + it.IMPUESTO;
+        subtotal += lineTot;
+        iva += denom > 0 ? (lineTot - (lineTot / denom)) : 0;
+      });
+      const precioSinIva = subtotal - iva;
+
+      const record = {
+        IDTransacion: txId,
+        FECHA: document.getElementById("pv-fecha").value.trim(),
+        IDCliente: cliSel.value,
+        NombreDelCliente: document.getElementById("pv-cliente-nombre").value,
+        Telefono: document.getElementById("pv-tel").value.trim(),
+        FormaDePago: document.getElementById("pv-pago").value,
+        Sucursal: document.getElementById("pv-sucursal").value.trim(),
+        Notas: document.getElementById("pv-notas").value.trim(),
+        Estado: editIdx !== null ? db.preventas[editIdx].Estado : "Completado",
+        UsuarioID: session.user.UsuarioID,
+        UsuarioNombre: session.user.UsuarioNombre,
+        subtotal, PrecioSinIva: precioSinIva, Iva: iva, total: subtotal, items,
+      };
+
+      try {
+        if (editIdx !== null) {
+          db.preventas[editIdx] = record;
+          saveDb();
+          await syncEdit("Preventa", [{
+            IDTransacion: record.IDTransacion, FECHA: record.FECHA, IDCliente: record.IDCliente,
+            NombreDelCliente: record.NombreDelCliente, FormaDePago: record.FormaDePago,
+            Sucursal: record.Sucursal, Notas: record.Notas, subtotal: record.subtotal,
+            impuesto: record.Iva, total: record.total, PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
+          }]);
+          flash(`Preventa ${record.IDTransacion} actualizada.`);
+        } else {
+          db.preventas.unshift(record);
+          saveDb();
+          await syncAdd("Preventa", [{
+            IDTransacion: record.IDTransacion, FECHA: record.FECHA, IDCliente: record.IDCliente,
+            NombreDelCliente: record.NombreDelCliente, FormaDePago: record.FormaDePago,
+            Sucursal: record.Sucursal, Notas: record.Notas, Estado: record.Estado,
+            UsuarioID: record.UsuarioID, UsuarioNombre: record.UsuarioNombre,
+            subtotal: record.subtotal, impuesto: record.Iva, total: record.total,
+            PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
+          }]);
+          const detRows = record.items.map((it, i) => ({
+            IDDETALLE: `${record.IDTransacion}-D${i + 1}`,
+            IDTransaccion: record.IDTransacion,
+            CANTIDAD: String(it.CANTIDAD),
+            ARTICULO: it.ARTICULO,
+            PRECIO: String(it.PRECIO),
+            IMPUESTO: String((it.CANTIDAD * it.PRECIO) - ((it.CANTIDAD * it.PRECIO) / (1 + (it.IMPUESTO || IVA_RATE)))),
+            "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
+            TextoBreve: it.TextoBreve,
+            UNMED: it.UNMED,
+            Cliente: record.IDCliente,
+            NombreDelCliente: record.NombreDelCliente,
+            FechaYHora: record.FECHA,
+            TotalPreventaCount: String(record.total.toFixed(2)),
+            UsuarioID: record.UsuarioID,
+            UsuarioNombre: record.UsuarioNombre,
+          }));
+          if (detRows.length) await syncAdd("DETALLE_PREVENTA", detRows);
+          flash(`Preventa ${record.IDTransacion} creada.`);
+        }
+        closeModal();
+        renderCurrentView();
+      } catch (err) {
+        flash(`Guardado local; error al sincronizar con AppSheet: ${err.message}`, "err");
+        closeModal();
+        renderCurrentView();
+      }
+    }
+
+    function getGerenteAndAdminUsers() {
+      return db.usuarios.filter(u =>
+        isUserActive(u.UsuarioStatus) &&
+        ["gerente", "admin"].includes(String(u.UsuarioPerfil || "").trim().toLowerCase())
+      );
+    }
+
+    function openAnularTicketModalById(txId) {
+      const idx = db.preventas.findIndex(p => String(p.IDTransacion) === String(txId));
+      if (idx >= 0) openAnularTicketModal(idx);
+    }
+
+    function openAnularTicketModal(pvIdx) {
+      const pv = db.preventas[pvIdx];
+      const approvers = getGerenteAndAdminUsers();
+      const approverListText = approvers.length
+        ? approvers.map(u => `${u.UsuarioNombre} (${u.UsuarioPerfil}${u.Correo ? " — " + u.Correo : ""})`).join(", ")
+        : "No hay usuarios Gerente/Admin configurados aún";
+
+      openModal(`
+        <h3>Solicitar Anulación de Ticket</h3>
+        <p style="font-size:13px;color:var(--muted);">
+          Anular el ticket <strong>${escapeHtml(pv.IDTransacion)}</strong> requiere aprobación de <strong>Gerente</strong> y <strong>Admin</strong>.
+        </p>
+        <div class="card" style="background:#f8fafc;padding:12px;font-size:12.5px;">
+          <div><strong>Destinatarios (Gerente y Admin):</strong> ${escapeHtml(approverListText)}</div>
+          <div style="margin-top:4px;"><strong>Cliente:</strong> ${escapeHtml(pv.NombreDelCliente)} | <strong>Total:</strong> $${Number(pv.total ?? pv.subtotal ?? 0).toFixed(2)}</div>
+        </div>
+        <form onsubmit="submitAnulacionRequest(event, ${pvIdx})">
+          <label>Motivo de la anulación</label>
+          <textarea id="anul-motivo" rows="3" required placeholder="Describe el motivo de la solicitud de anulación..."></textarea>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
+            <button type="submit" class="warning">Enviar Solicitud a Gerente y Admin</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function submitAnulacionRequest(e, pvIdx) {
+      e.preventDefault();
+      const pv = db.preventas[pvIdx];
+      if (!pv) return;
+      const motivo = document.getElementById("anul-motivo").value.trim();
+      const approvers = getGerenteAndAdminUsers();
+      const emails = approvers.map(u => String(u.Correo || "").trim()).filter(Boolean);
+
+      const reqObj = {
+        id: `ANUL-${Date.now().toString().slice(-6)}`,
+        ticketId: pv.IDTransacion,
+        cliente: pv.NombreDelCliente,
+        total: Number(pv.total ?? pv.subtotal ?? 0),
+        motivo,
+        solicitadoPor: `${session.user.UsuarioNombre} (${session.user.UsuarioID})`,
+        destinatarios: approvers.map(u => ({ usuarioId: u.UsuarioID, nombre: u.UsuarioNombre, perfil: u.UsuarioPerfil, correo: u.Correo })),
+        fechaSolicitud: nowSqlString(),
+        estado: "Pendiente",
+        resueltoPor: "",
+        fechaResolucion: "",
+      };
+
+      db.solicitudesAnulacion.unshift(reqObj);
+      db.preventas[pvIdx].Estado = "Anulación Pendiente";
+      saveDb();
+
+      let syncErr = "";
+      try {
+        await syncEdit("Preventa", [{ IDTransacion: pv.IDTransacion, Estado: "Anulación Pendiente" }]);
+      } catch (err) {
+        syncErr = err.message;
+      }
+
+      closeModal();
+      renderSidebar();
+      renderCurrentView();
+
+      if (syncErr) {
+        flash(`Solicitud guardada localmente; error al sincronizar con AppSheet: ${syncErr}`, "err");
+      } else if (emails.length) {
+        flash(`Solicitud ${reqObj.id} enviada a Gerente y Admin.`);
+      } else {
+        flash(`Solicitud ${reqObj.id} registrada como Pendiente.`);
+      }
+    }
+
+    function renderSolicitudesView(container) {
+      const canDecide = ["admin", "gerente"].includes(session.perfil.toLowerCase());
+      const rows = db.solicitudesAnulacion.map((s, idx) => {
+        const badge = s.estado === "Aprobada" ? "badge-ok" : (s.estado === "Rechazada" ? "badge-off" : "badge-warn");
+        const destStr = (s.destinatarios || []).map(d => `${d.nombre} [${d.perfil}]`).join(", ") || "Gerente / Admin";
+        return `
+          <tr>
+            <td><strong>${escapeHtml(s.id)}</strong></td>
+            <td>${escapeHtml(s.ticketId)}</td>
+            <td>${escapeHtml(s.solicitadoPor)}</td>
+            <td>${escapeHtml(destStr)}</td>
+            <td>${escapeHtml(s.motivo)}</td>
+            <td>$${Number(s.total || 0).toFixed(2)}</td>
+            <td><span class="badge ${badge}">${escapeHtml(s.estado)}</span></td>
+            <td>
+              ${s.estado === "Pendiente" && canDecide ? `
+                <div class="row">
+                  <button type="button" class="success sm" onclick="decideSolicitud(${idx}, true)">Aprobar</button>
+                  <button type="button" class="danger sm" onclick="decideSolicitud(${idx}, false)">Rechazar</button>
+                </div>
+              ` : `<small style="color:var(--muted);">${escapeHtml(s.resueltoPor || "—")}</small>`}
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="card">
+          ${!canDecide ? `<p style="font-size:12.5px;color:var(--warning);margin-top:0;">Solo usuarios con perfil <strong>Gerente</strong> o <strong>Admin</strong> pueden aprobar o rechazar solicitudes.</p>` : ""}
+          <div class="table-wrap"><table>
+            <thead><tr><th>Solicitud</th><th>Ticket</th><th>Solicitante</th><th>Gerente / Admin</th><th>Motivo</th><th>Total</th><th>Estado</th><th>Decisión</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="8">No hay solicitudes de anulación.</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      `;
+    }
+
+    async function decideSolicitud(idx, approved) {
+      const s = db.solicitudesAnulacion[idx];
+      if (!s) return;
+      s.estado = approved ? "Aprobada" : "Rechazada";
+      s.resueltoPor = `${session.user.UsuarioNombre} (${session.perfil})`;
+      s.fechaResolucion = nowSqlString();
+
+      const pv = db.preventas.find(p => String(p.IDTransacion) === String(s.ticketId));
+      let syncErr = "";
+      if (pv) {
+        pv.Estado = approved ? "Anulado" : "Completado";
+        try {
+          await syncEdit("Preventa", [{ IDTransacion: pv.IDTransacion, Estado: pv.Estado }]);
+        } catch (err) {
+          syncErr = err.message;
+        }
+      }
+
+      saveDb();
+      renderSidebar();
+      renderCurrentView();
+      if (syncErr) {
+        flash(`Actualizado localmente; error AppSheet: ${syncErr}`, "err");
+      } else {
+        flash(approved ? `Ticket ${s.ticketId} ANULADO.` : `Solicitud ${s.id} rechazada; ticket restaurado a Completado.`);
+      }
+    }
+
+    function openTicketModalById(txId) {
+      const idx = db.preventas.findIndex(p => String(p.IDTransacion) === String(txId));
+      if (idx >= 0) openTicketModal(idx);
+    }
+
+    function openTicketModal(pvIdx) {
+      const pv = db.preventas[pvIdx];
+      if (!pv) return;
+      const total = Number(pv.total ?? pv.subtotal ?? 0);
+      const iva = Number(pv.Iva ?? (total - total / (1 + IVA_RATE)));
+      const itemsHtml = (pv.items || []).map(it => {
+        const cant = Number(it.CANTIDAD || 0);
+        const precio = Number(it.PRECIO || 0);
+        return `
+          <div class="ticket-item">
+            <div class="ticket-item-top"><span>${escapeHtml(it.TextoBreve || it.ARTICULO)}</span><span>$${(cant * precio).toFixed(2)}</span></div>
+            <div class="ticket-item-sub">${cant} ${escapeHtml(it.UNMED || "UNID")} x $${precio.toFixed(2)}</div>
+          </div>
+        `;
+      }).join("");
+
+      const taxMeta = [empresaInfo.nit, empresaInfo.nrc].filter(Boolean).join(" | ");
+      const contactMeta = [empresaInfo.telefono, empresaInfo.correo].filter(Boolean).join(" | ");
+
+      openModal(`
+        <div class="row between" style="margin-bottom:12px;">
+          <h3 style="margin:0;">Ticket 80mm — ${escapeHtml(pv.IDTransacion)}</h3>
+          <div class="row">
+            <button type="button" onclick="window.print()">Imprimir Ticket</button>
+            <button type="button" class="secondary" onclick="closeModal()">Cerrar</button>
+          </div>
+        </div>
+        <div id="print-ticket-zone">
+          <div class="ticket-paper">
+            <img class="ticket-logo" src="${escapeAttr(getRepoLogoSrc())}" alt="Logo" onerror="handleLogoFallback(this)" />
+            ${empresaInfo.slogan ? `<div class="ticket-center" style="font-style:italic;font-size:10.5px;">${escapeHtml(empresaInfo.slogan)}</div>` : ""}
+            <div class="ticket-center" style="font-weight:700;margin-top:4px;">${escapeHtml(empresaInfo.nombre || "Ferre Tormer")}</div>
+            ${taxMeta ? `<div class="ticket-center" style="font-size:10px;">${escapeHtml(taxMeta)}</div>` : ""}
+            ${empresaInfo.actividad ? `<div class="ticket-center" style="font-size:9.5px;">${escapeHtml(empresaInfo.actividad)}</div>` : ""}
+            ${contactMeta ? `<div class="ticket-center" style="font-size:10px;">${escapeHtml(contactMeta)}</div>` : ""}
+            <div class="ticket-hr"></div>
+            <div>FECHA: ${escapeHtml(pv.FECHA)}</div>
+            <div>TICKET: #${escapeHtml(pv.IDTransacion)}</div>
+            <div>SUCURSAL: ${escapeHtml(pv.Sucursal || "—")}</div>
+            <div>CLIENTE: ${escapeHtml(pv.NombreDelCliente)}</div>
+            ${pv.Telefono ? `<div>TELF: ${escapeHtml(pv.Telefono)}</div>` : ""}
+            <div>PAGO: ${escapeHtml(pv.FormaDePago || "Efectivo")} | ESTADO: ${escapeHtml(pv.Estado || "Completado")}</div>
+            <div class="ticket-hr"></div>
+            <div class="ticket-item-top" style="margin-bottom:5px;"><span>CONCEPTO</span><span>TOTAL</span></div>
+            ${itemsHtml || `<div class="ticket-item-sub">Sin detalle de artículos.</div>`}
+            <div class="ticket-hr"></div>
+            <div class="ticket-item-top" style="font-weight:400;"><span>IVA INCLUIDO:</span><span>$${iva.toFixed(2)}</span></div>
+            <div class="ticket-total"><span>TOTAL:</span><span>$${total.toFixed(2)}</span></div>
+            <div class="ticket-hr"></div>
+            <div class="ticket-center" style="font-weight:700;margin-top:6px;">${escapeHtml(empresaInfo.pie1 || "¡GRACIAS POR SU PREFERENCIA!")}</div>
+            <div class="ticket-center" style="font-size:9.5px;color:#4b5563;margin-top:2px;">${escapeHtml(empresaInfo.pie2 || "")}</div>
+            <img class="ticket-qr" src="${escapeAttr(getQrImageUrl(getStoreUrl()))}" alt="QR Tienda" onerror="this.classList.add('hidden')" />
+            <div class="ticket-center" style="font-size:10px;font-weight:700;">${escapeHtml(getStoreUrl().replace(/^https?:\/\//, ""))}</div>
+          </div>
+        </div>
+      `);
+    }
+
+    function renderCotizacionesView(container) {
+      const filtered = db.cotizaciones.filter(c =>
+        matchesSearch([c.IDTransacion, c.NombreDelCliente, c.FECHA])
+      );
+      const rowsHtml = filtered.map(c => `
+        <tr>
+          <td><strong>${escapeHtml(c.IDTransacion)}</strong></td>
+          <td>${escapeHtml(c.FECHA)}</td>
+          <td>${escapeHtml(c.NombreDelCliente)}</td>
+          <td>$${Number(c.total ?? c.subtotal ?? 0).toFixed(2)}</td>
+          <td><button type="button" class="sm" data-id="${escapeAttr(c.IDTransacion)}" onclick="downloadCotizacionPdfById(this.dataset.id)">Descargar PDF</button></td>
+        </tr>
+      `).join("");
+
+      container.innerHTML = `
+        <div class="card">
+          ${renderSearchBar("Buscar cotización por ID, cliente o fecha...")}
+          <div class="table-wrap"><table>
+            <thead><tr><th>IDTransacion</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>PDF</th></tr></thead>
+            <tbody>${rowsHtml || `<tr><td colspan="5">Sin cotizaciones registradas.</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      `;
+    }
+
+    function openCotizacionModal() {
+      const c0 = db.clientes[0] || {};
+      const p0 = db.costos[0] || {};
+      const precio0 = getProductSellPrice(p0);
+      const todayPart = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+
+      openModal(`
+        <h3>Nueva Cotización</h3>
+        <form onsubmit="saveCotizacion(event)">
+          <div class="grid-3">
+            <div><label>IDTransacion</label><input id="cot-id" value="COT-${todayPart}-${db.cotizaciones.length + 1}" required /></div>
+            <div><label>Fecha y Hora</label><input id="cot-fecha" value="${nowSqlString()}" required /></div>
+            <div><label>Sucursal</label><input id="cot-sucursal" value="${escapeAttr(session.user.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
+          </div>
+          <div class="grid-3">
+            <div><label>Cliente (Tabla CLIENTES)</label><select id="cot-cliente-sel" onchange="onCotClienteChange()">${buildClienteOptions(c0.IDCliente || "")}</select></div>
+            <div><label>Teléfono</label><input id="cot-tel" value="${escapeAttr(c0.Telefono || "")}" placeholder="Teléfono" /></div>
+            <div><label>Email</label><input id="cot-email" value="${escapeAttr(c0.Email || "")}" placeholder="correo@ejemplo.com" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label>NIT / DUI</label><input id="cot-nit" value="${escapeAttr(c0.NIT || "")}" placeholder="Documento de identidad" /></div>
+            <div><label>Dirección</label><input id="cot-dir" value="${escapeAttr(c0.Direccion || "")}" placeholder="Dirección del cliente" /></div>
+          </div>
+          <div class="row between" style="margin:8px 0;">
+            <strong>Artículos (Tabla Costos)</strong>
+            <button type="button" class="secondary sm" onclick="addCotLine()">+ Agregar artículo</button>
+          </div>
+          <div id="cot-lines">
+            <div class="line-row">
+              <div><label>Producto (Costos)</label><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
+              <div><label>Texto Breve</label><input class="cot-desc" value="${escapeAttr(p0.TextoBreve || "")}" placeholder="Descripción" /></div>
+              <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cot-cant" value="1" oninput="recalcCotModal()" /></div>
+              <div><label>Precio Unidad</label><input type="number" step="0.01" min="0" required class="cot-precio" value="${precio0.toFixed(2)}" oninput="recalcCotModal()" /></div>
+              <div><label>Unidad</label><input class="cot-unmed" value="${escapeAttr(p0.UnidadMD || "PZA")}" /></div>
+              <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'cot-lines', recalcCotModal)">✕</button></div>
+            </div>
+          </div>
+          <div class="card" style="background:#f8fafc;margin-top:12px;padding:12px;">
+            <div class="row between"><span>Total cotización:</span><strong id="cot-sum-total">$0.00</strong></div>
+          </div>
+          <div id="cot-form-err" class="err"></div>
+          <div class="row" style="justify-content:flex-end;margin-top:14px;">
+            <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
+            <button type="submit">Guardar y Descargar PDF</button>
+          </div>
+        </form>
+      `);
+      recalcCotModal();
+    }
+
+    function onCotClienteChange() {
+      const sel = document.getElementById("cot-cliente-sel");
+      const cli = db.clientes.find(c => String(c.IDCliente) === String(sel.value));
+      if (!cli) return;
+      document.getElementById("cot-tel").value = cli.Telefono || "";
+      document.getElementById("cot-email").value = cli.Email || "";
+      document.getElementById("cot-nit").value = cli.NIT || "";
+      document.getElementById("cot-dir").value = cli.Direccion || "";
+    }
+
+    function onCotProdChange(sel) {
+      const opt = sel.options[sel.selectedIndex];
+      const row = sel.closest(".line-row");
+      row.querySelector(".cot-desc").value = opt?.dataset.desc || "";
+      row.querySelector(".cot-precio").value = Number(opt?.dataset.precio || 0).toFixed(2);
+      row.querySelector(".cot-unmed").value = opt?.dataset.unmed || "PZA";
+      recalcCotModal();
+    }
+
+    function addCotLine() {
+      const wrap = document.getElementById("cot-lines");
+      const p0 = db.costos[0] || {};
+      const precio0 = getProductSellPrice(p0);
+      const div = document.createElement("div");
+      div.className = "line-row";
+      div.innerHTML = `
+        <div><label>Producto (Costos)</label><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
+        <div><label>Texto Breve</label><input class="cot-desc" value="${escapeAttr(p0.TextoBreve || "")}" placeholder="Descripción" /></div>
+        <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cot-cant" value="1" oninput="recalcCotModal()" /></div>
+        <div><label>Precio Unidad</label><input type="number" step="0.01" min="0" required class="cot-precio" value="${precio0.toFixed(2)}" oninput="recalcCotModal()" /></div>
+        <div><label>Unidad</label><input class="cot-unmed" value="${escapeAttr(p0.UnidadMD || "PZA")}" /></div>
+        <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'cot-lines', recalcCotModal)">✕</button></div>
+      `;
+      wrap.appendChild(div);
+      recalcCotModal();
+    }
+
+    function recalcCotModal() {
+      let tot = 0;
+      document.querySelectorAll("#cot-lines .line-row").forEach(row => {
+        const cant = Math.max(0, parseFloat(row.querySelector(".cot-cant")?.value) || 0);
+        const precio = Math.max(0, parseFloat(row.querySelector(".cot-precio")?.value) || 0);
+        tot += cant * precio;
+      });
+      const el = document.getElementById("cot-sum-total");
+      if (el) el.textContent = `$${tot.toFixed(2)}`;
+    }
+
+    async function saveCotizacion(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("cot-form-err");
+      errEl.textContent = "";
+
+      const cotId = document.getElementById("cot-id").value.trim();
+      const sel = document.getElementById("cot-cliente-sel");
+      if (!cotId) { errEl.textContent = "El IDTransacion es obligatorio."; return; }
+      if (!sel.value) { errEl.textContent = "Selecciona un cliente válido."; return; }
+      if (db.cotizaciones.some(c => String(c.IDTransacion) === cotId)) {
+        errEl.textContent = `Ya existe una cotización con ID ${cotId}.`;
+        return;
+      }
+
+      const cli = db.clientes.find(c => String(c.IDCliente) === String(sel.value)) || {};
+      const items = Array.from(document.querySelectorAll("#cot-lines .line-row")).map(row => ({
+        ARTICULO: row.querySelector(".cot-prod").value,
+        TextoBreve: row.querySelector(".cot-desc").value,
+        CANTIDAD: parseFloat(row.querySelector(".cot-cant").value) || 0,
+        PRECIO: parseFloat(row.querySelector(".cot-precio").value) || 0,
+        UNMED: row.querySelector(".cot-unmed").value || "PZA",
+        IMPUESTO: IVA_RATE,
+      }));
+      if (!items.length || items.some(it => !it.ARTICULO || it.CANTIDAD <= 0 || it.PRECIO < 0)) {
+        errEl.textContent = "Verifica que cada línea tenga un producto válido y cantidad mayor a cero.";
+        return;
+      }
+
+      const subtotal = items.reduce((acc, it) => acc + it.CANTIDAD * it.PRECIO, 0);
+      const iva = subtotal - (subtotal / (1 + IVA_RATE));
+
+      const cotRecord = {
+        IDTransacion: cotId,
+        FECHA: document.getElementById("cot-fecha").value.trim(),
+        IDcliente: cli.IDCliente || sel.value,
+        NombreDelCliente: cli.NombreCliente || "",
+        Telefono: document.getElementById("cot-tel").value.trim(),
+        Email: document.getElementById("cot-email").value.trim(),
+        NIT: document.getElementById("cot-nit").value.trim(),
+        Direccion: document.getElementById("cot-dir").value.trim(),
+        ActividadEconomica: cli.ActividadEconomica || "",
+        FormaDePago: cli.FormaDePago || "Efectivo",
+        Sucursal: document.getElementById("cot-sucursal").value.trim(),
+        UsuarioID: session.user.UsuarioID,
+        UsuarioNombre: session.user.UsuarioNombre,
+        subtotal, Iva: iva, total: subtotal, items,
+      };
+
+      db.cotizaciones.unshift(cotRecord);
+      saveDb();
+      let syncErr = "";
+      try {
+        await syncAdd("Cotizacion", [{
+          IDTransacion: cotRecord.IDTransacion, FECHA: cotRecord.FECHA, IDcliente: cotRecord.IDcliente,
+          NombreDelCliente: cotRecord.NombreDelCliente, Telefono: cotRecord.Telefono, Email: cotRecord.Email,
+          NIT: cotRecord.NIT, Direccion: cotRecord.Direccion, Sucursal: cotRecord.Sucursal,
+          UsuarioID: cotRecord.UsuarioID, UsuarioNombre: cotRecord.UsuarioNombre,
+          subtotal: cotRecord.subtotal, impuesto: cotRecord.Iva, total: cotRecord.total,
+          PrecioSinIva: cotRecord.subtotal - cotRecord.Iva, Iva: cotRecord.Iva,
+        }]);
+        const detCotRows = cotRecord.items.map((it, i) => ({
+          IDDETALLE: `${cotRecord.IDTransacion}-D${i + 1}`,
+          IDTransaccion: cotRecord.IDTransacion,
+          CANTIDAD: String(it.CANTIDAD),
+          ARTICULO: it.ARTICULO,
+          PRECIO: String(it.PRECIO),
+          IMPUESTO: String((it.CANTIDAD * it.PRECIO) - ((it.CANTIDAD * it.PRECIO) / (1 + IVA_RATE))),
+          "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
+          TextoBreve: it.TextoBreve,
+          Cliente: cotRecord.IDcliente,
+          NombreDelCliente: cotRecord.NombreDelCliente,
+          FechaYHora: cotRecord.FECHA,
+          TotalPreventaCount: String(cotRecord.total.toFixed(2)),
+        }));
+        if (detCotRows.length) await syncAdd("DetalleDeCotizacion", detCotRows);
+      } catch (err) {
+        syncErr = err.message;
+      }
+
+      closeModal();
+      renderCurrentView();
+      await downloadCotizacionPdfById(cotRecord.IDTransacion);
+      if (syncErr) flash(`PDF generado; error al sincronizar con AppSheet: ${syncErr}`, "err");
+    }
+
+    async function downloadCotizacionPdfById(cotId) {
+      const cot = db.cotizaciones.find(c => String(c.IDTransacion) === String(cotId));
+      if (!cot) return;
+      const [logoImg, qrImg] = await Promise.all([
+        fetchPdfJpegImage(getRepoLogoSrc()),
+        fetchPdfJpegImage(getQrImageUrl(getStoreUrl())),
+      ]);
+      const pdfBlob = buildSimplePdf({ cot, logoImg, qrImg });
+      const url = URL.createObjectURL(pdfBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Cotizacion_${cot.IDTransacion}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      flash(`PDF descargado: Cotizacion_${cot.IDTransacion}.pdf`);
+    }
+
+    async function fetchPdfJpegImage(src) {
+      try {
+        const res = await fetch(src, { cache: "no-store", mode: "cors" });
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        const objUrl = URL.createObjectURL(blob);
+        try {
+          const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = reject;
+            el.src = objUrl;
+          });
+          const w = img.naturalWidth || 200;
+          const h = img.naturalHeight || 200;
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+          const base64 = dataUrl.split(",")[1];
+          const bin = atob(base64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return { bytes, width: w, height: h };
+        } finally {
+          URL.revokeObjectURL(objUrl);
+        }
+      } catch {
+        return null;
+      }
+    }
+
+    function buildSimplePdf({ cot, logoImg, qrImg }) {
+      const encoder = new TextEncoder();
+      const pdfSan = (s) => String(s ?? "")
+        .replace(/[^\x20-\x7E]/g, (ch) => {
+          const map = { "á":"a","é":"e","í":"i","ó":"o","ú":"u","Á":"A","É":"E","Í":"I","Ó":"O","Ú":"U","ñ":"n","Ñ":"N","—":"-","–":"-","“":"\"","”":"\"","’":"'" };
+          return map[ch] || " ";
+        })
+        .replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+
+      const lines = [];
+      lines.push("0.98 0.82 0.08 rg");
+      lines.push("295 735 280 22 re f");
+      lines.push("0.06 0.09 0.16 rg");
+      lines.push("BT /F2 11 Tf 305 742 Td (Cotizacion: " + pdfSan(cot.IDTransacion) + ") Tj ET");
+
+      if (logoImg && logoImg.bytes.length > 0) {
+        const aspect = logoImg.width / Math.max(1, logoImg.height);
+        const drawH = 50;
+        const drawW = Math.min(82, Math.max(36, Math.round(drawH * aspect)));
+        lines.push(`q ${drawW} 0 0 ${drawH} 36 708 cm /ImLogo Do Q`);
+      } else {
+        lines.push("0.94 0.96 0.98 rg 36 708 52 52 re f 0.2 0.25 0.33 rg BT /F2 8 Tf 46 732 Td (LOGO) Tj ET");
+      }
+
+      if (qrImg && qrImg.bytes.length > 0) {
+        lines.push("q 50 0 0 50 124 708 cm /ImQR Do Q");
+      } else {
+        lines.push("0.94 0.96 0.98 rg 124 708 50 50 re f 0.2 0.25 0.33 rg BT /F2 8 Tf 134 732 Td (QR) Tj ET");
+      }
+
+      const infoX = 186;
+      lines.push("0.07 0.09 0.15 rg");
+      lines.push(`BT /F2 9 Tf ${infoX} 718 Td (${pdfSan(empresaInfo.nombre || "Ferre Tormer")}) Tj ET`);
+      if (empresaInfo.nit) lines.push(`BT /F1 8.5 Tf 370 718 Td (${pdfSan(empresaInfo.nit)}) Tj ET`);
+      if (empresaInfo.nrc) lines.push(`BT /F1 8.5 Tf ${infoX} 706 Td (${pdfSan(empresaInfo.nrc)}) Tj ET`);
+      if (empresaInfo.correo) lines.push(`BT /F1 8.5 Tf 370 706 Td (Correo: ${pdfSan(empresaInfo.correo)}) Tj ET`);
+      lines.push(`BT /F1 8 Tf ${infoX} 694 Td (${pdfSan([empresaInfo.telefono, getStoreUrl()].filter(Boolean).join(" | "))}) Tj ET`);
+      lines.push("0.85 0.88 0.92 RG 0.8 w 36 682 m 575 682 l S");
+
+      lines.push("0.07 0.09 0.15 rg");
+      lines.push("BT /F2 8.5 Tf 36 668 Td (Cliente: " + pdfSan(String(cot.NombreDelCliente || "").slice(0, 34)) + ") Tj ET");
+      lines.push("BT /F1 8.5 Tf 36 655 Td (Fecha: " + pdfSan(cot.FECHA) + ") Tj ET");
+      lines.push("BT /F1 8.5 Tf 36 642 Td (DUI / NIT: " + pdfSan(cot.NIT || cot.IDcliente || "N/A") + ") Tj ET");
+      lines.push("BT /F1 8.5 Tf 36 629 Td (Direccion: " + pdfSan(String(cot.Direccion || "N/A").slice(0, 42)) + ") Tj ET");
+      lines.push("BT /F1 8.5 Tf 255 668 Td (Telefono: " + pdfSan(cot.Telefono || "N/A") + ") Tj ET");
+      lines.push("BT /F1 8.5 Tf 255 655 Td (Pago: " + pdfSan(cot.FormaDePago || "Efectivo") + ") Tj ET");
+      lines.push("BT /F1 8.5 Tf 255 642 Td (Email: " + pdfSan(String(cot.Email || "N/A").slice(0, 26)) + ") Tj ET");
+      lines.push("BT /F1 8.5 Tf 420 668 Td (Sucursal: " + pdfSan(cot.Sucursal || "—") + ") Tj ET");
+      lines.push("BT /F1 8.5 Tf 420 655 Td (Asesor: " + pdfSan(cot.UsuarioNombre || session?.user?.UsuarioNombre || "") + ") Tj ET");
+      lines.push("BT /F1 8.5 Tf 420 642 Td (Correo: " + pdfSan(String(session?.user?.Correo || "").slice(0, 24)) + ") Tj ET");
+
+      lines.push("0.95 0.96 0.98 rg 36 602 539 18 re f");
+      lines.push("0.07 0.09 0.15 rg");
+      lines.push("BT /F2 8.5 Tf 42 608 Td (Material) Tj ET");
+      lines.push("BT /F2 8.5 Tf 105 608 Td (Cantidad) Tj ET");
+      lines.push("BT /F2 8.5 Tf 165 608 Td (Texto Breve del Material) Tj ET");
+      lines.push("BT /F2 8.5 Tf 430 608 Td (Precio Unit.) Tj ET");
+      lines.push("BT /F2 8.5 Tf 518 608 Td (Gravados) Tj ET");
+
+      let y = 586;
+      (cot.items || []).forEach(it => {
+        if (y < 145) return;
+        const cant = Number(it.CANTIDAD || 0);
+        const precio = Number(it.PRECIO || 0);
+        lines.push("BT /F1 8 Tf 42 " + y + " Td (" + pdfSan(it.ARTICULO) + ") Tj ET");
+        lines.push("BT /F1 8 Tf 105 " + y + " Td (" + cant.toFixed(2) + ") Tj ET");
+        lines.push("BT /F1 8 Tf 165 " + y + " Td (" + pdfSan(String(it.TextoBreve || "").slice(0, 44)) + ") Tj ET");
+        lines.push("BT /F1 8 Tf 435 " + y + " Td ($" + precio.toFixed(2) + ") Tj ET");
+        lines.push("BT /F1 8 Tf 518 " + y + " Td ($" + (cant * precio).toFixed(2) + ") Tj ET");
+        y -= 16;
+      });
+
+      const sub = Number(cot.subtotal ?? cot.total ?? 0);
+      const tot = Number(cot.total ?? sub);
+      lines.push("0.85 0.88 0.92 RG 0.7 w 420 " + (y - 4) + " m 575 " + (y - 4) + " l S");
+      y -= 18;
+      lines.push("BT /F2 8.5 Tf 445 " + y + " Td (Sub Total) Tj ET");
+      lines.push("BT /F1 8.5 Tf 518 " + y + " Td ($" + sub.toFixed(2) + ") Tj ET");
+      y -= 15;
+      lines.push("BT /F2 9.5 Tf 445 " + y + " Td (Total) Tj ET");
+      lines.push("BT /F2 9.5 Tf 518 " + y + " Td ($" + tot.toFixed(2) + ") Tj ET");
+
+      lines.push("BT /F2 8.5 Tf 195 105 Td (Emitido el " + pdfSan(cot.FECHA) + ") Tj ET");
+      lines.push("BT /F1 7.5 Tf 225 92 Td (Este documento no tiene validez fiscal.) Tj ET");
+      lines.push("BT /F1 7.5 Tf 105 81 Td (La cotizacion compartida tiene una validez de 30 dias a partir de la fecha de emision.) Tj ET");
+      lines.push("BT /F1 7.5 Tf 155 70 Td (Documento emitido con software de Tormer Technologies.) Tj ET");
+
+      const streamBytes = encoder.encode(lines.join("\n"));
+      const parts = [];
+      const offsets = [0];
+      let cursor = 0;
+      const pushStr = (s) => { const b = encoder.encode(s); parts.push(b); cursor += b.length; };
+      const pushBytes = (b) => { parts.push(b); cursor += b.length; };
+
+      const xobjectEntries = [];
+      let nextObjId = 7;
+      let logoObjId = null;
+      let qrObjId = null;
+      if (logoImg && logoImg.bytes.length > 0) {
+        logoObjId = nextObjId++;
+        xobjectEntries.push(`/ImLogo ${logoObjId} 0 R`);
+      }
+      if (qrImg && qrImg.bytes.length > 0) {
+        qrObjId = nextObjId++;
+        xobjectEntries.push(`/ImQR ${qrObjId} 0 R`);
+      }
+      const xobjResource = xobjectEntries.length ? ` /XObject << ${xobjectEntries.join(" ")} >>` : "";
+
+      pushStr("%PDF-1.4\n");
+      offsets.push(cursor); pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+      offsets.push(cursor); pushStr("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+      offsets.push(cursor); pushStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >>${xobjResource} >> /Contents 6 0 R >>\nendobj\n`);
+      offsets.push(cursor); pushStr("4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
+      offsets.push(cursor); pushStr("5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n");
+      offsets.push(cursor);
+      pushStr(`6 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
+      pushBytes(streamBytes);
+      pushStr("\nendstream\nendobj\n");
+
+      if (logoObjId !== null) {
+        offsets.push(cursor);
+        pushStr(`${logoObjId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${logoImg.width} /Height ${logoImg.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logoImg.bytes.length} >>\nstream\n`);
+        pushBytes(logoImg.bytes);
+        pushStr("\nendstream\nendobj\n");
+      }
+      if (qrObjId !== null) {
+        offsets.push(cursor);
+        pushStr(`${qrObjId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${qrImg.width} /Height ${qrImg.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${qrImg.bytes.length} >>\nstream\n`);
+        pushBytes(qrImg.bytes);
+        pushStr("\nendstream\nendobj\n");
+      }
+
+      const xrefStart = cursor;
+      let xref = `xref\n0 ${nextObjId}\n0000000000 65535 f \n`;
+      for (let i = 1; i < nextObjId; i++) {
+        xref += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+      }
+      pushStr(xref + `trailer\n<< /Size ${nextObjId} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`);
+      return new Blob(parts, { type: "application/pdf" });
+    }
+
+    function getNextProductId() {
+      let maxNum = 0;
+      db.costos.forEach(p => {
+        const m = String(p.IDProducto || "").match(/FT-(\d+)/i);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      });
+      return `FT-${String(maxNum + 1).padStart(6, "0")}`;
+    }
+
+    function renderCostosView(container) {
+      const filtered = db.costos.filter(p =>
+        matchesSearch([p.IDProducto, p.TextoBreve, p.Categoria, p.Marca])
+      );
+      const rows = filtered.map(p => `
+        <tr>
+          <td><strong>${escapeHtml(p.IDProducto)}</strong></td>
+          <td>${escapeHtml(p.TextoBreve)}</td>
+          <td>${escapeHtml(p.Categoria || "")}</td>
+          <td>${escapeHtml(p.Marca || "")}</td>
+          <td>${escapeHtml(p.UnidadMD || "PZA")}</td>
+          <td>$${Number(p.CostoDeCompra || 0).toFixed(2)}</td>
+          <td>$${getProductSellPrice(p).toFixed(2)}</td>
+          <td>${Number(p.Stock ?? 0)}</td>
+        </tr>
+      `).join("");
+      container.innerHTML = `
+        <div class="card">
+          ${renderSearchBar("Buscar producto por código, descripción, categoría o marca...")}
+          <div class="table-wrap"><table>
+            <thead><tr><th>IDProducto</th><th>TextoBreve</th><th>Categoría</th><th>Marca</th><th>Unidad</th><th>Costo Compra</th><th>Precio Venta</th><th>Stock</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="8">Sin productos registrados en Costos.</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      `;
+    }
+
+    function openNuevoProductoModal() {
+      openModal(`
+        <h3>Nuevo Producto en Costos</h3>
+        <form onsubmit="saveNuevoProducto(event)">
+          <div class="grid-3">
+            <div><label>IDProducto</label><input id="prod-id" value="${getNextProductId()}" required /></div>
+            <div><label>Categoría</label><input id="prod-cat" placeholder="Ej: Construcción, Pinturas..." required /></div>
+            <div><label>Marca</label><input id="prod-marca" placeholder="Nombre de la marca" required /></div>
+          </div>
+          <div class="grid-3">
+            <div style="grid-column: span 2;"><label>TextoBreve (Descripción del producto)</label><input id="prod-desc" required placeholder="Descripción corta del producto" /></div>
+            <div><label>UnidadMD</label><input id="prod-unmed" value="PZA" required placeholder="PZA, BLS, KG..." /></div>
+          </div>
+          <div class="grid-3">
+            <div><label>Costo de Compra ($)</label><input id="prod-costo" type="number" step="0.01" min="0" value="0.00" required /></div>
+            <div><label>Precio de Venta ($)</label><input id="prod-precio" type="number" step="0.01" min="0" value="0.00" required /></div>
+            <div><label>Stock Inicial (Copia Web)</label><input id="prod-stock" type="number" step="any" value="0" /></div>
+          </div>
+          <label class="row" style="gap:8px;cursor:pointer;"><input id="prod-sync-stock" type="checkbox" checked style="width:auto;margin:0;" /><span>Copiar información a la tabla <strong>stock</strong> para la página web</span></label>
+          <div id="prod-form-err" class="err"></div>
+          <div class="row" style="justify-content:flex-end;margin-top:12px;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">Guardar en Costos</button></div>
+        </form>
+      `);
+    }
+
+    async function saveNuevoProducto(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("prod-form-err");
+      errEl.textContent = "";
+      const prodId = document.getElementById("prod-id").value.trim();
+      if (!prodId) { errEl.textContent = "IDProducto es obligatorio."; return; }
+      if (db.costos.some(p => String(p.IDProducto) === prodId)) {
+        errEl.textContent = `Ya existe un producto con el código ${prodId}.`;
+        return;
+      }
+
+      const precioVenta = Math.max(0, parseFloat(document.getElementById("prod-precio").value) || 0);
+      const prod = {
+        IDProducto: prodId,
+        TextoBreve: document.getElementById("prod-desc").value.trim(),
+        Categoria: document.getElementById("prod-cat").value.trim(),
+        Marca: document.getElementById("prod-marca").value.trim(),
+        UnidadMD: document.getElementById("prod-unmed").value.trim() || "PZA",
+        CostoDeCompra: Math.max(0, parseFloat(document.getElementById("prod-costo").value) || 0),
+        PrecioDeVenta: precioVenta,
+        PrecioRecomendado: precioVenta,
+        Stock: parseFloat(document.getElementById("prod-stock").value) || 0,
+      };
+      const syncStock = document.getElementById("prod-sync-stock").checked;
+      db.costos.unshift(prod);
+      const stockRow = { Material: prod.IDProducto, TextoBreveDelMaterial: prod.TextoBreve, Precio: precioVenta, Categoría: prod.Categoria, Stock: prod.Stock, Marca: prod.Marca };
+      if (syncStock) db.stock.unshift(stockRow);
+      saveDb();
+
+      let syncErr = "";
+      try {
+        await syncAdd("Costos", [prod]);
+        if (syncStock) await syncAdd("stock", [stockRow]);
+      } catch (err) {
+        syncErr = err.message;
+      }
+      closeModal();
+      renderCurrentView();
+      if (syncErr) flash(`Producto guardado localmente; error AppSheet: ${syncErr}`, "err");
+      else flash(`Producto ${prod.IDProducto} registrado en Costos${syncStock ? " y copiado a stock" : ""}.`);
+    }
+
+    function renderStockView(container) {
+      const filtered = db.stock.filter(s =>
+        matchesSearch([s.Material, s.TextoBreveDelMaterial, s["Categoría"], s.Marca])
+      );
+      const rows = filtered.map(s => `
+        <tr>
+          <td><strong>${escapeHtml(s.Material)}</strong></td>
+          <td>${escapeHtml(s.TextoBreveDelMaterial)}</td>
+          <td>${escapeHtml(s["Categoría"] || "")}</td>
+          <td>${escapeHtml(s.Marca || "")}</td>
+          <td>$${Number(s.Precio || 0).toFixed(2)}</td>
+          <td>${Number(s.Stock ?? 0)}</td>
+        </tr>
+      `).join("");
+      container.innerHTML = `
+        <div class="card">
+          ${renderSearchBar("Buscar en stock por material, descripción o categoría...")}
+          <div class="table-wrap"><table>
+            <thead><tr><th>Material</th><th>TextoBreveDelMaterial</th><th>Categoría</th><th>Marca</th><th>Precio</th><th>Stock</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="6">Sin registros en stock.</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      `;
+    }
+
+    function renderComprasView(container) {
+      const filtered = db.compras.filter(c =>
+        matchesSearch([c.IDCompra, c.NombreDelProveedor, c.Fecha, c.DTENo])
+      );
+      const rows = filtered.map(c => `
+        <tr>
+          <td><strong>${escapeHtml(c.IDCompra)}</strong></td>
+          <td>${escapeHtml(c.Fecha)}</td>
+          <td>${escapeHtml(c.NombreDelProveedor)}</td>
+          <td>${escapeHtml(c.DTENo || "—")}</td>
+          <td>$${Number(c.subtotal || 0).toFixed(2)}</td>
+          <td>$${Number(c.total || 0).toFixed(2)}</td>
+        </tr>
+      `).join("");
+      container.innerHTML = `
+        <div class="card">
+          ${renderSearchBar("Buscar compra por ID, proveedor, fecha o DTE...")}
+          <div class="table-wrap"><table>
+            <thead><tr><th>IDCompra</th><th>Fecha</th><th>Proveedor</th><th>DTE</th><th>SubTotal</th><th>Total</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="6">Sin compras registradas.</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      `;
+    }
+
+    function openCompraModal() {
+      const provOpts = db.proveedores.length
+        ? db.proveedores.map(pr => `<option value="${escapeAttr(pr.IDProveedro)}" data-nombre="${escapeAttr(pr.NombreProveedor)}">${escapeHtml(pr.NombreProveedor)} (${escapeHtml(pr.IDProveedro)})</option>`).join("")
+        : `<option value="">-- Agrega un proveedor en el módulo Proveedores --</option>`;
+      const p0 = db.costos[0] || {};
+      const costo0 = Number(p0.CostoDeCompra || 0);
+
+      openModal(`
+        <h3>Nuevo Registro de Compra</h3>
+        <form onsubmit="saveCompra(event)">
+          <div class="grid-3">
+            <div><label>IDCompra</label><input id="cmp-id" value="CMP-${Date.now().toString().slice(-6)}" required /></div>
+            <div><label>Fecha</label><input id="cmp-fecha" value="${nowSqlString()}" required /></div>
+            <div><label>Proveedor (Tabla Proveedores)</label><select id="cmp-prov-sel">${provOpts}</select></div>
+          </div>
+          <div class="grid-2">
+            <div><label>No. DTE</label><input id="cmp-dte" placeholder="Número de DTE (opcional)" /></div>
+            <div><label>Sucursal</label><input id="cmp-suc" value="${escapeAttr(session.user.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
+          </div>
+          <div class="row between" style="margin:8px 0;"><strong>Productos (Tabla Costos)</strong><button type="button" class="secondary sm" onclick="addCompraLine()">+ Agregar línea</button></div>
+          <div id="cmp-lines">
+            <div class="line-row">
+              <div><label>Producto (Costos)</label><select class="cmp-prod" onchange="onCompraProdChange(this)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
+              <div><label>Descripción</label><input class="cmp-desc" value="${escapeAttr(p0.TextoBreve || "")}" placeholder="Descripción" /></div>
+              <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cmp-cant" value="1" oninput="recalcCompraModal()" /></div>
+              <div><label>Costo Unitario</label><input type="number" step="0.01" min="0" required class="cmp-precio" value="${costo0.toFixed(2)}" oninput="recalcCompraModal()" /></div>
+              <div><label>Categoría</label><select class="cmp-cat"><option value="compra">compra</option><option value="gasto">gasto</option></select></div>
+              <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'cmp-lines', recalcCompraModal)">✕</button></div>
+            </div>
+          </div>
+          <div class="card" style="background:#f8fafc;margin-top:12px;padding:12px;">
+            <div class="row between"><span>SubTotal:</span><strong id="cmp-sum-sub">$0.00</strong></div>
+            <div class="row between" style="margin-top:4px;"><span>IVA (13%):</span><strong id="cmp-sum-iva">$0.00</strong></div>
+            <div class="row between" style="margin-top:4px;"><span>Total:</span><strong id="cmp-sum-tot">$0.00</strong></div>
+          </div>
+          <div id="cmp-form-err" class="err"></div>
+          <div class="row" style="justify-content:flex-end;margin-top:14px;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">Guardar Compra</button></div>
+        </form>
+      `);
+      recalcCompraModal();
+    }
+
+    function onCompraProdChange(sel) {
+      const opt = sel.options[sel.selectedIndex];
+      const prod = db.costos.find(p => String(p.IDProducto) === String(sel.value));
+      const row = sel.closest(".line-row");
+      row.querySelector(".cmp-desc").value = opt?.dataset.desc || "";
+      row.querySelector(".cmp-precio").value = Number(prod?.CostoDeCompra ?? 0).toFixed(2);
+      recalcCompraModal();
+    }
+
+    function addCompraLine() {
+      const wrap = document.getElementById("cmp-lines");
+      const p0 = db.costos[0] || {};
+      const costo0 = Number(p0.CostoDeCompra || 0);
+      const div = document.createElement("div");
+      div.className = "line-row";
+      div.innerHTML = `
+        <div><label>Producto (Costos)</label><select class="cmp-prod" onchange="onCompraProdChange(this)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
+        <div><label>Descripción</label><input class="cmp-desc" value="${escapeAttr(p0.TextoBreve || "")}" placeholder="Descripción" /></div>
+        <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cmp-cant" value="1" oninput="recalcCompraModal()" /></div>
+        <div><label>Costo Unitario</label><input type="number" step="0.01" min="0" required class="cmp-precio" value="${costo0.toFixed(2)}" oninput="recalcCompraModal()" /></div>
+        <div><label>Categoría</label><select class="cmp-cat"><option value="compra">compra</option><option value="gasto">gasto</option></select></div>
+        <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'cmp-lines', recalcCompraModal)">✕</button></div>
+      `;
+      wrap.appendChild(div);
+      recalcCompraModal();
+    }
+
+    function recalcCompraModal() {
+      let sub = 0;
+      document.querySelectorAll("#cmp-lines .line-row").forEach(row => {
+        const cant = Math.max(0, parseFloat(row.querySelector(".cmp-cant")?.value) || 0);
+        const precio = Math.max(0, parseFloat(row.querySelector(".cmp-precio")?.value) || 0);
+        sub += cant * precio;
+      });
+      const iva = sub * IVA_RATE;
+      document.getElementById("cmp-sum-sub").textContent = `$${sub.toFixed(2)}`;
+      document.getElementById("cmp-sum-iva").textContent = `$${iva.toFixed(2)}`;
+      document.getElementById("cmp-sum-tot").textContent = `$${(sub + iva).toFixed(2)}`;
+    }
+
+    async function saveCompra(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("cmp-form-err");
+      errEl.textContent = "";
+
+      const cmpId = document.getElementById("cmp-id").value.trim();
+      const provSel = document.getElementById("cmp-prov-sel");
+      if (!cmpId) { errEl.textContent = "IDCompra es obligatorio."; return; }
+      if (!provSel.value) { errEl.textContent = "Selecciona un proveedor válido."; return; }
+      if (db.compras.some(c => String(c.IDCompra) === cmpId)) {
+        errEl.textContent = `Ya existe una compra con ID ${cmpId}.`;
+        return;
+      }
+
+      const provOpt = provSel.options[provSel.selectedIndex];
+      const items = Array.from(document.querySelectorAll("#cmp-lines .line-row")).map(row => ({
+        SKU: row.querySelector(".cmp-prod").value,
+        TEXTO: row.querySelector(".cmp-desc").value,
+        CANTIDAD: parseFloat(row.querySelector(".cmp-cant").value) || 0,
+        PRECIO: parseFloat(row.querySelector(".cmp-precio").value) || 0,
+        CATEGORIA: row.querySelector(".cmp-cat").value,
+      }));
+      if (!items.length || items.some(it => !it.SKU || it.CANTIDAD <= 0 || it.PRECIO < 0)) {
+        errEl.textContent = "Verifica que cada línea tenga producto válido y cantidad mayor a cero.";
+        return;
+      }
+
+      const subtotal = items.reduce((acc, it) => acc + it.CANTIDAD * it.PRECIO, 0);
+      const cmp = {
+        IDCompra: cmpId,
+        Fecha: document.getElementById("cmp-fecha").value.trim(),
+        IDProveedor: provSel.value,
+        NombreDelProveedor: provOpt?.dataset.nombre || "",
+        DTENo: document.getElementById("cmp-dte").value.trim(),
+        Sucursal: document.getElementById("cmp-suc").value.trim(),
+        UsuarioID: session.user.UsuarioID,
+        UsuarioNombre: session.user.UsuarioNombre,
+        subtotal, Iva: subtotal * IVA_RATE, total: subtotal * (1 + IVA_RATE), items,
+      };
+      db.compras.unshift(cmp);
+      saveDb();
+
+      let syncErr = "";
+      try {
+        await syncAdd("RegistroDeCompras", [{
+          IDCompra: cmp.IDCompra, Fecha: cmp.Fecha, IDProveedor: cmp.IDProveedor,
+          NombreDelProveedor: cmp.NombreDelProveedor, DTENo: cmp.DTENo, Sucursal: cmp.Sucursal,
+          UsuarioID: cmp.UsuarioID, UsuarioNombre: cmp.UsuarioNombre,
+          SubTotal: cmp.subtotal, Impuesto: cmp.Iva, Iva: cmp.Iva, Total: cmp.total,
+        }]);
+        const ingRows = cmp.items.map((it, i) => ({
+          IDDETALLE: `${cmp.IDCompra}-D${i + 1}`,
+          IDCompra: cmp.IDCompra,
+          CANTIDAD: String(it.CANTIDAD),
+          SKU: it.SKU,
+          PRECIO: String(it.PRECIO),
+          IMPUESTO: String((it.CANTIDAD * it.PRECIO * IVA_RATE).toFixed(4)),
+          "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
+          "TEXTO BREVE": it.TEXTO,
+          Categoria: it.CATEGORIA,
+        }));
+        if (ingRows.length) await syncAdd("IngresoDeCompras", ingRows);
+      } catch (err) {
+        syncErr = err.message;
+      }
+      closeModal();
+      renderCurrentView();
+      if (syncErr) flash(`Compra guardada localmente; error AppSheet: ${syncErr}`, "err");
+      else flash(`Compra ${cmp.IDCompra} registrada.`);
+    }
+
+    function renderClientesView(container) {
+      const filtered = db.clientes.filter(c =>
+        matchesSearch([c.IDCliente, c.NombreCliente, c.NIT, c.Email, c.Telefono])
+      );
+      const rows = filtered.map(c => `
+        <tr>
+          <td><strong>${escapeHtml(c.IDCliente)}</strong></td>
+          <td>${escapeHtml(c.NombreCliente)}</td>
+          <td>${escapeHtml(c.NIT || "")}</td>
+          <td>${escapeHtml(c.Telefono || "")}</td>
+          <td>${escapeHtml(c.Email || "")}</td>
+          <td>${escapeHtml(c.FormaDePago || "Efectivo")}</td>
+        </tr>
+      `).join("");
+      container.innerHTML = `
+        <div class="card">
+          ${renderSearchBar("Buscar cliente por ID, nombre, NIT o correo...")}
+          <div class="table-wrap"><table>
+            <thead><tr><th>IDCliente</th><th>NombreCliente</th><th>NIT</th><th>Teléfono</th><th>Email</th><th>FormaDePago</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="6">Sin clientes registrados.</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      `;
+    }
+
+    function openNuevoClienteModal() {
+      openModal(`
+        <h3>Agregar Cliente</h3>
+        <form onsubmit="saveNuevoCliente(event)">
+          <div class="grid-2">
+            <div><label>IDCliente</label><input id="cli-id" value="${Date.now().toString().slice(-8)}" required placeholder="Código de cliente" /></div>
+            <div><label>NombreCliente</label><input id="cli-nombre" required placeholder="Nombre o razón social" /></div>
+          </div>
+          <div class="grid-3">
+            <div><label>NIT / DUI</label><input id="cli-nit" placeholder="Número de documento" /></div>
+            <div><label>Teléfono</label><input id="cli-tel" placeholder="Teléfono de contacto" /></div>
+            <div><label>Email</label><input id="cli-email" type="email" placeholder="correo@ejemplo.com" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label>Dirección</label><input id="cli-dir" placeholder="Dirección completa" /></div>
+            <div><label>FormaDePago</label><select id="cli-pago"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option><option>Crédito</option></select></div>
+          </div>
+          <div id="cli-form-err" class="err"></div>
+          <div class="row" style="justify-content:flex-end;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">Guardar Cliente</button></div>
+        </form>
+      `);
+    }
+
+    async function saveNuevoCliente(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("cli-form-err");
+      errEl.textContent = "";
+      const id = document.getElementById("cli-id").value.trim();
+      if (!id) { errEl.textContent = "IDCliente es obligatorio."; return; }
+      if (db.clientes.some(c => String(c.IDCliente) === id)) {
+        errEl.textContent = `Ya existe un cliente con ID ${id}.`;
+        return;
+      }
+
+      const cli = {
+        IDCliente: id,
+        NombreCliente: document.getElementById("cli-nombre").value.trim(),
+        NIT: document.getElementById("cli-nit").value.trim(),
+        Telefono: document.getElementById("cli-tel").value.trim(),
+        Email: document.getElementById("cli-email").value.trim(),
+        Direccion: document.getElementById("cli-dir").value.trim(),
+        FormaDePago: document.getElementById("cli-pago").value,
+      };
+      db.clientes.unshift(cli);
+      saveDb();
+      let syncErr = "";
+      try { await syncAdd("CLIENTES", [cli]); } catch (err) { syncErr = err.message; }
+      closeModal();
+      renderCurrentView();
+      if (syncErr) flash(`Cliente guardado localmente; error AppSheet: ${syncErr}`, "err");
+      else flash(`Cliente ${cli.NombreCliente} agregado.`);
+    }
+
+    function renderProveedoresView(container) {
+      const filtered = db.proveedores.filter(p =>
+        matchesSearch([p.IDProveedro, p.NombreProveedor, p.Contacto, p.Email])
+      );
+      const rows = filtered.map(p => `
+        <tr>
+          <td><strong>${escapeHtml(p.IDProveedro)}</strong></td>
+          <td>${escapeHtml(p.NombreProveedor)}</td>
+          <td>${escapeHtml(p.Contacto || "")}</td>
+          <td>${escapeHtml(p.Email || "")}</td>
+        </tr>
+      `).join("");
+      container.innerHTML = `
+        <div class="card">
+          ${renderSearchBar("Buscar proveedor por ID, nombre o correo...")}
+          <div class="table-wrap"><table>
+            <thead><tr><th>IDProveedro</th><th>NombreProveedor</th><th>Contacto</th><th>Email</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="4">Sin proveedores registrados.</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      `;
+    }
+
+    function openNuevoProveedorModal() {
+      openModal(`
+        <h3>Agregar Proveedor</h3>
+        <form onsubmit="saveNuevoProveedor(event)">
+          <div class="grid-2">
+            <div><label>IDProveedro</label><input id="prv-id" value="PRV-${Date.now().toString().slice(-5)}" required placeholder="Código de proveedor" /></div>
+            <div><label>NombreProveedor</label><input id="prv-nombre" required placeholder="Nombre o razón social" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label>Contacto / Teléfono</label><input id="prv-tel" placeholder="Teléfono de contacto" /></div>
+            <div><label>Email</label><input id="prv-email" type="email" placeholder="correo@ejemplo.com" /></div>
+          </div>
+          <div id="prv-form-err" class="err"></div>
+          <div class="row" style="justify-content:flex-end;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">Guardar Proveedor</button></div>
+        </form>
+      `);
+    }
+
+    async function saveNuevoProveedor(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("prv-form-err");
+      errEl.textContent = "";
+      const id = document.getElementById("prv-id").value.trim();
+      if (!id) { errEl.textContent = "IDProveedro es obligatorio."; return; }
+      if (db.proveedores.some(p => String(p.IDProveedro) === id)) {
+        errEl.textContent = `Ya existe un proveedor con ID ${id}.`;
+        return;
+      }
+
+      const prv = {
+        IDProveedro: id,
+        NombreProveedor: document.getElementById("prv-nombre").value.trim(),
+        Contacto: document.getElementById("prv-tel").value.trim(),
+        Email: document.getElementById("prv-email").value.trim(),
+      };
+      db.proveedores.unshift(prv);
+      saveDb();
+      let syncErr = "";
+      try { await syncAdd("Proveedores", [prv]); } catch (err) { syncErr = err.message; }
+      closeModal();
+      renderCurrentView();
+      if (syncErr) flash(`Proveedor guardado localmente; error AppSheet: ${syncErr}`, "err");
+      else flash(`Proveedor ${prv.NombreProveedor} agregado.`);
+    }
+
+    function renderUsuariosView(container) {
+      const rows = db.usuarios.map(u => {
+        const active = isUserActive(u.UsuarioStatus);
+        const safeUid = escapeAttr(u.UsuarioID);
+        return `
+          <tr>
+            <td><strong>${escapeHtml(u.UsuarioID)}</strong></td>
+            <td>${escapeHtml(u.UsuarioNombre)}</td>
+            <td><span class="badge badge-info">${escapeHtml(u.UsuarioPerfil)}</span></td>
+            <td>${escapeHtml(u.Correo || "")}</td>
+            <td>${escapeHtml(u.Sucursal || "")}</td>
+            <td><span class="badge ${active ? "badge-ok" : "badge-off"}">${active ? "Activo" : "Inactivo"}</span></td>
+            <td>
+              ${String(u.UsuarioID) !== String(session.user.UsuarioID)
+                ? `<button type="button" class="secondary sm" data-uid="${safeUid}" onclick="toggleUserActive(this.dataset.uid)">${active ? "Desactivar" : "Activar"}</button>`
+                : `<small style="color:var(--muted);">Sesión actual</small>`}
+            </td>
+          </tr>
+        `;
+      }).join("");
+      container.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>UsuarioID</th><th>Nombre</th><th>Perfil</th><th>Correo</th><th>Sucursal</th><th>Estado</th><th>Acción</th></tr></thead><tbody>${rows || `<tr><td colspan="7">Sin usuarios registrados.</td></tr>`}</tbody></table></div></div>`;
+    }
+
+    async function toggleUserActive(uid) {
+      const userObj = db.usuarios.find(u => String(u.UsuarioID) === String(uid));
+      if (!userObj) return;
+      const nextActive = !isUserActive(userObj.UsuarioStatus);
+      userObj.UsuarioStatus = nextActive ? "Y" : "N";
+      saveDb();
+      if (isUsersApiEnabled()) {
+        try {
+          await appSheetAction(apiConfig.usersAppId, apiConfig.usersApiKey, "Usuarios", "Edit", [{ UsuarioID: userObj.UsuarioID, UsuarioStatus: userObj.UsuarioStatus }]);
+        } catch (err) {
+          flash(`Estado actualizado localmente; error AppSheet: ${err.message}`, "err");
+        }
+      }
+      renderCurrentView();
+    }
+
+    function openNuevoUsuarioModal() {
+      const perfOpts = db.perfiles.map(p => `<option value="${escapeAttr(p)}">${escapeHtml(p)}</option>`).join("");
+      openModal(`
+        <h3>Registrar Nuevo Usuario</h3>
+        <form onsubmit="saveNuevoUsuario(event)">
+          <div class="grid-2">
+            <div><label>UsuarioID</label><input id="usr-id" required placeholder="Identificador único" /></div>
+            <div><label>UsuarioNombre</label><input id="usr-nombre" required placeholder="Nombre completo" /></div>
+          </div>
+          <div class="grid-3">
+            <div><label>Contraseña</label><input id="usr-pass" type="password" minlength="6" required placeholder="Mínimo 6 caracteres" /></div>
+            <div><label>Perfil</label><select id="usr-perfil">${perfOpts}</select></div>
+            <div><label>Sucursal</label><input id="usr-suc" value="${escapeAttr(session.user.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label>Correo (para recuperación)</label><input id="usr-mail" type="email" required placeholder="correo@ejemplo.com" /></div>
+            <div><label>Teléfono</label><input id="usr-tel" placeholder="Teléfono de contacto" /></div>
+          </div>
+          <div id="usr-form-err" class="err"></div>
+          <div class="row" style="justify-content:flex-end;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">Guardar Usuario</button></div>
+        </form>
+      `);
+    }
+
+    async function saveNuevoUsuario(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("usr-form-err");
+      errEl.textContent = "";
+      const uid = document.getElementById("usr-id").value.trim();
+      if (!uid) { errEl.textContent = "UsuarioID es obligatorio."; return; }
+      if (db.usuarios.some(u => String(u.UsuarioID).toLowerCase() === uid.toLowerCase())) {
+        errEl.textContent = `Ya existe un usuario con ID ${uid}.`;
+        return;
+      }
+
+      const fullName = document.getElementById("usr-nombre").value.trim();
+      const u = {
+        UsuarioID: uid,
+        UsuarioNombre: fullName,
+        UsuarioNombreCorto: fullName.split(" ")[0] || uid,
+        UsuarioContraseña: document.getElementById("usr-pass").value,
+        UsuarioPerfil: document.getElementById("usr-perfil").value,
+        Sucursal: document.getElementById("usr-suc").value.trim(),
+        Correo: document.getElementById("usr-mail").value.trim(),
+        UsuarioTelefono: document.getElementById("usr-tel").value.trim(),
+        UsuarioStatus: "Y",
+      };
+      db.usuarios.push(u);
+      saveDb();
+
+      let syncErr = "";
+      if (isUsersApiEnabled()) {
+        try {
+          await appSheetAction(apiConfig.usersAppId, apiConfig.usersApiKey, "Usuarios", "Add", [u]);
+        } catch (err) {
+          syncErr = err.message;
+        }
+      }
+      closeModal();
+      renderCurrentView();
+      if (syncErr) flash(`Usuario guardado localmente; error AppSheet: ${syncErr}`, "err");
+      else flash(`Usuario ${u.UsuarioID} registrado.`);
+    }
+
+    function renderCajaView(container) {
+      const rows = db.caja.map(c => `<tr><td><strong>${escapeHtml(c.ReportID)}</strong></td><td>${escapeHtml(c.FromDate)}</td><td>${escapeHtml(c.ToDate)}</td><td>${escapeHtml(c.FilterSucursal || "")}</td><td>$${Number(c.EfectivoInicial || 0).toFixed(2)}</td><td>$${Number(c.TotalEfectivo || 0).toFixed(2)}</td><td>$${Number(c.Diferencia || 0).toFixed(2)}</td></tr>`).join("");
+      container.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>ReportID</th><th>Desde</th><th>Hasta</th><th>Sucursal</th><th>Inicial</th><th>Efectivo</th><th>Diferencia</th></tr></thead><tbody>${rows || `<tr><td colspan="7">Sin registros de caja.</td></tr>`}</tbody></table></div></div>`;
+    }
+
+    function renderPlanillaView(container) {
+      const rows = db.planilla.map(p => `<tr><td><strong>${escapeHtml(p.IDTransacion)}</strong></td><td>${escapeHtml(p.FECHA)}</td><td>${escapeHtml(p.NombreEmpleado)}</td><td>${escapeHtml(p.HoraIngreso)}</td><td>${escapeHtml(p.Accion)}</td></tr>`).join("");
+      container.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>IDTransacion</th><th>Fecha</th><th>Empleado</th><th>Hora</th><th>Acción</th></tr></thead><tbody>${rows || `<tr><td colspan="5">Sin registros de planilla.</td></tr>`}</tbody></table></div></div>`;
+    }
+
+    function renderPermisosOnOffView(container) {
+      const targetModules = MODULES.filter(m => m.id !== "config_apis");
+      const headerCols = targetModules.map(m => `<th>${escapeHtml(m.label)}</th>`).join("");
+      const bodyRows = db.usuarios.map(u => {
+        const uid = u.UsuarioID;
+        const isAdm = String(u.UsuarioPerfil || "").toLowerCase() === "admin";
+        const activePerms = isAdm
+          ? MODULES.map(m => m.id)
+          : (customUserPerms[uid] || DEFAULT_ROLE_PERMS[u.UsuarioPerfil] || DEFAULT_ROLE_PERMS.Facturador);
+        const cells = targetModules.map(m => {
+          const checked = activePerms.includes(m.id);
+          return `<td style="text-align:center;"><label class="switch"><input type="checkbox" ${checked ? "checked" : ""} ${isAdm ? "disabled" : ""} data-uid="${escapeAttr(uid)}" data-mod="${escapeAttr(m.id)}" onchange="toggleUserModulePerm(this.dataset.uid, this.dataset.mod, this.checked)" /><span class="slider"></span></label></td>`;
+        }).join("");
+        return `<tr><td><strong>${escapeHtml(uid)}</strong><br/><small style="color:var(--muted);">${escapeHtml(u.UsuarioNombre)} (${escapeHtml(u.UsuarioPerfil)})</small></td>${cells}</tr>`;
+      }).join("");
+
+      container.innerHTML = `<div class="card"><p style="margin-top:0;font-size:13px;color:var(--muted);">Activa o desactiva con un clic el acceso de cada usuario a cada función del sistema (los usuarios Admin mantienen acceso completo).</p><div class="table-wrap"><table><thead><tr><th>Usuario</th>${headerCols}</tr></thead><tbody>${bodyRows || `<tr><td colspan="${targetModules.length + 1}">Sin usuarios registrados.</td></tr>`}</tbody></table></div></div>`;
+    }
+
+    function toggleUserModulePerm(usuarioId, modId, enabled) {
+      const userObj = db.usuarios.find(u => String(u.UsuarioID) === String(usuarioId));
+      if (!userObj || String(userObj.UsuarioPerfil || "").toLowerCase() === "admin") return;
+      const baseList = customUserPerms[usuarioId]
+        ? [...customUserPerms[usuarioId]]
+        : [...(DEFAULT_ROLE_PERMS[userObj?.UsuarioPerfil] || DEFAULT_ROLE_PERMS.Facturador)];
+      customUserPerms[usuarioId] = enabled
+        ? Array.from(new Set([...baseList, modId]))
+        : baseList.filter(id => id !== modId);
+      saveCustomPerms();
+      if (session && String(session.user.UsuarioID) === String(usuarioId)) {
+        session.permissions = getUserPermissions(session.user);
+        renderSidebar();
+      }
+      flash(`Permiso "${modId}" para ${usuarioId}: ${enabled ? "ON" : "OFF"}.`);
+    }
+
+    function renderConfigApisView(container) {
+      if (session.perfil.toLowerCase() !== "admin") {
+        container.innerHTML = `<div class="card err">Solo el perfil Admin puede configurar las APIs y datos de empresa.</div>`;
+        return;
+      }
+      container.innerHTML = `
+        <div class="card">
+          <h3 style="margin-top:0;">Conexión AppSheet API v2 y Ruta del Logo</h3>
+          <form onsubmit="saveAdminConfig(event)">
+            <div class="grid-2">
+              <div><label>Tormer System App ID</label><input id="cfg-tormer-id" value="${escapeAttr(apiConfig.tormerAppId)}" placeholder="ID de aplicación AppSheet" /></div>
+              <div><label>Tormer System API Key (ApplicationAccessKey)</label><input id="cfg-tormer-key" type="password" value="${escapeAttr(apiConfig.tormerApiKey)}" placeholder="Clave de acceso" /></div>
+            </div>
+            <div class="grid-2">
+              <div><label>Usuarios App ID</label><input id="cfg-users-id" value="${escapeAttr(apiConfig.usersAppId)}" placeholder="ID de aplicación Usuarios" /></div>
+              <div><label>Usuarios API Key (ApplicationAccessKey)</label><input id="cfg-users-key" type="password" value="${escapeAttr(apiConfig.usersApiKey)}" placeholder="Clave de acceso" /></div>
+            </div>
+            <div class="grid-2">
+              <div><label>Ruta del Logo en el Repositorio</label><input id="cfg-logo-path" value="${escapeAttr(apiConfig.logoPath || "./LogoGrupo.png")}" required placeholder="./LogoGrupo.png" /></div>
+              <div style="display:flex;align-items:flex-end;padding-bottom:12px;">
+                <label class="row" style="gap:8px;margin:0;cursor:pointer;"><input id="cfg-live-api" type="checkbox" ${apiConfig.useLiveApi ? "checked" : ""} style="width:auto;margin:0;" /><span>Usar API en vivo de AppSheet</span></label>
+              </div>
+            </div>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+            <h4 style="margin:0 0 10px;">Datos de Empresa para Ticket y PDF</h4>
+            <div class="grid-2">
+              <div><label>Nombre / Razón Social</label><input id="emp-nombre" value="${escapeAttr(empresaInfo.nombre)}" placeholder="Nombre de la empresa" /></div>
+              <div><label>Actividad Económica</label><input id="emp-act" value="${escapeAttr(empresaInfo.actividad)}" placeholder="Giro comercial" /></div>
+            </div>
+            <div class="grid-3">
+              <div><label>NIT</label><input id="emp-nit" value="${escapeAttr(empresaInfo.nit)}" placeholder="NIT" /></div>
+              <div><label>NRC</label><input id="emp-nrc" value="${escapeAttr(empresaInfo.nrc)}" placeholder="NRC" /></div>
+              <div><label>Teléfono</label><input id="emp-tel" value="${escapeAttr(empresaInfo.telefono)}" placeholder="Teléfono" /></div>
+            </div>
+            <div class="grid-2">
+              <div><label>Correo</label><input id="emp-correo" type="email" value="${escapeAttr(empresaInfo.correo)}" placeholder="correo@ejemplo.com" /></div>
+              <div><label>URL Tienda (QR)</label><input id="emp-url" value="${escapeAttr(empresaInfo.storeUrl || DEFAULT_STORE_URL)}" placeholder="https://ejemplo.com" /></div>
+            </div>
+            <div class="grid-2">
+              <div><label>Eslogan</label><input id="emp-slogan" value="${escapeAttr(empresaInfo.slogan)}" placeholder="Eslogan del ticket" /></div>
+              <div><label>Mensaje de pie</label><input id="emp-pie" value="${escapeAttr(empresaInfo.pie1)}" placeholder="Mensaje de agradecimiento" /></div>
+            </div>
+
+            <div class="row">
+              <button type="submit">Guardar Configuración</button>
+              <button type="button" class="secondary" onclick="handleManualSync()">Sincronizar ahora</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    async function saveAdminConfig(e) {
+      e.preventDefault();
+      apiConfig = {
+        tormerAppId: document.getElementById("cfg-tormer-id").value.trim(),
+        tormerApiKey: document.getElementById("cfg-tormer-key").value.trim(),
+        usersAppId: document.getElementById("cfg-users-id").value.trim(),
+        usersApiKey: document.getElementById("cfg-users-key").value.trim(),
+        logoPath: document.getElementById("cfg-logo-path").value.trim() || "./LogoGrupo.png",
+        useLiveApi: document.getElementById("cfg-live-api").checked,
+      };
+      empresaInfo = {
+        ...empresaInfo,
+        nombre: document.getElementById("emp-nombre").value.trim() || "Ferre Tormer",
+        actividad: document.getElementById("emp-act").value.trim(),
+        nit: document.getElementById("emp-nit").value.trim(),
+        nrc: document.getElementById("emp-nrc").value.trim(),
+        telefono: document.getElementById("emp-tel").value.trim(),
+        correo: document.getElementById("emp-correo").value.trim(),
+        storeUrl: document.getElementById("emp-url").value.trim() || DEFAULT_STORE_URL,
+        slogan: document.getElementById("emp-slogan").value.trim(),
+        pie1: document.getElementById("emp-pie").value.trim(),
+      };
+      saveApiConfig();
+      saveEmpresaInfo();
+
+      const loginLogo = document.getElementById("login-repo-logo");
+      if (loginLogo) {
+        loginLogo.dataset.fbIdx = "0";
+        loginLogo.classList.remove("hidden");
+        loginLogo.src = getRepoLogoSrc();
+      }
+      flash("Configuración guardada.");
+      if (isLiveEnabled()) await syncAllFromAppSheet(false);
+    }
+
+    function openModal(innerHtml) {
+      document.getElementById("modal-box").innerHTML = innerHtml;
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    }
+
+    function closeModal() {
+      document.getElementById("modal-backdrop").classList.add("hidden");
+      document.getElementById("modal-box").innerHTML = "";
+    }
+
+    function backdropClose(e) { if (e.target.id === "modal-backdrop") closeModal(); }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !document.getElementById("modal-backdrop").classList.contains("hidden")) {
+        closeModal();
+      }
+    });
+
+    function nowSqlString() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${pad(d.getMonth()+1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(val) {
+      return escapeHtml(val).replace(/'/g, "&#39;");
+    }
+
+    document.getElementById("login-repo-logo").src = getRepoLogoSrc();
+    updateInitialSetupVisibility();
+  </script>
+</body>
+</html>

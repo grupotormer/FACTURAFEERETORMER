@@ -2569,11 +2569,17 @@
         if (editIdx !== null) {
           await syncEdit("Costos", [apiProd]);
           if (syncStock) {
-            await syncEdit("stock", [stockRow]).catch(() => syncAdd("stock", [stockRow]));
+            const existingStock = db.stock.find(s => String(s.Material) === prodId);
+            if (existingStock && existingStock._RowNumber) {
+              await syncEdit("stock", [{
+                _RowNumber: existingStock._RowNumber,
+                Marca: prod.Marca,
+                Precio: precioVenta,
+              }]);
+            }
           }
         } else {
           await syncAdd("Costos", [apiProd]);
-          if (syncStock) await syncAdd("stock", [stockRow]);
         }
       } catch (err) {
         syncErr = err.message;
@@ -2618,13 +2624,13 @@
         <h3>Editar Stock (Web): ${escapeHtml(s.Material)}</h3>
         <form onsubmit="saveStockItem(event, ${idx})">
           <div class="grid-2">
-            <div><label>Material</label><input id="stk-mat" value="${escapeAttr(s.Material)}" readonly /></div>
-            <div><label>TextoBreveDelMaterial</label><input id="stk-desc" value="${escapeAttr(s.TextoBreveDelMaterial || "")}" required /></div>
+            <div><label>Material (Fórmula Sheet)</label><input id="stk-mat" value="${escapeAttr(s.Material)}" readonly /></div>
+            <div><label>TextoBreveDelMaterial (Fórmula Sheet)</label><input id="stk-desc" value="${escapeAttr(s.TextoBreveDelMaterial || "")}" readonly /></div>
           </div>
           <div class="grid-3">
-            <div><label>Categoría</label><input id="stk-cat" value="${escapeAttr(s["Categoría"] || "")}" /></div>
+            <div><label>Categoría (Fórmula Sheet)</label><input id="stk-cat" value="${escapeAttr(s["Categoría"] || "")}" readonly /></div>
             <div><label>Marca</label><input id="stk-marca" value="${escapeAttr(s.Marca || "")}" /></div>
-            <div><label>Stock</label><input id="stk-cant" type="number" step="any" value="${Number(s.Stock ?? 0)}" /></div>
+            <div><label>Stock (Fórmula Sheet)</label><input id="stk-cant" type="number" step="any" value="${Number(s.Stock ?? 0)}" readonly /></div>
           </div>
           <div class="grid-3">
             <div><label>Precio ($)</label><input id="stk-precio" type="number" step="0.01" min="0" value="${Number(s.Precio || 0).toFixed(2)}" required /></div>
@@ -2643,10 +2649,7 @@
       if (!s) return;
       const updated = {
         ...s,
-        TextoBreveDelMaterial: document.getElementById("stk-desc").value.trim(),
-        "Categoría": document.getElementById("stk-cat").value.trim(),
         Marca: document.getElementById("stk-marca").value.trim(),
-        Stock: parseFloat(document.getElementById("stk-cant").value) || 0,
         Precio: Math.max(0, parseFloat(document.getElementById("stk-precio").value) || 0),
         PrecioOferta: document.getElementById("stk-oferta").value,
         Descuento: document.getElementById("stk-desc-pct").value,
@@ -2657,12 +2660,12 @@
 
       let syncErr = "";
       try {
+        if (!updated._RowNumber) {
+          throw new Error("Falta _RowNumber; sincroniza primero desde AppSheet para editar stock.");
+        }
         await syncEdit("stock", [{
-          Material: updated.Material,
-          TextoBreveDelMaterial: updated.TextoBreveDelMaterial,
-          "Categoría": updated["Categoría"],
+          _RowNumber: updated._RowNumber,
           Marca: updated.Marca,
-          Stock: updated.Stock,
           Precio: updated.Precio,
           PrecioOferta: updated.PrecioOferta,
           Descuento: updated.Descuento,

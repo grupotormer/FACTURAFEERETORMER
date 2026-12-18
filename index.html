@@ -161,7 +161,7 @@
       display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 60;
     }
     .modal-box {
-      width: 100%; max-width: 780px; max-height: 90vh; overflow-y: auto;
+      width: 100%; max-width: 880px; max-height: 90vh; overflow-y: auto;
       background: #fff; border-radius: 14px; padding: 20px; border: 1px solid var(--border);
       box-shadow: 0 20px 45px rgba(0,0,0,0.2);
     }
@@ -169,21 +169,30 @@
       display: grid; grid-template-columns: 2.2fr 1.8fr 0.8fr 0.9fr 0.9fr auto;
       gap: 8px; align-items: end; margin-bottom: 8px;
     }
+    .line-row.pv-line-row {
+      grid-template-columns: 2.1fr 1.55fr 0.75fr 0.85fr 0.7fr 0.85fr auto;
+    }
 
     /* 80MM THERMAL TICKET PREVIEW */
     .ticket-paper {
-      width: 80mm; max-width: 100%; margin: 0 auto; background: #fffdf7; color: #111827;
-      padding: 10px 10px 14px; border: 1px solid #d1d5db; font-family: "Courier New", monospace;
-      font-size: 11.5px; line-height: 1.35;
+      width: 74mm; max-width: 100%; margin: 0 auto; background: #ffffff; color: #000000;
+      padding: 8px 8px 14px; border: 1px solid #d1d5db; font-family: "Courier New", monospace;
+      font-size: 11px; line-height: 1.32; box-sizing: border-box;
     }
-    .ticket-logo { display: block; max-width: 150px; max-height: 68px; margin: 0 auto 6px; object-fit: contain; }
-    .ticket-center { text-align: center; }
-    .ticket-hr { border-top: 1px dashed #6b7280; margin: 7px 0; }
-    .ticket-item { margin-bottom: 6px; }
-    .ticket-item-top { display: flex; justify-content: space-between; font-weight: 700; gap: 6px; }
-    .ticket-item-sub { font-size: 10.5px; color: #374151; }
+    .ticket-logo {
+      display: block; max-width: 145px; max-height: 62px; width: auto; height: auto;
+      margin: 0 auto 5px; object-fit: contain; background: #ffffff;
+    }
+    .ticket-center { text-align: center; word-break: break-word; }
+    .ticket-hr { border-top: 1px dashed #374151; margin: 6px 0; }
+    .ticket-item { margin-bottom: 5px; break-inside: avoid; page-break-inside: avoid; }
+    .ticket-item-top { display: flex; justify-content: space-between; font-weight: 700; gap: 6px; align-items: flex-start; }
+    .ticket-item-top > span:first-child { min-width: 0; word-break: break-word; }
+    .ticket-item-top > span:last-child { flex-shrink: 0; white-space: nowrap; }
+    .ticket-item-sub { font-size: 10px; color: #1f2937; }
     .ticket-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; margin-top: 4px; }
-    .ticket-qr { display: block; width: 112px; height: 112px; margin: 8px auto 4px; }
+    .ticket-qr { display: block; width: 104px; height: 104px; margin: 6px auto 4px; background: #ffffff; }
+    .ticket-feed-end { height: 8mm; }
 
     /* MOBILE DRAWER */
     .mobile-menu-btn { display: none; }
@@ -198,14 +207,54 @@
 
     .instant-print-zone { display: none; }
 
+    @page {
+      size: 80mm auto;
+      margin: 0;
+    }
+
     @media print {
-      body * { visibility: hidden !important; }
-      #print-ticket-zone, #print-ticket-zone *,
-      #instant-print-zone:not(:empty), #instant-print-zone:not(:empty) * { visibility: visible !important; }
-      #print-ticket-zone,
-      #instant-print-zone:not(:empty) {
+      html, body {
+        width: 80mm !important;
+        max-width: 80mm !important;
+        min-width: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      #login-screen,
+      #app-shell,
+      #modal-backdrop {
+        display: none !important;
+      }
+      #instant-print-zone {
         display: block !important;
-        position: fixed; left: 0; top: 0; width: 80mm; margin: 0; padding: 0; border: none; background: #fff;
+        position: static !important;
+        width: 72mm !important;
+        max-width: 72mm !important;
+        margin: 0 auto !important;
+        padding: 2mm 1mm 10mm !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .ticket-paper {
+        width: 100% !important;
+        max-width: 72mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .ticket-item-sub,
+      .ticket-footer-note {
+        color: #000000 !important;
       }
     }
   </style>
@@ -578,8 +627,81 @@
       }
     }
 
+    const thermalLogoCache = {};
+    let preloadedQrUrl = "";
+
     function getRepoLogoSrc() {
       return (apiConfig.logoPath || "./Logoferre.png").trim();
+    }
+
+    function getThermalLogoSrc() {
+      const src = getRepoLogoSrc();
+      return thermalLogoCache[src] || src;
+    }
+
+    function prepareThermalLogo(src) {
+      return new Promise((resolve) => {
+        if (!src || typeof Image === "undefined" || typeof document === "undefined") {
+          resolve(src);
+          return;
+        }
+        if (thermalLogoCache[src]) {
+          resolve(thermalLogoCache[src]);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const natW = img.naturalWidth || img.width || 0;
+            const natH = img.naturalHeight || img.height || 0;
+            if (!natW || !natH) { resolve(src); return; }
+            const maxW = 320;
+            const scale = Math.min(1, maxW / natW);
+            const w = Math.max(1, Math.round(natW * scale));
+            const h = Math.max(1, Math.round(natH * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) { resolve(src); return; }
+            // Fondo blanco puro para evitar dithering o corrupción por transparencia RGBA en impresoras térmicas
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const d = imgData.data;
+            for (let i = 0; i < d.length; i += 4) {
+              const r = d[i], g = d[i + 1], b = d[i + 2];
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              // Convertir tonos amarillos/grises del logo a tinta negra nítida sobre blanco sólido
+              const gray = lum < 238 ? Math.max(0, Math.round((lum - 40) * 0.45)) : 255;
+              d[i] = gray;
+              d[i + 1] = gray;
+              d[i + 2] = gray;
+              d[i + 3] = 255;
+            }
+            ctx.putImageData(imgData, 0, 0);
+            const dataUrl = canvas.toDataURL("image/png");
+            thermalLogoCache[src] = dataUrl;
+            resolve(dataUrl);
+          } catch {
+            resolve(src);
+          }
+        };
+        img.onerror = () => resolve(src);
+        img.src = src;
+      });
+    }
+
+    function preloadTicketAssets() {
+      const logoSrc = getRepoLogoSrc();
+      prepareThermalLogo(logoSrc);
+      const qrSrc = getQrImageUrl(getStoreUrl());
+      if (typeof Image !== "undefined" && qrSrc !== preloadedQrUrl) {
+        preloadedQrUrl = qrSrc;
+        const qrImg = new Image();
+        qrImg.src = qrSrc;
+      }
     }
 
     function getStoreUrl() {
@@ -1512,6 +1634,32 @@
       }
     }
 
+    function getNextPreventaId() {
+      const yearPrefix = `${new Date().getFullYear()}-01-M1P505-`;
+      let bestPrefix = "";
+      let maxNum = 0;
+      db.preventas.forEach(p => {
+        const id = String(p.IDTransacion || "").trim();
+        if (!id || /-ANUL(-\d+)?$/i.test(id) || /^PV-\d{8}-\d+$/i.test(id)) return;
+        const m = id.match(/^(.+-)(\d+)$/);
+        if (m) {
+          const n = parseInt(m[2], 10);
+          if (!Number.isNaN(n) && n >= maxNum) {
+            maxNum = n;
+            bestPrefix = m[1];
+          }
+        }
+      });
+      const prefix = bestPrefix || yearPrefix;
+      let nextNum = maxNum + 1;
+      let candidate = `${prefix}${nextNum}`;
+      while (db.preventas.some(p => String(p.IDTransacion) === candidate)) {
+        nextNum += 1;
+        candidate = `${prefix}${nextNum}`;
+      }
+      return candidate;
+    }
+
     function openPreventaModalById(txId) {
       const idx = db.preventas.findIndex(p => String(p.IDTransacion) === String(txId));
       if (idx >= 0) openPreventaModal(idx);
@@ -1523,7 +1671,7 @@
       const defaultProd = db.costos[0] || {};
 
       const pv = isEdit ? cloneValue(db.preventas[editIdx]) : {
-        IDTransacion: `PV-${new Date().toISOString().slice(0,10).replace(/-/g,"")}-${Math.floor(100+Math.random()*900)}`,
+        IDTransacion: getNextPreventaId(),
         FECHA: nowSqlString(),
         IDCliente: defaultCli.IDCliente || "",
         NombreDelCliente: defaultCli.NombreCliente || "",
@@ -1540,6 +1688,7 @@
           PRECIO: getProductSellPrice(defaultProd),
           UNMED: defaultProd.UnidadMD || "PZA",
           IMPUESTO: IVA_RATE,
+          RequiereFactura: "NO",
         }],
       };
 
@@ -1550,10 +1699,13 @@
         PRECIO: getProductSellPrice(defaultProd),
         UNMED: defaultProd.UnidadMD || "PZA",
         IMPUESTO: IVA_RATE,
+        RequiereFactura: "NO",
       }];
 
-      const linesHtml = safeItems.map((it, i) => `
-        <div class="line-row" data-line="${i}" data-det-id="${escapeAttr(it.IDDETALLE || "")}">
+      const linesHtml = safeItems.map((it, i) => {
+        const curFac = String(it.RequiereFactura || "NO").trim().toUpperCase() === "SI" ? "SI" : "NO";
+        return `
+        <div class="line-row pv-line-row" data-line="${i}" data-det-id="${escapeAttr(it.IDDETALLE || "")}">
           <div>
             <label>Producto (Costos)</label>
             <input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" ${isEdit && it.IDDETALLE ? "disabled" : ""} />
@@ -1578,16 +1730,24 @@
             <input type="number" step="0.01" min="0" required class="pv-iva" value="${(Number(it.IMPUESTO ?? IVA_RATE) * 100).toFixed(0)}" oninput="recalcPreventaModal()" />
           </div>
           <div>
+            <label>Factura</label>
+            <select class="pv-req-fac">
+              <option value="NO" ${curFac === "NO" ? "selected" : ""}>NO</option>
+              <option value="SI" ${curFac === "SI" ? "selected" : ""}>SI</option>
+            </select>
+          </div>
+          <div>
             ${!isEdit || !it.IDDETALLE ? `<button type="button" class="danger sm" onclick="removeLineRow(this, 'pv-lines', recalcPreventaModal)">✕</button>` : ""}
           </div>
         </div>
-      `).join("");
+      `;
+      }).join("");
 
       openModal(`
         <h3>${isEdit ? `Editar Preventa: ${escapeHtml(pv.IDTransacion)}` : "Nueva Preventa"}</h3>
         <form onsubmit="savePreventa(event, ${isEdit ? editIdx : "null"})">
           <div class="grid-3">
-            <div><label>IDTransacion</label><input id="pv-id" value="${escapeAttr(pv.IDTransacion)}" ${isEdit ? "readonly" : "required"} placeholder="Código de transacción" /></div>
+            <div><label>IDTransacion (Correlativo automático)</label><input id="pv-id" value="${escapeAttr(pv.IDTransacion)}" readonly required /></div>
             <div><label>Fecha y Hora</label><input id="pv-fecha" value="${escapeAttr(pv.FECHA)}" required /></div>
             <div><label>Sucursal</label><input id="pv-sucursal" value="${escapeAttr(pv.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
           </div>
@@ -1612,18 +1772,9 @@
             </div>
           </div>
 
-          <div class="grid-3">
+          <div class="grid-2">
             <div><label>Teléfono</label><input id="pv-tel" value="${escapeAttr(pv.Telefono || "")}" placeholder="Teléfono del cliente" /></div>
             <div><label>Notas</label><input id="pv-notas" value="${escapeAttr(pv.Notas || "")}" placeholder="Observaciones opcionales" /></div>
-            <div>
-              <label>Requiere Factura</label>
-              <select id="pv-req-factura">
-                ${["NO", "SI"].map(opt => {
-                  const cur = String(pv.RequiereFactura || pv.items?.[0]?.RequiereFactura || "NO").toUpperCase();
-                  return `<option value="${opt}" ${cur === opt ? "selected" : ""}>${opt}</option>`;
-                }).join("")}
-              </select>
-            </div>
           </div>
 
           <div class="row between" style="margin:8px 0;">
@@ -1686,7 +1837,7 @@
       const p0 = db.costos[0] || {};
       const precio0 = getProductSellPrice(p0);
       const div = document.createElement("div");
-      div.className = "line-row";
+      div.className = "line-row pv-line-row";
       div.dataset.line = idx;
       div.innerHTML = `
         <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="pv-prod" onchange="onPreventaProdChange(this, false)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
@@ -1694,6 +1845,7 @@
         <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="pv-cant" value="1" oninput="recalcPreventaModal()" /></div>
         <div><label>Precio</label><input type="number" step="0.01" min="0" required class="pv-precio" value="${precio0.toFixed(2)}" oninput="recalcPreventaModal()" /></div>
         <div><label>IVA (%)</label><input type="number" step="0.01" min="0" required class="pv-iva" value="13" oninput="recalcPreventaModal()" /></div>
+        <div><label>Factura</label><select class="pv-req-fac"><option value="NO" selected>NO</option><option value="SI">SI</option></select></div>
         <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'pv-lines', recalcPreventaModal)">✕</button></div>
       `;
       wrap.appendChild(div);
@@ -1721,7 +1873,9 @@
       const errEl = document.getElementById("pv-form-err");
       errEl.textContent = "";
 
-      const txId = document.getElementById("pv-id").value.trim();
+      const txId = editIdx !== null
+        ? String(db.preventas[editIdx]?.IDTransacion || document.getElementById("pv-id").value).trim()
+        : (document.getElementById("pv-id").value.trim() || getNextPreventaId());
       const cliSel = document.getElementById("pv-cliente-sel");
       if (!txId) { errEl.textContent = "El IDTransacion es obligatorio."; return; }
       if (!cliSel.value) { errEl.textContent = "Selecciona un cliente válido."; return; }
@@ -1734,6 +1888,7 @@
         const sel = row.querySelector(".pv-prod");
         const opt = sel.options[sel.selectedIndex];
         const existingDetId = row.dataset.detId || "";
+        const lineReqFac = (row.querySelector(".pv-req-fac")?.value || "NO").trim().toUpperCase() === "SI" ? "SI" : "NO";
         return {
           IDDETALLE: existingDetId || `${txId}-D${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 5)}${idx + 1}`,
           _isNew: !existingDetId,
@@ -1743,6 +1898,7 @@
           PRECIO: parseFloat(row.querySelector(".pv-precio").value) || 0,
           UNMED: opt?.dataset.unmed || "PZA",
           IMPUESTO: Math.max(0, (parseFloat(row.querySelector(".pv-iva").value) || 0) / 100),
+          RequiereFactura: lineReqFac,
         };
       });
 
@@ -1761,7 +1917,6 @@
       });
       const precioSinIva = subtotal - iva;
 
-      const reqFactura = (document.getElementById("pv-req-factura")?.value || "NO").trim() || "NO";
       const cleanItems = items.map(({ _isNew, ...rest }) => rest);
       const record = {
         IDTransacion: txId,
@@ -1772,7 +1927,6 @@
         FormaDePago: document.getElementById("pv-pago").value,
         Sucursal: document.getElementById("pv-sucursal").value.trim(),
         Notas: document.getElementById("pv-notas").value.trim(),
-        RequiereFactura: reqFactura,
         Estado: editIdx !== null ? db.preventas[editIdx].Estado : "Completado",
         UsuarioID: session.user.UsuarioID,
         UsuarioNombre: session.user.UsuarioNombre,
@@ -1798,7 +1952,7 @@
           NombreDelCliente: record.NombreDelCliente,
           FechaYHora: record.FECHA,
           TotalPreventaCount: String(record.total.toFixed(2)),
-          RequiereFactura: reqFactura,
+          RequiereFactura: it.RequiereFactura || "NO",
           UNMED: it.UNMED || "PZA",
           UsuarioID: record.UsuarioID,
           UsuarioNombre: record.UsuarioNombre,
@@ -1846,7 +2000,6 @@
 
     async function syncPreventaToAppSheet(record, items, isEditMode, buildDetRow) {
       const target = db.preventas.find(p => String(p.IDTransacion) === String(record.IDTransacion)) || record;
-      const reqFactura = target.RequiereFactura || "NO";
       const detRowBuilder = buildDetRow || ((it) => {
         const rate = it.IMPUESTO ?? IVA_RATE;
         const lineTotal = it.CANTIDAD * it.PRECIO;
@@ -1866,7 +2019,7 @@
           NombreDelCliente: target.NombreDelCliente,
           FechaYHora: target.FECHA,
           TotalPreventaCount: String(Number(target.total || 0).toFixed(2)),
-          RequiereFactura: reqFactura,
+          RequiereFactura: it.RequiereFactura || "NO",
           UNMED: it.UNMED || "PZA",
           UsuarioID: target.UsuarioID,
           UsuarioNombre: target.UsuarioNombre,
@@ -2098,6 +2251,7 @@
                     PRECIO: parseFloat(d.PRECIO) || 0,
                     UNMED: d.UNMED || "PZA",
                     IMPUESTO: parseFloat(d.IMPUESTO) || IVA_RATE,
+                    RequiereFactura: d.RequiereFactura || "NO",
                   }));
               }
             }
@@ -2117,6 +2271,7 @@
               PRECIO: Math.abs(Number(it.PRECIO || 0)),
               UNMED: it.UNMED || "PZA",
               IMPUESTO: Number(it.IMPUESTO ?? IVA_RATE),
+              RequiereFactura: it.RequiereFactura || "NO",
             }));
             const negSub = -Math.abs(Number(pv.total ?? pv.subtotal ?? 0));
             const negIva = -Math.abs(Number(pv.Iva ?? (Math.abs(negSub) - Math.abs(negSub) / (1 + IVA_RATE))));
@@ -2177,7 +2332,7 @@
                 NombreDelCliente: negRecord.NombreDelCliente,
                 FechaYHora: negRecord.FECHA,
                 TotalPreventaCount: String(negRecord.total.toFixed(2)),
-                RequiereFactura: "NO",
+                RequiereFactura: it.RequiereFactura || "NO",
                 UNMED: it.UNMED || "PZA",
                 UsuarioID: negRecord.UsuarioID,
                 UsuarioNombre: negRecord.UsuarioNombre,
@@ -2326,12 +2481,12 @@
 
       return `
         <div class="ticket-paper">
-          <img class="ticket-logo" src="${escapeAttr(getRepoLogoSrc())}" alt="Logo" onerror="handleLogoFallback(this)" />
-          ${empresaInfo.slogan ? `<div class="ticket-center" style="font-style:italic;font-size:10.5px;">${escapeHtml(empresaInfo.slogan)}</div>` : ""}
-          <div class="ticket-center" style="font-weight:700;margin-top:4px;">${escapeHtml(empresaInfo.nombre || "Ferre Tormer")}</div>
-          ${taxMeta ? `<div class="ticket-center" style="font-size:10px;">${escapeHtml(taxMeta)}</div>` : ""}
-          ${empresaInfo.actividad ? `<div class="ticket-center" style="font-size:9.5px;">${escapeHtml(empresaInfo.actividad)}</div>` : ""}
-          ${contactMeta ? `<div class="ticket-center" style="font-size:10px;">${escapeHtml(contactMeta)}</div>` : ""}
+          <img class="ticket-logo" src="${escapeAttr(getThermalLogoSrc())}" alt="Logo" onerror="handleLogoFallback(this)" />
+          ${empresaInfo.slogan ? `<div class="ticket-center" style="font-style:italic;font-size:10px;">${escapeHtml(empresaInfo.slogan)}</div>` : ""}
+          <div class="ticket-center" style="font-weight:700;margin-top:3px;">${escapeHtml(empresaInfo.nombre || "Ferre Tormer")}</div>
+          ${taxMeta ? `<div class="ticket-center" style="font-size:9.5px;">${escapeHtml(taxMeta)}</div>` : ""}
+          ${empresaInfo.actividad ? `<div class="ticket-center" style="font-size:9px;">${escapeHtml(empresaInfo.actividad)}</div>` : ""}
+          ${contactMeta ? `<div class="ticket-center" style="font-size:9.5px;">${escapeHtml(contactMeta)}</div>` : ""}
           <div class="ticket-hr"></div>
           <div>FECHA: ${escapeHtml(pv.FECHA)}</div>
           <div>TICKET: #${escapeHtml(pv.IDTransacion)}</div>
@@ -2340,16 +2495,17 @@
           ${pv.Telefono ? `<div>TELF: ${escapeHtml(pv.Telefono)}</div>` : ""}
           <div>PAGO: ${escapeHtml(pv.FormaDePago || "Efectivo")} | ESTADO: ${escapeHtml(pv.Estado || "Completado")}</div>
           <div class="ticket-hr"></div>
-          <div class="ticket-item-top" style="margin-bottom:5px;"><span>CONCEPTO</span><span>TOTAL</span></div>
+          <div class="ticket-item-top" style="margin-bottom:4px;"><span>CONCEPTO</span><span>TOTAL</span></div>
           ${itemsHtml || `<div class="ticket-item-sub">Sin detalle de artículos.</div>`}
           <div class="ticket-hr"></div>
           <div class="ticket-item-top" style="font-weight:400;"><span>IVA INCLUIDO:</span><span>$${iva.toFixed(2)}</span></div>
           <div class="ticket-total"><span>TOTAL:</span><span>$${total.toFixed(2)}</span></div>
           <div class="ticket-hr"></div>
-          <div class="ticket-center" style="font-weight:700;margin-top:6px;">${escapeHtml(empresaInfo.pie1 || "¡GRACIAS POR SU PREFERENCIA!")}</div>
-          <div class="ticket-center" style="font-size:9.5px;color:#4b5563;margin-top:2px;">${escapeHtml(empresaInfo.pie2 || "")}</div>
+          <div class="ticket-center" style="font-weight:700;margin-top:5px;">${escapeHtml(empresaInfo.pie1 || "¡GRACIAS POR SU PREFERENCIA!")}</div>
+          <div class="ticket-center ticket-footer-note" style="font-size:9px;color:#374151;margin-top:2px;">${escapeHtml(empresaInfo.pie2 || "")}</div>
           <img class="ticket-qr" src="${escapeAttr(getQrImageUrl(getStoreUrl()))}" alt="QR Tienda" onerror="this.classList.add('hidden')" />
-          <div class="ticket-center" style="font-size:10px;font-weight:700;">${escapeHtml(getStoreUrl().replace(/^https?:\/\//, ""))}</div>
+          <div class="ticket-center" style="font-size:10px;font-weight:700;margin-bottom:4px;">${escapeHtml(getStoreUrl().replace(/^https?:\/\//, ""))}</div>
+          <div class="ticket-feed-end" aria-hidden="true">&nbsp;</div>
         </div>
       `;
     }
@@ -2365,9 +2521,19 @@
       }
     }
 
+    function printTicketFromModal(pvIdx) {
+      const pv = db.preventas[pvIdx];
+      if (!pv) return;
+      printTicketImmediate(pv);
+    }
+
     window.addEventListener("afterprint", () => {
-      const zone = document.getElementById("instant-print-zone");
-      if (zone) zone.innerHTML = "";
+      const modalOpen = !document.getElementById("modal-backdrop")?.classList.contains("hidden");
+      const hasModalPreview = Boolean(document.getElementById("print-ticket-zone"));
+      if (!modalOpen || !hasModalPreview) {
+        const zone = document.getElementById("instant-print-zone");
+        if (zone) zone.innerHTML = "";
+      }
     });
 
     function openTicketModalById(txId) {
@@ -2378,19 +2544,20 @@
     function openTicketModal(pvIdx) {
       const pv = db.preventas[pvIdx];
       if (!pv) return;
+      const ticketHtml = buildTicketPaperHtml(pv);
       const instantZone = document.getElementById("instant-print-zone");
-      if (instantZone) instantZone.innerHTML = "";
+      if (instantZone) instantZone.innerHTML = ticketHtml;
 
       openModal(`
         <div class="row between" style="margin-bottom:12px;">
           <h3 style="margin:0;">Ticket 80mm — ${escapeHtml(pv.IDTransacion)}</h3>
           <div class="row">
-            <button type="button" onclick="window.print()">Imprimir Ticket</button>
+            <button type="button" onclick="printTicketFromModal(${pvIdx})">Imprimir Ticket</button>
             <button type="button" class="secondary" onclick="closeModal()">Cerrar</button>
           </div>
         </div>
         <div id="print-ticket-zone">
-          ${buildTicketPaperHtml(pv)}
+          ${ticketHtml}
         </div>
       `);
     }
@@ -3984,6 +4151,7 @@
         loginLogo.src = getRepoLogoSrc();
       }
       flash("Configuración guardada.");
+      preloadTicketAssets();
       if (isLiveEnabled()) await syncAllFromAppSheet(false);
     }
 
@@ -3995,6 +4163,10 @@
     function closeModal() {
       document.getElementById("modal-backdrop").classList.add("hidden");
       document.getElementById("modal-box").innerHTML = "";
+      if (document.getElementById("print-ticket-zone") === null) {
+        const zone = document.getElementById("instant-print-zone");
+        if (zone && !zone.dataset.keepPrinting) zone.innerHTML = "";
+      }
     }
 
     function backdropClose(e) { if (e.target.id === "modal-backdrop") closeModal(); }
@@ -4022,6 +4194,7 @@
     document.getElementById("login-repo-logo").src = getRepoLogoSrc();
     updateInitialSetupVisibility();
     hydrateCacheFromIdb();
+    preloadTicketAssets();
   </script>
 </body>
 </html>

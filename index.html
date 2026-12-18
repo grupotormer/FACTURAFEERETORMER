@@ -276,6 +276,10 @@
           <span>Inactividad</span>
           <strong id="session-countdown">10:00</strong>
         </div>
+        <div id="appsheet-conn-pill" class="session-pill" style="margin-top:6px;gap:6px;">
+          <span id="appsheet-conn-label">AppSheet: —</span>
+          <button type="button" class="secondary sm" style="padding:2px 7px;font-size:11px;" onclick="handleManualSync()" title="Sincronizar ahora">↻</button>
+        </div>
 
         <nav id="sidebar-nav" class="nav-list"></nav>
       </div>
@@ -373,30 +377,89 @@
       planilla: [],
     };
 
-    let db = loadState("ts_db_v1", INITIAL_DB);
-    let customUserPerms = loadState("ts_custom_user_perms_v1", {});
-    let empresaInfo = loadState("ts_empresa_cfg_v1", DEFAULT_EMPRESA_INFO);
-    let apiConfig = loadState("ts_api_cfg_v1", {
-      tormerAppId: "",
-      tormerApiKey: "",
-      usersAppId: "",
-      usersApiKey: "",
-      logoPath: "./Logoferre.png",
-      useLiveApi: false,
-    });
-
     let session = null;
     let activeModule = "preventas";
     let idleTimer = null;
     let countdownInterval = null;
+    let keepAliveInterval = null;
     let lastActivityAt = Date.now();
+    let lastSyncAt = 0;
     let inactivityAttached = false;
     let searchFilter = "";
     let flashTimer = null;
+    let apiConnState = { ok: null, message: "" };
 
     function cloneValue(val) {
       if (typeof structuredClone === "function") return structuredClone(val);
       return JSON.parse(JSON.stringify(val));
+    }
+
+    function safeStorageSet(key, rawValue) {
+      try {
+        localStorage.setItem(key, rawValue);
+        return true;
+      } catch {
+        // Liberar el cache pesado antiguo de ts_db_v1 si alcanzó la cuota de 5 MB del navegador
+        try {
+          if (key !== "ts_db_v1") {
+            localStorage.removeItem("ts_db_v1");
+            localStorage.setItem(key, rawValue);
+            return true;
+          } else {
+            localStorage.removeItem("ts_db_v1");
+          }
+        } catch {
+          return false;
+        }
+        return false;
+      }
+    }
+
+    function openAppIndexedDb() {
+      return new Promise((resolve) => {
+        try {
+          if (typeof indexedDB === "undefined") { resolve(null); return; }
+          const req = indexedDB.open("TormerSystemDB", 1);
+          req.onupgradeneeded = () => {
+            const idb = req.result;
+            if (!idb.objectStoreNames.contains("kv")) idb.createObjectStore("kv");
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    async function idbKvSet(key, value) {
+      try {
+        const idb = await openAppIndexedDb();
+        if (!idb) return false;
+        return await new Promise((resolve) => {
+          const tx = idb.transaction("kv", "readwrite");
+          tx.objectStore("kv").put(value, key);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        });
+      } catch {
+        return false;
+      }
+    }
+
+    async function idbKvGet(key) {
+      try {
+        const idb = await openAppIndexedDb();
+        if (!idb) return null;
+        return await new Promise((resolve) => {
+          const tx = idb.transaction("kv", "readonly");
+          const req = tx.objectStore("kv").get(key);
+          req.onsuccess = () => resolve(req.result ?? null);
+          req.onerror = () => resolve(null);
+        });
+      } catch {
+        return null;
+      }
     }
 
     function loadState(key, fallback) {
@@ -413,10 +476,78 @@
       }
     }
 
-    function saveDb() { localStorage.setItem("ts_db_v1", JSON.stringify(db)); }
-    function saveCustomPerms() { localStorage.setItem("ts_custom_user_perms_v1", JSON.stringify(customUserPerms)); }
-    function saveApiConfig() { localStorage.setItem("ts_api_cfg_v1", JSON.stringify(apiConfig)); }
-    function saveEmpresaInfo() { localStorage.setItem("ts_empresa_cfg_v1", JSON.stringify(empresaInfo)); }
+    // Limpiar de inmediato si un ts_db_v1 antiguo estaba saturando localStorage
+    (function pruneOversizedLocalCache() {
+      try {
+        const raw = localStorage.getItem("ts_db_v1");
+        if (raw && raw.length > 700000) {
+          localStorage.removeItem("ts_db_v1");
+        }
+      } catch {}
+    })();
+
+    let db = loadState("ts_db_v1", INITIAL_DB);
+    const localQueues = loadState("ts_local_queues_v1", { solicitudesAnulacion: [], solicitudesClave: [] });
+    if (Array.isArray(localQueues.solicitudesAnulacion) && localQueues.solicitudesAnulacion.length && !db.solicitudesAnulacion.length) {
+      db.solicitudesAnulacion = localQueues.solicitudesAnulacion;
+    }
+    if (Array.isArray(localQueues.solicitudesClave) && localQueues.solicitudesClave.length && !db.solicitudesClave.length) {
+      db.solicitudesClave = localQueues.solicitudesClave;
+    }
+
+    let customUserPerms = loadState("ts_custom_user_perms_v1", {});
+    let empresaInfo = loadState("ts_empresa_cfg_v1", DEFAULT_EMPRESA_INFO);
+    let apiConfig = loadState("ts_api_cfg_v1", {
+      tormerAppId: "",
+      tormerApiKey: "",
+      usersAppId: "",
+      usersApiKey: "",
+      logoPath: "./Logoferre.png",
+      useLiveApi: false,
+    });
+
+    function saveDb() {
+      // Guardar colas locales pequeñas en localStorage sin riesgo de cuota
+      safeStorageSet("ts_local_queues_v1", JSON.stringify({
+        solicitudesAnulacion: db.solicitudesAnulacion || [],
+        solicitudesClave: db.solicitudesClave || [],
+      }));
+      // Guardar caché completo en IndexedDB (soporta cientos de MB sin QuotaExceededError)
+      idbKvSet("ts_db_v1", db);
+      // Mantener en localStorage solo si cabe con holgura (< 700 KB) para nunca saturar los 5 MB
+      try {
+        const serialized = JSON.stringify(db);
+        if (serialized.length < 700000) {
+          safeStorageSet("ts_db_v1", serialized);
+        } else {
+          localStorage.removeItem("ts_db_v1");
+        }
+      } catch {
+        try { localStorage.removeItem("ts_db_v1"); } catch {}
+      }
+    }
+    function saveCustomPerms() { safeStorageSet("ts_custom_user_perms_v1", JSON.stringify(customUserPerms)); }
+    function saveApiConfig() {
+      safeStorageSet("ts_api_cfg_v1", JSON.stringify(apiConfig));
+      idbKvSet("ts_api_cfg_v1", apiConfig);
+    }
+    function saveEmpresaInfo() { safeStorageSet("ts_empresa_cfg_v1", JSON.stringify(empresaInfo)); }
+
+    async function hydrateCacheFromIdb() {
+      const savedCfg = await idbKvGet("ts_api_cfg_v1");
+      if (savedCfg && (!apiConfig.usersAppId || !apiConfig.tormerAppId)) {
+        apiConfig = { ...apiConfig, ...savedCfg };
+        safeStorageSet("ts_api_cfg_v1", JSON.stringify(apiConfig));
+      }
+      if (!session && !db.usuarios.length) {
+        const cachedDb = await idbKvGet("ts_db_v1");
+        if (cachedDb && typeof cachedDb === "object") {
+          db = { ...cloneValue(INITIAL_DB), ...cachedDb };
+        }
+      }
+      updateInitialSetupVisibility();
+      updateConnectionPill();
+    }
 
     function handleLogoFallback(imgEl) {
       const idx = Number(imgEl.dataset.fbIdx || "0");
@@ -451,6 +582,22 @@
       return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=4&data=${encodeURIComponent(url)}`;
     }
 
+    function updateConnectionPill() {
+      const pill = document.getElementById("appsheet-conn-pill");
+      const label = document.getElementById("appsheet-conn-label");
+      if (!pill || !label) return;
+      if (!isLiveEnabled() && !isUsersApiEnabled()) {
+        pill.style.color = "#fca5a5";
+        label.textContent = "AppSheet: Sin API";
+      } else if (apiConnState.ok === false) {
+        pill.style.color = "#fcd34d";
+        label.textContent = "AppSheet: Reconectar";
+      } else {
+        pill.style.color = "#4ade80";
+        label.textContent = "AppSheet: Conectado";
+      }
+    }
+
     async function appSheetAction(appId, apiKey, tableName, action, rows = null, properties = {}) {
       const url = `https://api.appsheet.com/api/v2/apps/${encodeURIComponent(appId)}/tables/${encodeURIComponent(tableName)}/Action`;
       const body = {
@@ -458,21 +605,53 @@
         Properties: { Locale: "en-US", ...properties },
         Rows: rows ?? [],
       };
+      const payload = JSON.stringify(body);
+      const maxAttempts = 3;
+      let lastErr = null;
 
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "ApplicationAccessKey": apiKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) {
-        const errTxt = await res.text().catch(() => "");
-        throw new Error(`AppSheet ${tableName} (${res.status}): ${errTxt || res.statusText}`);
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 25000) : null;
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: {
+              "ApplicationAccessKey": apiKey,
+              "Content-Type": "application/json",
+            },
+            body: payload,
+            signal: controller ? controller.signal : undefined,
+          });
+          if (timer) clearTimeout(timer);
+
+          if (!res.ok) {
+            const errTxt = await res.text().catch(() => "");
+            const retryable = [429, 500, 502, 503, 504].includes(res.status);
+            if (retryable && attempt < maxAttempts) {
+              await new Promise(r => setTimeout(r, 600 * attempt));
+              continue;
+            }
+            throw new Error(`AppSheet ${tableName} (${res.status}): ${errTxt || res.statusText}`);
+          }
+          const txt = await res.text();
+          apiConnState = { ok: true, message: "" };
+          updateConnectionPill();
+          return txt ? JSON.parse(txt) : [];
+        } catch (err) {
+          if (timer) clearTimeout(timer);
+          lastErr = err?.name === "AbortError"
+            ? new Error(`Tiempo de espera agotado al conectar con AppSheet (${tableName}).`)
+            : err;
+          if (attempt < maxAttempts && (err?.name === "AbortError" || err instanceof TypeError)) {
+            await new Promise(r => setTimeout(r, 600 * attempt));
+            continue;
+          }
+          break;
+        }
       }
-      const txt = await res.text();
-      return txt ? JSON.parse(txt) : [];
+      apiConnState = { ok: false, message: lastErr?.message || "Error de red" };
+      updateConnectionPill();
+      throw lastErr;
     }
 
     function isLiveEnabled() {
@@ -692,8 +871,13 @@
       }
 
       const results = await Promise.allSettled(tasks);
+      lastSyncAt = Date.now();
       saveDb();
       const failed = results.filter(r => r.status === "rejected");
+      apiConnState = failed.length
+        ? { ok: false, message: failed[0].reason?.message || "Error" }
+        : { ok: true, message: "" };
+      updateConnectionPill();
       if (!silent) {
         if (failed.length) {
           flash(`Sincronización parcial (${failed.length} tabla(s) con error): ${failed[0].reason?.message || "Error"}`, "err");
@@ -869,6 +1053,7 @@
       btn.disabled = true;
       btn.textContent = "Validando...";
       try {
+        await hydrateCacheFromIdb();
         const users = await getUsersList();
         if (!users.length) {
           errEl.textContent = "No hay usuarios configurados. Configura la API de AppSheet o crea un Administrador inicial.";
@@ -959,6 +1144,8 @@
 
       activeModule = MODULES.find(m => session.permissions.includes(m.id))?.id || "preventas";
       setupInactivityWatcher();
+      setupKeepAliveSync();
+      updateConnectionPill();
       renderSidebar();
       renderCurrentView();
 
@@ -973,8 +1160,10 @@
       session = null;
       clearTimeout(idleTimer);
       clearInterval(countdownInterval);
+      clearInterval(keepAliveInterval);
       idleTimer = null;
       countdownInterval = null;
+      keepAliveInterval = null;
       detachInactivityListeners();
       closeModal();
       document.getElementById("app-shell").classList.add("hidden");
@@ -999,6 +1188,31 @@
       if (!inactivityAttached) return;
       ACTIVITY_EVENTS.forEach(evt => window.removeEventListener(evt, resetActivity));
       inactivityAttached = false;
+    }
+
+    function setupKeepAliveSync() {
+      clearInterval(keepAliveInterval);
+      keepAliveInterval = setInterval(() => {
+        if (session && isLiveEnabled()) {
+          syncAllFromAppSheet(true).then(() => {
+            if (session) renderSidebar();
+          }).catch(() => {});
+        }
+      }, 4 * 60 * 1000);
+    }
+
+    window.addEventListener("online", () => {
+      if (session && isLiveEnabled()) {
+        syncAllFromAppSheet(true).then(() => renderCurrentView()).catch(() => {});
+      }
+    });
+
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && session && isLiveEnabled() && (Date.now() - lastSyncAt > 2 * 60 * 1000)) {
+          syncAllFromAppSheet(true).then(() => renderCurrentView()).catch(() => {});
+        }
+      });
     }
 
     function setupInactivityWatcher() {
@@ -1493,7 +1707,7 @@
         const opt = sel.options[sel.selectedIndex];
         const existingDetId = row.dataset.detId || "";
         return {
-          IDDETALLE: existingDetId || `${txId}-D${Date.now().toString().slice(-4)}${idx + 1}`,
+          IDDETALLE: existingDetId || `${txId}-D${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 5)}${idx + 1}`,
           _isNew: !existingDetId,
           ARTICULO: sel.value,
           TextoBreve: row.querySelector(".pv-desc").value,
@@ -1535,66 +1749,86 @@
         subtotal, PrecioSinIva: precioSinIva, Iva: iva, total: subtotal, items: cleanItems,
       };
 
-      const buildDetRow = (it) => ({
-        IDDETALLE: it.IDDETALLE,
-        IDTransaccion: record.IDTransacion,
-        CANTIDAD: String(it.CANTIDAD),
-        ARTICULO: it.ARTICULO,
-        PRECIO: String(it.PRECIO),
-        IMPUESTO: String((it.CANTIDAD * it.PRECIO) - ((it.CANTIDAD * it.PRECIO) / (1 + (it.IMPUESTO || IVA_RATE)))),
-        "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
-        TextoBreve: it.TextoBreve,
-        PRECIOSS: String(it.PRECIO),
-        CambioDePrecio: "0",
-        Cliente: record.IDCliente,
-        NombreDelCliente: record.NombreDelCliente,
-        FechaYHora: record.FECHA,
-        TotalPreventaCount: String(record.total.toFixed(2)),
-        UNMED: it.UNMED || "PZA",
-        UsuarioID: record.UsuarioID,
-        UsuarioNombre: record.UsuarioNombre,
-      });
+      const buildDetRow = (it) => {
+        const rate = it.IMPUESTO ?? IVA_RATE;
+        const lineTotal = it.CANTIDAD * it.PRECIO;
+        const lineTax = (1 + rate) > 0 ? (lineTotal - (lineTotal / (1 + rate))) : 0;
+        return {
+          IDDETALLE: it.IDDETALLE,
+          IDTransaccion: record.IDTransacion,
+          CANTIDAD: String(it.CANTIDAD),
+          ARTICULO: it.ARTICULO,
+          PRECIO: String(it.PRECIO),
+          IMPUESTO: String(lineTax.toFixed(4)),
+          "TOTAL LINEA": String(lineTotal.toFixed(2)),
+          TextoBreve: it.TextoBreve,
+          PRECIOSS: String(it.PRECIO),
+          CambioDePrecio: "0",
+          Cliente: record.IDCliente,
+          NombreDelCliente: record.NombreDelCliente,
+          FechaYHora: record.FECHA,
+          TotalPreventaCount: String(record.total.toFixed(2)),
+          UNMED: it.UNMED || "PZA",
+          UsuarioID: record.UsuarioID,
+          UsuarioNombre: record.UsuarioNombre,
+        };
+      };
+
+      const submitBtn = e?.target?.querySelector ? e.target.querySelector('button[type="submit"]') : null;
+      const origBtnText = submitBtn ? submitBtn.textContent : "";
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = isLiveEnabled() ? "Guardando en AppSheet..." : "Guardando...";
+      }
 
       try {
         if (editIdx !== null) {
+          if (isLiveEnabled()) {
+            const existingDetRows = items.filter(it => !it._isNew).map(buildDetRow);
+            const newDetRows = items.filter(it => it._isNew).map(buildDetRow);
+            if (existingDetRows.length) await syncEdit("DETALLE_PREVENTA", existingDetRows);
+            if (newDetRows.length) await syncAdd("DETALLE_PREVENTA", newDetRows);
+            await syncEdit("Preventa", [{
+              IDTransacion: record.IDTransacion, FECHA: record.FECHA, IDCliente: record.IDCliente,
+              NombreDelCliente: record.NombreDelCliente, FormaDePago: record.FormaDePago,
+              Sucursal: record.Sucursal, Notas: record.Notas, subtotal: record.subtotal,
+              impuesto: record.Iva, total: record.total, PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
+            }]);
+          }
           db.preventas[editIdx] = record;
           saveDb();
-          const existingDetRows = items.filter(it => !it._isNew).map(buildDetRow);
-          const newDetRows = items.filter(it => it._isNew).map(buildDetRow);
-          if (existingDetRows.length) await syncEdit("DETALLE_PREVENTA", existingDetRows);
-          if (newDetRows.length) await syncAdd("DETALLE_PREVENTA", newDetRows);
-          await syncEdit("Preventa", [{
-            IDTransacion: record.IDTransacion, FECHA: record.FECHA, IDCliente: record.IDCliente,
-            NombreDelCliente: record.NombreDelCliente, FormaDePago: record.FormaDePago,
-            Sucursal: record.Sucursal, Notas: record.Notas, subtotal: record.subtotal,
-            impuesto: record.Iva, total: record.total, PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
-          }]);
-          flash(`Preventa ${record.IDTransacion} actualizada en AppSheet.`);
+          flash(isLiveEnabled() ? `Preventa ${record.IDTransacion} actualizada en AppSheet.` : `Preventa ${record.IDTransacion} actualizada localmente.`);
         } else {
+          if (isLiveEnabled()) {
+            await syncAdd("Preventa", [{
+              IDTransacion: record.IDTransacion, FECHA: record.FECHA, IDCliente: record.IDCliente,
+              NombreDelCliente: record.NombreDelCliente, FormaDePago: record.FormaDePago,
+              Sucursal: record.Sucursal, Notas: record.Notas, Estado: record.Estado,
+              UsuarioID: record.UsuarioID, UsuarioNombre: record.UsuarioNombre,
+              subtotal: record.subtotal, impuesto: record.Iva, total: record.total,
+              PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
+            }]);
+            const detRows = items.map(buildDetRow);
+            if (detRows.length) await syncAdd("DETALLE_PREVENTA", detRows);
+            await syncEdit("Preventa", [{
+              IDTransacion: record.IDTransacion, subtotal: record.subtotal,
+              impuesto: record.Iva, total: record.total, PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
+            }]).catch(() => {});
+          }
           db.preventas.unshift(record);
           saveDb();
-          await syncAdd("Preventa", [{
-            IDTransacion: record.IDTransacion, FECHA: record.FECHA, IDCliente: record.IDCliente,
-            NombreDelCliente: record.NombreDelCliente, FormaDePago: record.FormaDePago,
-            Sucursal: record.Sucursal, Notas: record.Notas, Estado: record.Estado,
-            UsuarioID: record.UsuarioID, UsuarioNombre: record.UsuarioNombre,
-            subtotal: record.subtotal, impuesto: record.Iva, total: record.total,
-            PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
-          }]);
-          const detRows = items.map(buildDetRow);
-          if (detRows.length) await syncAdd("DETALLE_PREVENTA", detRows);
-          await syncEdit("Preventa", [{
-            IDTransacion: record.IDTransacion, subtotal: record.subtotal,
-            impuesto: record.Iva, total: record.total, PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
-          }]);
-          flash(`Preventa ${record.IDTransacion} creada y sincronizada con AppSheet.`);
+          flash(isLiveEnabled() ? `Preventa ${record.IDTransacion} creada y sincronizada con AppSheet.` : `Preventa ${record.IDTransacion} guardada localmente (sin API activa).`);
         }
         closeModal();
         renderCurrentView();
       } catch (err) {
-        flash(`Guardado local; error al sincronizar con AppSheet: ${err.message}`, "err");
-        closeModal();
-        renderCurrentView();
+        errEl.textContent = `Error al sincronizar con AppSheet: ${err.message}. Verifica tu conexión y vuelve a intentar.`;
+        flash(`Error al guardar en AppSheet: ${err.message}`, "err");
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origBtnText;
+        }
       }
     }
 
@@ -3651,6 +3885,7 @@
 
     document.getElementById("login-repo-logo").src = getRepoLogoSrc();
     updateInitialSetupVisibility();
+    hydrateCacheFromIdb();
   </script>
 </body>
 </html>

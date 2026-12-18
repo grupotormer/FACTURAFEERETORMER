@@ -214,11 +214,6 @@
         <img id="login-repo-logo" src="./LogoGrupo.png" alt="Logo del sistema" onerror="handleLogoFallback(this)" />
       </div>
 
-      <div class="mode-switch">
-        <button type="button" id="btn-mode-login" class="mode-btn active" onclick="switchAuthMode('login')">Iniciar sesión</button>
-        <button type="button" id="btn-mode-recover" class="mode-btn" onclick="switchAuthMode('recover')">Recuperar clave</button>
-      </div>
-
       <form id="form-login" onsubmit="doLogin(event)">
         <label for="login-ident">Usuario o Correo</label>
         <input id="login-ident" required autocomplete="username" placeholder="Ingresa tu usuario o correo" />
@@ -226,14 +221,28 @@
         <label for="login-pass">Contraseña</label>
         <input id="login-pass" type="password" required autocomplete="current-password" placeholder="Ingresa tu contraseña" />
 
+        <div style="text-align:right;margin:-4px 0 12px;">
+          <a href="#" id="link-recover-creds" onclick="switchAuthMode('recover'); return false;" style="font-size:12.5px;color:var(--primary);font-weight:600;text-decoration:none;">
+            Recuperar usuario y contraseña
+          </a>
+        </div>
+
         <button type="submit" id="btn-login-submit" style="width:100%;">Iniciar sesión</button>
         <div id="login-err" class="err"></div>
       </form>
 
       <form id="form-recover" class="hidden" onsubmit="doRecoverPassword(event)">
-        <label for="recover-email">Correo registrado</label>
-        <input id="recover-email" type="email" required autocomplete="email" placeholder="correo@ejemplo.com" />
-        <button type="submit" style="width:100%;">Solicitar recuperación</button>
+        <h4 style="margin:0 0 8px;font-size:15px;">Recuperar usuario y contraseña</h4>
+        <label for="recover-email">Usuario o Correo registrado</label>
+        <input id="recover-email" type="text" required autocomplete="username" placeholder="Ingresa tu correo o nombre de usuario" />
+        <label for="recover-note">Nota opcional para el Administrador</label>
+        <input id="recover-note" type="text" placeholder="Ej: Olvidé mi clave de acceso" />
+        <button type="submit" style="width:100%;">Enviar solicitud al Administrador</button>
+        <div style="text-align:center;margin-top:10px;">
+          <a href="#" onclick="switchAuthMode('login'); return false;" style="font-size:12.5px;color:var(--primary);font-weight:600;text-decoration:none;">
+            ← Volver a Iniciar sesión
+          </a>
+        </div>
         <div id="recover-msg" class="ok"></div>
         <div id="recover-err" class="err"></div>
       </form>
@@ -314,6 +323,7 @@
       { id: "preventas", label: "Preventas" },
       { id: "cotizaciones", label: "Cotizaciones" },
       { id: "solicitudes", label: "Solicitudes Anulación" },
+      { id: "solicitudes_clave", label: "Recuperación Claves", adminOnly: true },
       { id: "costos", label: "Costos (Productos)" },
       { id: "stock", label: "Stock (Web)" },
       { id: "compras", label: "Registro de Compras" },
@@ -328,7 +338,7 @@
 
     const DEFAULT_ROLE_PERMS = {
       Admin: MODULES.map(m => m.id),
-      Gerente: MODULES.filter(m => m.id !== "config_apis").map(m => m.id),
+      Gerente: MODULES.filter(m => !["config_apis", "solicitudes_clave"].includes(m.id)).map(m => m.id),
       Administrativo: ["preventas", "cotizaciones", "costos", "stock", "compras", "clientes", "proveedores", "caja", "planilla"],
       Contabilidad: ["compras", "clientes", "proveedores", "caja", "planilla"],
       Facturador: ["preventas", "cotizaciones", "costos", "stock", "clientes"],
@@ -357,6 +367,7 @@
       preventas: [],
       cotizaciones: [],
       solicitudesAnulacion: [],
+      solicitudesClave: [],
       compras: [],
       caja: [],
       planilla: [],
@@ -480,6 +491,11 @@
     async function syncEdit(tableName, rows) {
       if (!isLiveEnabled()) return;
       await appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, tableName, "Edit", rows);
+    }
+
+    async function syncDelete(tableName, rows) {
+      if (!isLiveEnabled() || !rows || !rows.length) return;
+      await appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, tableName, "Delete", rows);
     }
 
     function getProductSellPrice(p) {
@@ -813,8 +829,6 @@
 
     function switchAuthMode(mode) {
       const isLogin = mode === "login";
-      document.getElementById("btn-mode-login").classList.toggle("active", isLogin);
-      document.getElementById("btn-mode-recover").classList.toggle("active", !isLogin);
       document.getElementById("form-login").classList.toggle("hidden", !isLogin);
       document.getElementById("form-recover").classList.toggle("hidden", isLogin);
       document.getElementById("login-err").textContent = "";
@@ -884,23 +898,35 @@
       const errEl = document.getElementById("recover-err");
       msgEl.textContent = "";
       errEl.textContent = "";
-      const emailInput = document.getElementById("recover-email").value.trim().toLowerCase();
-      if (!emailInput) { errEl.textContent = "Ingresa un correo válido."; return; }
+      const identInput = document.getElementById("recover-email").value.trim();
+      const noteInput = (document.getElementById("recover-note")?.value || "").trim();
+      if (!identInput) { errEl.textContent = "Ingresa tu usuario o correo."; return; }
 
       try {
         const users = await getUsersList();
-        const admins = users.filter(u =>
-          isUserActive(u.UsuarioStatus) &&
-          String(u.UsuarioPerfil || "").trim().toLowerCase() === "admin" &&
-          String(u.Correo || "").trim()
+        const q = identInput.toLowerCase();
+        const matched = users.find(u =>
+          String(u.Correo || "").trim().toLowerCase() === q ||
+          String(u.UsuarioID || "").trim().toLowerCase() === q ||
+          String(u.UsuarioNombre || "").trim().toLowerCase() === q
         );
-        const adminEmails = admins.map(a => a.Correo.trim()).join(",");
-        const mailLink = adminEmails
-          ? `<br/><a href="mailto:${encodeURIComponent(adminEmails)}?subject=${encodeURIComponent("Solicitud de restablecimiento de clave — Tormer System")}&body=${encodeURIComponent("Solicito restablecimiento de contraseña para el correo: " + emailInput)}" style="display:inline-block;margin-top:6px;color:#1d4ed8;font-weight:700;">Enviar solicitud al Administrador</a>`
-          : "";
-        msgEl.innerHTML =
-          `Si el correo <strong>${escapeHtml(emailInput)}</strong> está registrado, solicita el restablecimiento de clave con un Administrador del sistema.` +
-          mailLink;
+
+        const reqId = `REC-${Date.now().toString().slice(-6)}`;
+        db.solicitudesClave.unshift({
+          id: reqId,
+          fecha: nowSqlString(),
+          datoIngresado: identInput,
+          nota: noteInput,
+          usuarioId: matched ? matched.UsuarioID : "",
+          usuarioNombre: matched ? matched.UsuarioNombre : "",
+          correoDestino: matched ? (matched.Correo || "") : (identInput.includes("@") ? identInput : ""),
+          estado: "Pendiente",
+          enviadoPor: "",
+          fechaEnvio: "",
+        });
+        saveDb();
+        document.getElementById("form-recover").reset();
+        msgEl.textContent = `Solicitud ${reqId} enviada al Administrador. Cuando sea aprobada, recibirás tu usuario y contraseña por correo.`;
       } catch (err) {
         errEl.textContent = err.message;
       }
@@ -910,8 +936,8 @@
       const uid = String(user.UsuarioID || "");
       const perfil = String(user.UsuarioPerfil || "Facturador");
       const base = customUserPerms[uid] || DEFAULT_ROLE_PERMS[perfil] || DEFAULT_ROLE_PERMS.Facturador;
-      if (perfil === "Admin") return MODULES.map(m => m.id);
-      return base.filter(id => id !== "config_apis");
+      if (perfil.toLowerCase() === "admin") return MODULES.map(m => m.id);
+      return base.filter(id => id !== "config_apis" && id !== "solicitudes_clave");
     }
 
     function canAccess(modId) {
@@ -1001,12 +1027,15 @@
 
     function renderSidebar() {
       const nav = document.getElementById("sidebar-nav");
-      const pendingCount = db.solicitudesAnulacion.filter(s => s.estado === "Pendiente").length;
+      const pendingAnul = db.solicitudesAnulacion.filter(s => s.estado === "Pendiente").length;
+      const pendingClave = db.solicitudesClave.filter(s => s.estado === "Pendiente").length;
       nav.innerHTML = MODULES
         .filter(m => session.permissions.includes(m.id))
         .map(m => {
           const isActive = m.id === activeModule;
-          const badgeHtml = (m.id === "solicitudes" && pendingCount > 0) ? `<span class="badge badge-warn">${pendingCount}</span>` : "";
+          let badgeHtml = "";
+          if (m.id === "solicitudes" && pendingAnul > 0) badgeHtml = `<span class="badge badge-warn">${pendingAnul}</span>`;
+          if (m.id === "solicitudes_clave" && pendingClave > 0) badgeHtml = `<span class="badge badge-warn">${pendingClave}</span>`;
           return `<button type="button" class="nav-btn ${isActive ? "active" : ""}" data-mod="${escapeAttr(m.id)}" onclick="selectModule(this.dataset.mod)"><span>${escapeHtml(m.label)}</span>${badgeHtml}</button>`;
         }).join("");
     }
@@ -1058,48 +1087,53 @@
         : "";
 
       if (activeModule === "preventas") {
-        subEl.textContent = "Listas desplegables desde CLIENTES y Costos • Al editar, Cliente y Descripción quedan bloqueados";
+        subEl.textContent = "Listas desplegables desde CLIENTES y Costos • Edición en vivo con AppSheet";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openPreventaModal()">+ Nueva Preventa</button>`;
         renderPreventasView(contentEl);
       } else if (activeModule === "cotizaciones") {
-        subEl.textContent = "Genera cotizaciones desde CLIENTES y Costos y descarga el PDF con Logo y QR";
+        subEl.textContent = "Genera y edita cotizaciones sincronizadas con AppSheet y descarga el PDF";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openCotizacionModal()">+ Nueva Cotización</button>`;
         renderCotizacionesView(contentEl);
       } else if (activeModule === "solicitudes") {
-        subEl.textContent = "Solicitudes de anulación de ticket enviadas a usuarios con perfil Gerente y Admin";
+        subEl.textContent = "Solicitudes de anulación de ticket (genera orden en negativo sin borrar el detalle)";
         actEl.innerHTML = syncBtnHtml;
         renderSolicitudesView(contentEl);
+      } else if (activeModule === "solicitudes_clave") {
+        subEl.textContent = "Solicitudes de recuperación de usuario y contraseña (solo Admin)";
+        actEl.innerHTML = syncBtnHtml;
+        renderSolicitudesClaveView(contentEl);
       } else if (activeModule === "costos") {
-        subEl.textContent = "Tabla maestra de productos (Costos) • Stock es copia espejo para la página web";
-        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openNuevoProductoModal()">+ Nuevo Producto (Costos)</button>`;
+        subEl.textContent = "Tabla maestra de productos (Costos) • Edición sincronizada con AppSheet y Stock";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openProductoModal()">+ Nuevo Producto (Costos)</button>`;
         renderCostosView(contentEl);
       } else if (activeModule === "stock") {
-        subEl.textContent = "Copia de productos para suministro de información a la página web";
+        subEl.textContent = "Catálogo web (tabla stock) • Edición directa en AppSheet";
         actEl.innerHTML = syncBtnHtml;
         renderStockView(contentEl);
       } else if (activeModule === "compras") {
-        subEl.textContent = "Proveedores desde tabla Proveedores y productos desde tabla Costos";
+        subEl.textContent = "Proveedores y productos desde AppSheet • Crear y editar compras";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openCompraModal()">+ Nueva Compra</button>`;
         renderComprasView(contentEl);
       } else if (activeModule === "clientes") {
-        subEl.textContent = "Catálogo de clientes (tabla CLIENTES)";
-        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openNuevoClienteModal()">+ Nuevo Cliente</button>`;
+        subEl.textContent = "Catálogo de clientes (tabla CLIENTES) • Crear y editar en AppSheet";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openClienteModal()">+ Nuevo Cliente</button>`;
         renderClientesView(contentEl);
       } else if (activeModule === "proveedores") {
-        subEl.textContent = "Catálogo de proveedores (tabla Proveedores)";
-        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openNuevoProveedorModal()">+ Nuevo Proveedor</button>`;
+        subEl.textContent = "Catálogo de proveedores (tabla Proveedores) • Crear y editar en AppSheet";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openProveedorModal()">+ Nuevo Proveedor</button>`;
         renderProveedoresView(contentEl);
       } else if (activeModule === "caja") {
-        subEl.textContent = "Arqueos y cierres de caja";
-        actEl.innerHTML = syncBtnHtml;
+        subEl.textContent = "Arqueos y cierres de caja • Crear y editar en AppSheet";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openCajaModal()">+ Nuevo Arqueo</button>`;
         renderCajaView(contentEl);
       } else if (activeModule === "planilla") {
-        subEl.textContent = "Registro de ingresos y salidas";
-        actEl.innerHTML = syncBtnHtml;
+        subEl.textContent = "Registro de ingresos y salidas • Crear y editar en AppSheet";
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openPlanillaModal()">+ Nuevo Registro</button>`;
         renderPlanillaView(contentEl);
       } else if (activeModule === "usuarios") {
-        subEl.textContent = "Usuarios registrados y alta de nuevos usuarios";
-        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openNuevoUsuarioModal()">+ Nuevo Usuario</button>`;
+        const canManageUsers = ["admin", "gerente"].includes(session.perfil.toLowerCase());
+        subEl.textContent = "Gestión de usuarios (Admin y Gerente; Gerente no puede asignar perfil Admin)";
+        actEl.innerHTML = `${syncBtnHtml}${canManageUsers ? `<button type="button" onclick="openUsuarioModal()">+ Nuevo Usuario</button>` : ""}`;
         renderUsuariosView(contentEl);
       } else if (activeModule === "permisos") {
         subEl.textContent = "Control granular por usuario y módulo";
@@ -1230,10 +1264,10 @@
       }];
 
       const linesHtml = safeItems.map((it, i) => `
-        <div class="line-row" data-line="${i}">
+        <div class="line-row" data-line="${i}" data-det-id="${escapeAttr(it.IDDETALLE || "")}">
           <div>
             <label>Producto (Costos)</label>
-            <select class="pv-prod" onchange="onPreventaProdChange(this, ${Boolean(isEdit)})" ${isEdit ? "disabled" : ""}>
+            <select class="pv-prod" onchange="onPreventaProdChange(this, ${Boolean(isEdit && it.IDDETALLE)})" ${isEdit && it.IDDETALLE ? "disabled" : ""}>
               ${buildProductoOptions(it.ARTICULO, it.TextoBreve, it.PRECIO, it.UNMED)}
             </select>
           </div>
@@ -1254,7 +1288,7 @@
             <input type="number" step="0.01" min="0" required class="pv-iva" value="${(Number(it.IMPUESTO ?? IVA_RATE) * 100).toFixed(0)}" oninput="recalcPreventaModal()" />
           </div>
           <div>
-            ${!isEdit ? `<button type="button" class="danger sm" onclick="removeLineRow(this, 'pv-lines', recalcPreventaModal)">✕</button>` : ""}
+            ${!isEdit || !it.IDDETALLE ? `<button type="button" class="danger sm" onclick="removeLineRow(this, 'pv-lines', recalcPreventaModal)">✕</button>` : ""}
           </div>
         </div>
       `).join("");
@@ -1294,7 +1328,7 @@
 
           <div class="row between" style="margin:8px 0;">
             <strong>Detalle de Productos</strong>
-            ${!isEdit ? `<button type="button" class="secondary sm" onclick="addPreventaLine()">+ Agregar línea</button>` : ""}
+            <button type="button" class="secondary sm" onclick="addPreventaLine()">+ Agregar línea</button>
           </div>
           <div id="pv-lines">${linesHtml}</div>
 
@@ -1392,10 +1426,13 @@
         return;
       }
 
-      const items = Array.from(document.querySelectorAll("#pv-lines .line-row")).map(row => {
+      const items = Array.from(document.querySelectorAll("#pv-lines .line-row")).map((row, idx) => {
         const sel = row.querySelector(".pv-prod");
         const opt = sel.options[sel.selectedIndex];
+        const existingDetId = row.dataset.detId || "";
         return {
+          IDDETALLE: existingDetId || `${txId}-D${Date.now().toString().slice(-4)}${idx + 1}`,
+          _isNew: !existingDetId,
           ARTICULO: sel.value,
           TextoBreve: row.querySelector(".pv-desc").value,
           CANTIDAD: parseFloat(row.querySelector(".pv-cant").value) || 0,
@@ -1420,6 +1457,7 @@
       });
       const precioSinIva = subtotal - iva;
 
+      const cleanItems = items.map(({ _isNew, ...rest }) => rest);
       const record = {
         IDTransacion: txId,
         FECHA: document.getElementById("pv-fecha").value.trim(),
@@ -1432,20 +1470,44 @@
         Estado: editIdx !== null ? db.preventas[editIdx].Estado : "Completado",
         UsuarioID: session.user.UsuarioID,
         UsuarioNombre: session.user.UsuarioNombre,
-        subtotal, PrecioSinIva: precioSinIva, Iva: iva, total: subtotal, items,
+        subtotal, PrecioSinIva: precioSinIva, Iva: iva, total: subtotal, items: cleanItems,
       };
+
+      const buildDetRow = (it) => ({
+        IDDETALLE: it.IDDETALLE,
+        IDTransaccion: record.IDTransacion,
+        CANTIDAD: String(it.CANTIDAD),
+        ARTICULO: it.ARTICULO,
+        PRECIO: String(it.PRECIO),
+        IMPUESTO: String((it.CANTIDAD * it.PRECIO) - ((it.CANTIDAD * it.PRECIO) / (1 + (it.IMPUESTO || IVA_RATE)))),
+        "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
+        TextoBreve: it.TextoBreve,
+        PRECIOSS: String(it.PRECIO),
+        CambioDePrecio: "0",
+        Cliente: record.IDCliente,
+        NombreDelCliente: record.NombreDelCliente,
+        FechaYHora: record.FECHA,
+        TotalPreventaCount: String(record.total.toFixed(2)),
+        UNMED: it.UNMED || "PZA",
+        UsuarioID: record.UsuarioID,
+        UsuarioNombre: record.UsuarioNombre,
+      });
 
       try {
         if (editIdx !== null) {
           db.preventas[editIdx] = record;
           saveDb();
+          const existingDetRows = items.filter(it => !it._isNew).map(buildDetRow);
+          const newDetRows = items.filter(it => it._isNew).map(buildDetRow);
+          if (existingDetRows.length) await syncEdit("DETALLE_PREVENTA", existingDetRows);
+          if (newDetRows.length) await syncAdd("DETALLE_PREVENTA", newDetRows);
           await syncEdit("Preventa", [{
             IDTransacion: record.IDTransacion, FECHA: record.FECHA, IDCliente: record.IDCliente,
             NombreDelCliente: record.NombreDelCliente, FormaDePago: record.FormaDePago,
             Sucursal: record.Sucursal, Notas: record.Notas, subtotal: record.subtotal,
             impuesto: record.Iva, total: record.total, PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
           }]);
-          flash(`Preventa ${record.IDTransacion} actualizada.`);
+          flash(`Preventa ${record.IDTransacion} actualizada en AppSheet.`);
         } else {
           db.preventas.unshift(record);
           saveDb();
@@ -1457,25 +1519,13 @@
             subtotal: record.subtotal, impuesto: record.Iva, total: record.total,
             PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
           }]);
-          const detRows = record.items.map((it, i) => ({
-            IDDETALLE: `${record.IDTransacion}-D${i + 1}`,
-            IDTransaccion: record.IDTransacion,
-            CANTIDAD: String(it.CANTIDAD),
-            ARTICULO: it.ARTICULO,
-            PRECIO: String(it.PRECIO),
-            IMPUESTO: String((it.CANTIDAD * it.PRECIO) - ((it.CANTIDAD * it.PRECIO) / (1 + (it.IMPUESTO || IVA_RATE)))),
-            "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
-            TextoBreve: it.TextoBreve,
-            UNMED: it.UNMED,
-            Cliente: record.IDCliente,
-            NombreDelCliente: record.NombreDelCliente,
-            FechaYHora: record.FECHA,
-            TotalPreventaCount: String(record.total.toFixed(2)),
-            UsuarioID: record.UsuarioID,
-            UsuarioNombre: record.UsuarioNombre,
-          }));
+          const detRows = items.map(buildDetRow);
           if (detRows.length) await syncAdd("DETALLE_PREVENTA", detRows);
-          flash(`Preventa ${record.IDTransacion} creada.`);
+          await syncEdit("Preventa", [{
+            IDTransacion: record.IDTransacion, subtotal: record.subtotal,
+            impuesto: record.Iva, total: record.total, PrecioSinIva: record.PrecioSinIva, Iva: record.Iva,
+          }]);
+          flash(`Preventa ${record.IDTransacion} creada y sincronizada con AppSheet.`);
         }
         closeModal();
         renderCurrentView();
@@ -1611,16 +1661,132 @@
     async function decideSolicitud(idx, approved) {
       const s = db.solicitudesAnulacion[idx];
       if (!s) return;
+      if (!["admin", "gerente"].includes(session.perfil.toLowerCase())) {
+        flash("Solo Gerente o Admin pueden decidir solicitudes.", "err");
+        return;
+      }
       s.estado = approved ? "Aprobada" : "Rechazada";
       s.resueltoPor = `${session.user.UsuarioNombre} (${session.perfil})`;
       s.fechaResolucion = nowSqlString();
 
       const pv = db.preventas.find(p => String(p.IDTransacion) === String(s.ticketId));
       let syncErr = "";
+      let negId = "";
       if (pv) {
         pv.Estado = approved ? "Anulado" : "Completado";
         try {
           await syncEdit("Preventa", [{ IDTransacion: pv.IDTransacion, Estado: pv.Estado }]);
+
+          if (approved) {
+            // Cargar detalle desde AppSheet si no estuviera en memoria para no perder ninguna línea
+            let srcItems = Array.isArray(pv.items) && pv.items.length ? pv.items : [];
+            if (!srcItems.length && isLiveEnabled()) {
+              const allDet = await appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "DETALLE_PREVENTA", "Find", []);
+              if (Array.isArray(allDet)) {
+                srcItems = allDet
+                  .filter(d => String(d.IDTransaccion || d.IDTransacion || "") === String(pv.IDTransacion))
+                  .map(d => ({
+                    ARTICULO: d.ARTICULO,
+                    TextoBreve: d.TextoBreve || d.ARTICULO,
+                    CANTIDAD: parseFloat(d.CANTIDAD) || 0,
+                    PRECIO: parseFloat(d.PRECIO) || 0,
+                    UNMED: d.UNMED || "PZA",
+                    IMPUESTO: parseFloat(d.IMPUESTO) || IVA_RATE,
+                  }));
+              }
+            }
+
+            let candidateNegId = `${pv.IDTransacion}-ANUL`;
+            let n = 2;
+            while (db.preventas.some(p => String(p.IDTransacion) === candidateNegId)) {
+              candidateNegId = `${pv.IDTransacion}-ANUL-${n++}`;
+            }
+            negId = candidateNegId;
+            const fechaNeg = nowSqlString();
+            const negItems = srcItems.map((it, i) => ({
+              IDDETALLE: `${negId}-D${i + 1}`,
+              ARTICULO: it.ARTICULO,
+              TextoBreve: it.TextoBreve,
+              CANTIDAD: -Math.abs(Number(it.CANTIDAD || 0)),
+              PRECIO: Math.abs(Number(it.PRECIO || 0)),
+              UNMED: it.UNMED || "PZA",
+              IMPUESTO: Number(it.IMPUESTO ?? IVA_RATE),
+            }));
+            const negSub = -Math.abs(Number(pv.total ?? pv.subtotal ?? 0));
+            const negIva = -Math.abs(Number(pv.Iva ?? (Math.abs(negSub) - Math.abs(negSub) / (1 + IVA_RATE))));
+            const negNeto = negSub - negIva;
+
+            const negRecord = {
+              IDTransacion: negId,
+              FECHA: fechaNeg,
+              IDCliente: pv.IDCliente,
+              NombreDelCliente: pv.NombreDelCliente,
+              Telefono: pv.Telefono || "",
+              FormaDePago: pv.FormaDePago || "Efectivo",
+              Sucursal: pv.Sucursal || session.user.Sucursal || "",
+              Notas: `Anulación en negativo de orden ${pv.IDTransacion}${s.motivo ? " — " + s.motivo : ""}`,
+              Estado: "Anulado",
+              UsuarioID: session.user.UsuarioID,
+              UsuarioNombre: session.user.UsuarioNombre,
+              subtotal: negSub,
+              PrecioSinIva: negNeto,
+              Iva: negIva,
+              total: negSub,
+              items: negItems,
+            };
+
+            db.preventas.unshift(negRecord);
+
+            await syncAdd("Preventa", [{
+              IDTransacion: negRecord.IDTransacion,
+              FECHA: negRecord.FECHA,
+              IDCliente: negRecord.IDCliente,
+              NombreDelCliente: negRecord.NombreDelCliente,
+              FormaDePago: negRecord.FormaDePago,
+              Sucursal: negRecord.Sucursal,
+              Notas: negRecord.Notas,
+              Estado: "Anulado",
+              UsuarioID: negRecord.UsuarioID,
+              UsuarioNombre: negRecord.UsuarioNombre,
+              subtotal: negRecord.subtotal,
+              impuesto: negRecord.Iva,
+              total: negRecord.total,
+              PrecioSinIva: negRecord.PrecioSinIva,
+              Iva: negRecord.Iva,
+            }]);
+
+            if (negItems.length) {
+              const negDetRows = negItems.map(it => ({
+                IDDETALLE: it.IDDETALLE,
+                IDTransaccion: negRecord.IDTransacion,
+                CANTIDAD: String(it.CANTIDAD),
+                ARTICULO: it.ARTICULO,
+                PRECIO: String(it.PRECIO),
+                IMPUESTO: String(it.IMPUESTO),
+                "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
+                TextoBreve: it.TextoBreve,
+                PRECIOSS: String(it.PRECIO),
+                CambioDePrecio: "0",
+                Cliente: negRecord.IDCliente,
+                NombreDelCliente: negRecord.NombreDelCliente,
+                FechaYHora: negRecord.FECHA,
+                TotalPreventaCount: String(negRecord.total.toFixed(2)),
+                UNMED: it.UNMED || "PZA",
+                UsuarioID: negRecord.UsuarioID,
+                UsuarioNombre: negRecord.UsuarioNombre,
+              }));
+              await syncAdd("DETALLE_PREVENTA", negDetRows);
+            }
+
+            await syncEdit("Preventa", [{
+              IDTransacion: negRecord.IDTransacion,
+              Estado: "Anulado",
+              subtotal: negRecord.subtotal,
+              total: negRecord.total,
+              PrecioSinIva: negRecord.PrecioSinIva,
+              Iva: negRecord.Iva,
+            }]);
+          }
         } catch (err) {
           syncErr = err.message;
         }
@@ -1632,8 +1798,106 @@
       if (syncErr) {
         flash(`Actualizado localmente; error AppSheet: ${syncErr}`, "err");
       } else {
-        flash(approved ? `Ticket ${s.ticketId} ANULADO.` : `Solicitud ${s.id} rechazada; ticket restaurado a Completado.`);
+        flash(approved
+          ? `Ticket ${s.ticketId} ANULADO con orden en negativo ${negId} (detalle intacto).`
+          : `Solicitud ${s.id} rechazada; ticket restaurado a Completado.`);
       }
+    }
+
+    function renderSolicitudesClaveView(container) {
+      if (session.perfil.toLowerCase() !== "admin") {
+        container.innerHTML = `<div class="card err">Solo el perfil Admin puede gestionar solicitudes de recuperación de usuario y contraseña.</div>`;
+        return;
+      }
+      const rows = db.solicitudesClave.map(req => {
+        const q = String(req.usuarioId || req.datoIngresado || "").trim().toLowerCase();
+        const userObj = db.usuarios.find(u =>
+          String(u.UsuarioID || "").trim().toLowerCase() === q ||
+          String(u.Correo || "").trim().toLowerCase() === q ||
+          String(u.UsuarioNombre || "").trim().toLowerCase() === q
+        );
+        const destEmail = userObj?.Correo || req.correoDestino || "";
+        const badge = req.estado === "Enviado" ? "badge-ok" : (req.estado === "Rechazado" ? "badge-off" : "badge-warn");
+        const safeId = escapeAttr(req.id);
+        return `
+          <tr>
+            <td><strong>${escapeHtml(req.id)}</strong></td>
+            <td>${escapeHtml(req.fecha)}</td>
+            <td>${escapeHtml(req.datoIngresado)}${req.nota ? `<br/><small style="color:var(--muted);">${escapeHtml(req.nota)}</small>` : ""}</td>
+            <td>${userObj ? `<strong>${escapeHtml(userObj.UsuarioID)}</strong> — ${escapeHtml(userObj.UsuarioNombre)}` : `<span style="color:var(--danger);">No encontrado</span>`}</td>
+            <td>${escapeHtml(destEmail || "Sin correo")}</td>
+            <td><span class="badge ${badge}">${escapeHtml(req.estado)}</span></td>
+            <td>
+              <div class="row">
+                ${userObj && destEmail ? `<button type="button" class="success sm" data-id="${safeId}" onclick="sendRecoveryEmailAuto(this.dataset.id)">${req.estado === "Enviado" ? "Reenviar correo" : "Enviar correo automático"}</button>` : ""}
+                ${req.estado === "Pendiente" ? `<button type="button" class="danger sm" data-id="${safeId}" onclick="rejectRecoveryRequest(this.dataset.id)">Rechazar</button>` : ""}
+              </div>
+              ${req.enviadoPor ? `<small style="color:var(--muted);display:block;margin-top:3px;">${escapeHtml(req.enviadoPor)} (${escapeHtml(req.fechaEnvio)})</small>` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="card">
+          <p style="margin-top:0;font-size:13px;color:var(--muted);">
+            Haz clic en <strong>Enviar correo automático</strong> para abrir y enviar automáticamente el correo con el usuario y contraseña registrados al solicitante.
+          </p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Solicitud</th><th>Fecha</th><th>Dato ingresado</th><th>Usuario encontrado</th><th>Correo</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="7">No hay solicitudes de recuperación de usuario y contraseña.</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      `;
+    }
+
+    function sendRecoveryEmailAuto(reqId) {
+      if (session.perfil.toLowerCase() !== "admin") return;
+      const req = db.solicitudesClave.find(r => String(r.id) === String(reqId));
+      if (!req) return;
+      const q = String(req.usuarioId || req.datoIngresado || "").trim().toLowerCase();
+      const userObj = db.usuarios.find(u =>
+        String(u.UsuarioID || "").trim().toLowerCase() === q ||
+        String(u.Correo || "").trim().toLowerCase() === q ||
+        String(u.UsuarioNombre || "").trim().toLowerCase() === q
+      );
+      if (!userObj) { flash("No se encontró el usuario en la tabla Usuarios.", "err"); return; }
+      const destEmail = String(userObj.Correo || req.correoDestino || "").trim();
+      if (!destEmail) { flash("El usuario no tiene correo registrado.", "err"); return; }
+
+      const subject = encodeURIComponent("Recuperación de usuario y contraseña — Tormer System");
+      const body = encodeURIComponent(
+        `Hola ${userObj.UsuarioNombre || userObj.UsuarioID},\n\n` +
+        `Atendiendo tu solicitud de recuperación (${req.id}) en Tormer System, aquí tienes tus datos de acceso:\n\n` +
+        `Usuario: ${userObj.UsuarioID}\n` +
+        `Contraseña: ${userObj["UsuarioContraseña"] || ""}\n` +
+        `Perfil: ${userObj.UsuarioPerfil || ""}\n` +
+        `Sucursal: ${userObj.Sucursal || ""}\n\n` +
+        `Atentamente,\n${session.user.UsuarioNombre || "Administrador"} — ${empresaInfo.nombre || "Tormer System"}`
+      );
+
+      req.estado = "Enviado";
+      req.enviadoPor = `${session.user.UsuarioNombre} (${session.user.UsuarioID})`;
+      req.fechaEnvio = nowSqlString();
+      saveDb();
+      renderSidebar();
+      renderCurrentView();
+
+      window.open(`mailto:${encodeURIComponent(destEmail)}?subject=${subject}&body=${body}`, "_blank");
+      flash(`Correo preparado para ${destEmail} con usuario y contraseña de ${userObj.UsuarioID}.`);
+    }
+
+    function rejectRecoveryRequest(reqId) {
+      if (session.perfil.toLowerCase() !== "admin") return;
+      const req = db.solicitudesClave.find(r => String(r.id) === String(reqId));
+      if (!req) return;
+      req.estado = "Rechazado";
+      req.enviadoPor = `${session.user.UsuarioNombre} (${session.user.UsuarioID})`;
+      req.fechaEnvio = nowSqlString();
+      saveDb();
+      renderSidebar();
+      renderCurrentView();
+      flash(`Solicitud ${reqId} rechazada.`);
     }
 
     function openTicketModalById(txId) {
@@ -1703,71 +1967,110 @@
       const filtered = db.cotizaciones.filter(c =>
         matchesSearch([c.IDTransacion, c.NombreDelCliente, c.FECHA])
       );
-      const rowsHtml = filtered.map(c => `
-        <tr>
-          <td><strong>${escapeHtml(c.IDTransacion)}</strong></td>
-          <td>${escapeHtml(c.FECHA)}</td>
-          <td>${escapeHtml(c.NombreDelCliente)}</td>
-          <td>$${Number(c.total ?? c.subtotal ?? 0).toFixed(2)}</td>
-          <td><button type="button" class="sm" data-id="${escapeAttr(c.IDTransacion)}" onclick="downloadCotizacionPdfById(this.dataset.id)">Descargar PDF</button></td>
-        </tr>
-      `).join("");
+      const rowsHtml = filtered.map(c => {
+        const safeId = escapeAttr(c.IDTransacion);
+        return `
+          <tr>
+            <td><strong>${escapeHtml(c.IDTransacion)}</strong></td>
+            <td>${escapeHtml(c.FECHA)}</td>
+            <td>${escapeHtml(c.NombreDelCliente)}</td>
+            <td>$${Number(c.total ?? c.subtotal ?? 0).toFixed(2)}</td>
+            <td>
+              <div class="row">
+                <button type="button" class="secondary sm" data-id="${safeId}" onclick="openCotizacionModal(this.dataset.id)">Editar</button>
+                <button type="button" class="sm" data-id="${safeId}" onclick="downloadCotizacionPdfById(this.dataset.id)">Descargar PDF</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
 
       container.innerHTML = `
         <div class="card">
           ${renderSearchBar("Buscar cotización por ID, cliente o fecha...")}
           <div class="table-wrap"><table>
-            <thead><tr><th>IDTransacion</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>PDF</th></tr></thead>
+            <thead><tr><th>IDTransacion</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Acciones</th></tr></thead>
             <tbody>${rowsHtml || `<tr><td colspan="5">Sin cotizaciones registradas.</td></tr>`}</tbody>
           </table></div>
         </div>
       `;
     }
 
-    function openCotizacionModal() {
+    function openCotizacionModal(editId = null) {
+      const editIdx = editId ? db.cotizaciones.findIndex(c => String(c.IDTransacion) === String(editId)) : -1;
+      const isEdit = editIdx >= 0;
       const c0 = db.clientes[0] || {};
       const p0 = db.costos[0] || {};
       const precio0 = getProductSellPrice(p0);
       const todayPart = new Date().toISOString().slice(0, 10).replace(/-/g, "");
 
+      const cot = isEdit ? cloneValue(db.cotizaciones[editIdx]) : {
+        IDTransacion: `COT-${todayPart}-${db.cotizaciones.length + 1}`,
+        FECHA: nowSqlString(),
+        Sucursal: session.user.Sucursal || "",
+        IDcliente: c0.IDCliente || "",
+        NombreDelCliente: c0.NombreCliente || "",
+        Telefono: c0.Telefono || "",
+        Email: c0.Email || "",
+        NIT: c0.NIT || "",
+        Direccion: c0.Direccion || "",
+        items: [{
+          ARTICULO: p0.IDProducto || "",
+          TextoBreve: p0.TextoBreve || "",
+          CANTIDAD: 1,
+          PRECIO: precio0,
+          UNMED: p0.UnidadMD || "PZA",
+        }],
+      };
+
+      const safeItems = (cot.items && cot.items.length) ? cot.items : [{
+        ARTICULO: p0.IDProducto || "",
+        TextoBreve: p0.TextoBreve || "",
+        CANTIDAD: 1,
+        PRECIO: precio0,
+        UNMED: p0.UnidadMD || "PZA",
+      }];
+
+      const linesHtml = safeItems.map(it => `
+        <div class="line-row" data-det-id="${escapeAttr(it.IDDETALLE || "")}">
+          <div><label>Producto (Costos)</label><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(it.ARTICULO || "", it.TextoBreve, it.PRECIO, it.UNMED)}</select></div>
+          <div><label>Texto Breve</label><input class="cot-desc" value="${escapeAttr(it.TextoBreve || "")}" placeholder="Descripción" /></div>
+          <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cot-cant" value="${Number(it.CANTIDAD || 1)}" oninput="recalcCotModal()" /></div>
+          <div><label>Precio Unidad</label><input type="number" step="0.01" min="0" required class="cot-precio" value="${Number(it.PRECIO || 0).toFixed(2)}" oninput="recalcCotModal()" /></div>
+          <div><label>Unidad</label><input class="cot-unmed" value="${escapeAttr(it.UNMED || "PZA")}" /></div>
+          <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'cot-lines', recalcCotModal)">✕</button></div>
+        </div>
+      `).join("");
+
       openModal(`
-        <h3>Nueva Cotización</h3>
-        <form onsubmit="saveCotizacion(event)">
+        <h3>${isEdit ? `Editar Cotización: ${escapeHtml(cot.IDTransacion)}` : "Nueva Cotización"}</h3>
+        <form onsubmit="saveCotizacion(event, ${isEdit ? editIdx : "null"})">
           <div class="grid-3">
-            <div><label>IDTransacion</label><input id="cot-id" value="COT-${todayPart}-${db.cotizaciones.length + 1}" required /></div>
-            <div><label>Fecha y Hora</label><input id="cot-fecha" value="${nowSqlString()}" required /></div>
-            <div><label>Sucursal</label><input id="cot-sucursal" value="${escapeAttr(session.user.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
+            <div><label>IDTransacion</label><input id="cot-id" value="${escapeAttr(cot.IDTransacion)}" ${isEdit ? "readonly" : "required"} /></div>
+            <div><label>Fecha y Hora</label><input id="cot-fecha" value="${escapeAttr(cot.FECHA)}" required /></div>
+            <div><label>Sucursal</label><input id="cot-sucursal" value="${escapeAttr(cot.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
           </div>
           <div class="grid-3">
-            <div><label>Cliente (Tabla CLIENTES)</label><select id="cot-cliente-sel" onchange="onCotClienteChange()">${buildClienteOptions(c0.IDCliente || "")}</select></div>
-            <div><label>Teléfono</label><input id="cot-tel" value="${escapeAttr(c0.Telefono || "")}" placeholder="Teléfono" /></div>
-            <div><label>Email</label><input id="cot-email" value="${escapeAttr(c0.Email || "")}" placeholder="correo@ejemplo.com" /></div>
+            <div><label>Cliente (Tabla CLIENTES)</label><select id="cot-cliente-sel" onchange="onCotClienteChange()">${buildClienteOptions(cot.IDcliente || cot.IDCliente || "", cot.NombreDelCliente)}</select></div>
+            <div><label>Teléfono</label><input id="cot-tel" value="${escapeAttr(cot.Telefono || "")}" placeholder="Teléfono" /></div>
+            <div><label>Email</label><input id="cot-email" value="${escapeAttr(cot.Email || "")}" placeholder="correo@ejemplo.com" /></div>
           </div>
           <div class="grid-2">
-            <div><label>NIT / DUI</label><input id="cot-nit" value="${escapeAttr(c0.NIT || "")}" placeholder="Documento de identidad" /></div>
-            <div><label>Dirección</label><input id="cot-dir" value="${escapeAttr(c0.Direccion || "")}" placeholder="Dirección del cliente" /></div>
+            <div><label>NIT / DUI</label><input id="cot-nit" value="${escapeAttr(cot.NIT || "")}" placeholder="Documento de identidad" /></div>
+            <div><label>Dirección</label><input id="cot-dir" value="${escapeAttr(cot.Direccion || "")}" placeholder="Dirección del cliente" /></div>
           </div>
           <div class="row between" style="margin:8px 0;">
             <strong>Artículos (Tabla Costos)</strong>
             <button type="button" class="secondary sm" onclick="addCotLine()">+ Agregar artículo</button>
           </div>
-          <div id="cot-lines">
-            <div class="line-row">
-              <div><label>Producto (Costos)</label><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
-              <div><label>Texto Breve</label><input class="cot-desc" value="${escapeAttr(p0.TextoBreve || "")}" placeholder="Descripción" /></div>
-              <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cot-cant" value="1" oninput="recalcCotModal()" /></div>
-              <div><label>Precio Unidad</label><input type="number" step="0.01" min="0" required class="cot-precio" value="${precio0.toFixed(2)}" oninput="recalcCotModal()" /></div>
-              <div><label>Unidad</label><input class="cot-unmed" value="${escapeAttr(p0.UnidadMD || "PZA")}" /></div>
-              <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'cot-lines', recalcCotModal)">✕</button></div>
-            </div>
-          </div>
+          <div id="cot-lines">${linesHtml}</div>
           <div class="card" style="background:#f8fafc;margin-top:12px;padding:12px;">
             <div class="row between"><span>Total cotización:</span><strong id="cot-sum-total">$0.00</strong></div>
           </div>
           <div id="cot-form-err" class="err"></div>
           <div class="row" style="justify-content:flex-end;margin-top:14px;">
             <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
-            <button type="submit">Guardar y Descargar PDF</button>
+            <button type="submit">${isEdit ? "Guardar cambios" : "Guardar y Descargar PDF"}</button>
           </div>
         </form>
       `);
@@ -1822,7 +2125,7 @@
       if (el) el.textContent = `$${tot.toFixed(2)}`;
     }
 
-    async function saveCotizacion(e) {
+    async function saveCotizacion(e, editIdx = null) {
       e.preventDefault();
       const errEl = document.getElementById("cot-form-err");
       errEl.textContent = "";
@@ -1831,20 +2134,25 @@
       const sel = document.getElementById("cot-cliente-sel");
       if (!cotId) { errEl.textContent = "El IDTransacion es obligatorio."; return; }
       if (!sel.value) { errEl.textContent = "Selecciona un cliente válido."; return; }
-      if (db.cotizaciones.some(c => String(c.IDTransacion) === cotId)) {
+      if (editIdx === null && db.cotizaciones.some(c => String(c.IDTransacion) === cotId)) {
         errEl.textContent = `Ya existe una cotización con ID ${cotId}.`;
         return;
       }
 
       const cli = db.clientes.find(c => String(c.IDCliente) === String(sel.value)) || {};
-      const items = Array.from(document.querySelectorAll("#cot-lines .line-row")).map(row => ({
-        ARTICULO: row.querySelector(".cot-prod").value,
-        TextoBreve: row.querySelector(".cot-desc").value,
-        CANTIDAD: parseFloat(row.querySelector(".cot-cant").value) || 0,
-        PRECIO: parseFloat(row.querySelector(".cot-precio").value) || 0,
-        UNMED: row.querySelector(".cot-unmed").value || "PZA",
-        IMPUESTO: IVA_RATE,
-      }));
+      const items = Array.from(document.querySelectorAll("#cot-lines .line-row")).map((row, idx) => {
+        const existingDetId = row.dataset.detId || "";
+        return {
+          IDDETALLE: existingDetId || `${cotId}-D${Date.now().toString().slice(-4)}${idx + 1}`,
+          _isNew: !existingDetId,
+          ARTICULO: row.querySelector(".cot-prod").value,
+          TextoBreve: row.querySelector(".cot-desc").value,
+          CANTIDAD: parseFloat(row.querySelector(".cot-cant").value) || 0,
+          PRECIO: parseFloat(row.querySelector(".cot-precio").value) || 0,
+          UNMED: row.querySelector(".cot-unmed").value || "PZA",
+          IMPUESTO: IVA_RATE,
+        };
+      });
       if (!items.length || items.some(it => !it.ARTICULO || it.CANTIDAD <= 0 || it.PRECIO < 0)) {
         errEl.textContent = "Verifica que cada línea tenga un producto válido y cantidad mayor a cero.";
         return;
@@ -1852,12 +2160,13 @@
 
       const subtotal = items.reduce((acc, it) => acc + it.CANTIDAD * it.PRECIO, 0);
       const iva = subtotal - (subtotal / (1 + IVA_RATE));
+      const cleanItems = items.map(({ _isNew, ...rest }) => rest);
 
       const cotRecord = {
         IDTransacion: cotId,
         FECHA: document.getElementById("cot-fecha").value.trim(),
         IDcliente: cli.IDCliente || sel.value,
-        NombreDelCliente: cli.NombreCliente || "",
+        NombreDelCliente: cli.NombreCliente || db.cotizaciones[editIdx]?.NombreDelCliente || "",
         Telefono: document.getElementById("cot-tel").value.trim(),
         Email: document.getElementById("cot-email").value.trim(),
         NIT: document.getElementById("cot-nit").value.trim(),
@@ -1867,44 +2176,68 @@
         Sucursal: document.getElementById("cot-sucursal").value.trim(),
         UsuarioID: session.user.UsuarioID,
         UsuarioNombre: session.user.UsuarioNombre,
-        subtotal, Iva: iva, total: subtotal, items,
+        subtotal, Iva: iva, total: subtotal, items: cleanItems,
       };
 
-      db.cotizaciones.unshift(cotRecord);
-      saveDb();
+      const buildCotDetRow = (it) => ({
+        IDDETALLE: it.IDDETALLE,
+        IDTransaccion: cotRecord.IDTransacion,
+        CANTIDAD: String(it.CANTIDAD),
+        ARTICULO: it.ARTICULO,
+        PRECIO: String(it.PRECIO),
+        IMPUESTO: String((it.CANTIDAD * it.PRECIO) - ((it.CANTIDAD * it.PRECIO) / (1 + IVA_RATE))),
+        "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
+        TextoBreve: it.TextoBreve,
+        Cliente: cotRecord.IDcliente,
+        NombreDelCliente: cotRecord.NombreDelCliente,
+        FechaYHora: cotRecord.FECHA,
+        TotalPreventaCount: String(cotRecord.total.toFixed(2)),
+      });
+
+      const headerPayload = {
+        IDTransacion: cotRecord.IDTransacion, FECHA: cotRecord.FECHA, IDcliente: cotRecord.IDcliente,
+        NombreDelCliente: cotRecord.NombreDelCliente, Telefono: cotRecord.Telefono, Email: cotRecord.Email,
+        NIT: cotRecord.NIT, Direccion: cotRecord.Direccion, Sucursal: cotRecord.Sucursal,
+        UsuarioID: cotRecord.UsuarioID, UsuarioNombre: cotRecord.UsuarioNombre,
+        subtotal: cotRecord.subtotal, total: cotRecord.total,
+      };
+
       let syncErr = "";
       try {
-        await syncAdd("Cotizacion", [{
-          IDTransacion: cotRecord.IDTransacion, FECHA: cotRecord.FECHA, IDcliente: cotRecord.IDcliente,
-          NombreDelCliente: cotRecord.NombreDelCliente, Telefono: cotRecord.Telefono, Email: cotRecord.Email,
-          NIT: cotRecord.NIT, Direccion: cotRecord.Direccion, Sucursal: cotRecord.Sucursal,
-          UsuarioID: cotRecord.UsuarioID, UsuarioNombre: cotRecord.UsuarioNombre,
-          subtotal: cotRecord.subtotal, impuesto: cotRecord.Iva, total: cotRecord.total,
-          PrecioSinIva: cotRecord.subtotal - cotRecord.Iva, Iva: cotRecord.Iva,
-        }]);
-        const detCotRows = cotRecord.items.map((it, i) => ({
-          IDDETALLE: `${cotRecord.IDTransacion}-D${i + 1}`,
-          IDTransaccion: cotRecord.IDTransacion,
-          CANTIDAD: String(it.CANTIDAD),
-          ARTICULO: it.ARTICULO,
-          PRECIO: String(it.PRECIO),
-          IMPUESTO: String((it.CANTIDAD * it.PRECIO) - ((it.CANTIDAD * it.PRECIO) / (1 + IVA_RATE))),
-          "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
-          TextoBreve: it.TextoBreve,
-          Cliente: cotRecord.IDcliente,
-          NombreDelCliente: cotRecord.NombreDelCliente,
-          FechaYHora: cotRecord.FECHA,
-          TotalPreventaCount: String(cotRecord.total.toFixed(2)),
-        }));
-        if (detCotRows.length) await syncAdd("DetalleDeCotizacion", detCotRows);
+        if (editIdx !== null) {
+          const prevItems = db.cotizaciones[editIdx]?.items || [];
+          const keptIds = new Set(items.map(it => it.IDDETALLE));
+          const removedRows = prevItems
+            .filter(it => it.IDDETALLE && !keptIds.has(it.IDDETALLE))
+            .map(it => ({ IDDETALLE: it.IDDETALLE }));
+          db.cotizaciones[editIdx] = cotRecord;
+          saveDb();
+
+          const existingRows = items.filter(it => !it._isNew).map(buildCotDetRow);
+          const newRows = items.filter(it => it._isNew).map(buildCotDetRow);
+          if (removedRows.length) await syncDelete("DetalleDeCotizacion", removedRows);
+          if (existingRows.length) await syncEdit("DetalleDeCotizacion", existingRows);
+          if (newRows.length) await syncAdd("DetalleDeCotizacion", newRows);
+          await syncEdit("Cotizacion", [headerPayload]);
+        } else {
+          db.cotizaciones.unshift(cotRecord);
+          saveDb();
+          await syncAdd("Cotizacion", [headerPayload]);
+          const detCotRows = items.map(buildCotDetRow);
+          if (detCotRows.length) await syncAdd("DetalleDeCotizacion", detCotRows);
+          await syncEdit("Cotizacion", [{ IDTransacion: cotRecord.IDTransacion, subtotal: cotRecord.subtotal, total: cotRecord.total }]);
+        }
       } catch (err) {
         syncErr = err.message;
       }
 
       closeModal();
       renderCurrentView();
-      await downloadCotizacionPdfById(cotRecord.IDTransacion);
-      if (syncErr) flash(`PDF generado; error al sincronizar con AppSheet: ${syncErr}`, "err");
+      if (editIdx === null) {
+        await downloadCotizacionPdfById(cotRecord.IDTransacion);
+      }
+      if (syncErr) flash(`Cotización guardada localmente; error al sincronizar con AppSheet: ${syncErr}`, "err");
+      else if (editIdx !== null) flash(`Cotización ${cotRecord.IDTransacion} actualizada en AppSheet.`);
     }
 
     async function downloadCotizacionPdfById(cotId) {
@@ -2129,57 +2462,73 @@
           <td>$${Number(p.CostoDeCompra || 0).toFixed(2)}</td>
           <td>$${getProductSellPrice(p).toFixed(2)}</td>
           <td>${Number(p.Stock ?? 0)}</td>
+          <td><button type="button" class="secondary sm" data-id="${escapeAttr(p.IDProducto)}" onclick="openProductoModal(this.dataset.id)">Editar</button></td>
         </tr>
       `).join("");
       container.innerHTML = `
         <div class="card">
           ${renderSearchBar("Buscar producto por código, descripción, categoría o marca...")}
           <div class="table-wrap"><table>
-            <thead><tr><th>IDProducto</th><th>TextoBreve</th><th>Categoría</th><th>Marca</th><th>Unidad</th><th>Costo Compra</th><th>Precio Venta</th><th>Stock</th></tr></thead>
-            <tbody>${rows || `<tr><td colspan="8">Sin productos registrados en Costos.</td></tr>`}</tbody>
+            <thead><tr><th>IDProducto</th><th>TextoBreve</th><th>Categoría</th><th>Marca</th><th>Unidad</th><th>Costo Compra</th><th>Precio Venta</th><th>Stock</th><th>Acción</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="9">Sin productos registrados en Costos.</td></tr>`}</tbody>
           </table></div>
         </div>
       `;
     }
 
-    function openNuevoProductoModal() {
+    function openProductoModal(editId = null) {
+      const editIdx = editId ? db.costos.findIndex(p => String(p.IDProducto) === String(editId)) : -1;
+      const isEdit = editIdx >= 0;
+      const p = isEdit ? db.costos[editIdx] : {
+        IDProducto: getNextProductId(),
+        TextoBreve: "",
+        Categoria: "",
+        Marca: "",
+        UnidadMD: "PZA",
+        CostoDeCompra: 0,
+        PrecioDeVenta: 0,
+        Stock: 0,
+      };
+      const sellVal = isEdit ? getProductSellPrice(p) : 0;
+
       openModal(`
-        <h3>Nuevo Producto en Costos</h3>
-        <form onsubmit="saveNuevoProducto(event)">
+        <h3>${isEdit ? `Editar Producto: ${escapeHtml(p.IDProducto)}` : "Nuevo Producto en Costos"}</h3>
+        <form onsubmit="saveProducto(event, ${isEdit ? editIdx : "null"})">
           <div class="grid-3">
-            <div><label>IDProducto</label><input id="prod-id" value="${getNextProductId()}" required /></div>
-            <div><label>Categoría</label><input id="prod-cat" placeholder="Ej: Construcción, Pinturas..." required /></div>
-            <div><label>Marca</label><input id="prod-marca" placeholder="Nombre de la marca" required /></div>
+            <div><label>IDProducto</label><input id="prod-id" value="${escapeAttr(p.IDProducto)}" ${isEdit ? "readonly" : "required"} /></div>
+            <div><label>Categoría</label><input id="prod-cat" value="${escapeAttr(p.Categoria || "")}" placeholder="Categoría" required /></div>
+            <div><label>Marca</label><input id="prod-marca" value="${escapeAttr(p.Marca || "")}" placeholder="Nombre de la marca" required /></div>
           </div>
           <div class="grid-3">
-            <div style="grid-column: span 2;"><label>TextoBreve (Descripción del producto)</label><input id="prod-desc" required placeholder="Descripción corta del producto" /></div>
-            <div><label>UnidadMD</label><input id="prod-unmed" value="PZA" required placeholder="PZA, BLS, KG..." /></div>
+            <div style="grid-column: span 2;"><label>TextoBreve (Descripción del producto)</label><input id="prod-desc" value="${escapeAttr(p.TextoBreve || "")}" required placeholder="Descripción corta del producto" /></div>
+            <div><label>UnidadMD</label><input id="prod-unmed" value="${escapeAttr(p.UnidadMD || "PZA")}" required placeholder="PZA, BLS, KG..." /></div>
           </div>
           <div class="grid-3">
-            <div><label>Costo de Compra ($)</label><input id="prod-costo" type="number" step="0.01" min="0" value="0.00" required /></div>
-            <div><label>Precio de Venta ($)</label><input id="prod-precio" type="number" step="0.01" min="0" value="0.00" required /></div>
-            <div><label>Stock Inicial (Copia Web)</label><input id="prod-stock" type="number" step="any" value="0" /></div>
+            <div><label>Costo de Compra ($)</label><input id="prod-costo" type="number" step="0.01" min="0" value="${Number(p.CostoDeCompra || 0).toFixed(2)}" required /></div>
+            <div><label>Precio de Venta ($)</label><input id="prod-precio" type="number" step="0.01" min="0" value="${Number(sellVal).toFixed(2)}" required /></div>
+            <div><label>Stock</label><input id="prod-stock" type="number" step="any" value="${Number(p.Stock ?? 0)}" /></div>
           </div>
-          <label class="row" style="gap:8px;cursor:pointer;"><input id="prod-sync-stock" type="checkbox" checked style="width:auto;margin:0;" /><span>Copiar información a la tabla <strong>stock</strong> para la página web</span></label>
+          <label class="row" style="gap:8px;cursor:pointer;"><input id="prod-sync-stock" type="checkbox" checked style="width:auto;margin:0;" /><span>${isEdit ? "Actualizar copia en tabla <strong>stock</strong> para la página web" : "Copiar información a la tabla <strong>stock</strong> para la página web"}</span></label>
           <div id="prod-form-err" class="err"></div>
-          <div class="row" style="justify-content:flex-end;margin-top:12px;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">Guardar en Costos</button></div>
+          <div class="row" style="justify-content:flex-end;margin-top:12px;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">${isEdit ? "Guardar cambios" : "Guardar en Costos"}</button></div>
         </form>
       `);
     }
 
-    async function saveNuevoProducto(e) {
+    async function saveProducto(e, editIdx = null) {
       e.preventDefault();
       const errEl = document.getElementById("prod-form-err");
       errEl.textContent = "";
       const prodId = document.getElementById("prod-id").value.trim();
       if (!prodId) { errEl.textContent = "IDProducto es obligatorio."; return; }
-      if (db.costos.some(p => String(p.IDProducto) === prodId)) {
+      if (editIdx === null && db.costos.some(p => String(p.IDProducto) === prodId)) {
         errEl.textContent = `Ya existe un producto con el código ${prodId}.`;
         return;
       }
 
       const precioVenta = Math.max(0, parseFloat(document.getElementById("prod-precio").value) || 0);
       const prod = {
+        ...(editIdx !== null ? db.costos[editIdx] : {}),
         IDProducto: prodId,
         TextoBreve: document.getElementById("prod-desc").value.trim(),
         Categoria: document.getElementById("prod-cat").value.trim(),
@@ -2191,22 +2540,48 @@
         Stock: parseFloat(document.getElementById("prod-stock").value) || 0,
       };
       const syncStock = document.getElementById("prod-sync-stock").checked;
-      db.costos.unshift(prod);
       const stockRow = { Material: prod.IDProducto, TextoBreveDelMaterial: prod.TextoBreve, Precio: precioVenta, Categoría: prod.Categoria, Stock: prod.Stock, Marca: prod.Marca };
-      if (syncStock) db.stock.unshift(stockRow);
+
+      if (editIdx !== null) {
+        db.costos[editIdx] = prod;
+        if (syncStock) {
+          const stIdx = db.stock.findIndex(s => String(s.Material) === prodId);
+          if (stIdx >= 0) db.stock[stIdx] = { ...db.stock[stIdx], ...stockRow };
+          else db.stock.unshift(stockRow);
+        }
+      } else {
+        db.costos.unshift(prod);
+        if (syncStock) db.stock.unshift(stockRow);
+      }
       saveDb();
 
       let syncErr = "";
       try {
-        await syncAdd("Costos", [prod]);
-        if (syncStock) await syncAdd("stock", [stockRow]);
+        const apiProd = {
+          IDProducto: prod.IDProducto,
+          TextoBreve: prod.TextoBreve,
+          Categoria: prod.Categoria,
+          Marca: prod.Marca,
+          UnidadMD: prod.UnidadMD,
+          CostoDeCompra: prod.CostoDeCompra,
+          PrecioRecomendado: prod.PrecioRecomendado,
+        };
+        if (editIdx !== null) {
+          await syncEdit("Costos", [apiProd]);
+          if (syncStock) {
+            await syncEdit("stock", [stockRow]).catch(() => syncAdd("stock", [stockRow]));
+          }
+        } else {
+          await syncAdd("Costos", [apiProd]);
+          if (syncStock) await syncAdd("stock", [stockRow]);
+        }
       } catch (err) {
         syncErr = err.message;
       }
       closeModal();
       renderCurrentView();
       if (syncErr) flash(`Producto guardado localmente; error AppSheet: ${syncErr}`, "err");
-      else flash(`Producto ${prod.IDProducto} registrado en Costos${syncStock ? " y copiado a stock" : ""}.`);
+      else flash(editIdx !== null ? `Producto ${prod.IDProducto} actualizado en AppSheet.` : `Producto ${prod.IDProducto} registrado en Costos${syncStock ? " y copiado a stock" : ""}.`);
     }
 
     function renderStockView(container) {
@@ -2221,17 +2596,85 @@
           <td>${escapeHtml(s.Marca || "")}</td>
           <td>$${Number(s.Precio || 0).toFixed(2)}</td>
           <td>${Number(s.Stock ?? 0)}</td>
+          <td>${s.Material ? `<button type="button" class="secondary sm" data-id="${escapeAttr(s.Material)}" onclick="openStockModal(this.dataset.id)">Editar</button>` : ""}</td>
         </tr>
       `).join("");
       container.innerHTML = `
         <div class="card">
           ${renderSearchBar("Buscar en stock por material, descripción o categoría...")}
           <div class="table-wrap"><table>
-            <thead><tr><th>Material</th><th>TextoBreveDelMaterial</th><th>Categoría</th><th>Marca</th><th>Precio</th><th>Stock</th></tr></thead>
-            <tbody>${rows || `<tr><td colspan="6">Sin registros en stock.</td></tr>`}</tbody>
+            <thead><tr><th>Material</th><th>TextoBreveDelMaterial</th><th>Categoría</th><th>Marca</th><th>Precio</th><th>Stock</th><th>Acción</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="7">Sin registros en stock.</td></tr>`}</tbody>
           </table></div>
         </div>
       `;
+    }
+
+    function openStockModal(materialId) {
+      const idx = db.stock.findIndex(s => String(s.Material) === String(materialId));
+      if (idx < 0) return;
+      const s = db.stock[idx];
+      openModal(`
+        <h3>Editar Stock (Web): ${escapeHtml(s.Material)}</h3>
+        <form onsubmit="saveStockItem(event, ${idx})">
+          <div class="grid-2">
+            <div><label>Material</label><input id="stk-mat" value="${escapeAttr(s.Material)}" readonly /></div>
+            <div><label>TextoBreveDelMaterial</label><input id="stk-desc" value="${escapeAttr(s.TextoBreveDelMaterial || "")}" required /></div>
+          </div>
+          <div class="grid-3">
+            <div><label>Categoría</label><input id="stk-cat" value="${escapeAttr(s["Categoría"] || "")}" /></div>
+            <div><label>Marca</label><input id="stk-marca" value="${escapeAttr(s.Marca || "")}" /></div>
+            <div><label>Stock</label><input id="stk-cant" type="number" step="any" value="${Number(s.Stock ?? 0)}" /></div>
+          </div>
+          <div class="grid-3">
+            <div><label>Precio ($)</label><input id="stk-precio" type="number" step="0.01" min="0" value="${Number(s.Precio || 0).toFixed(2)}" required /></div>
+            <div><label>Precio Oferta ($)</label><input id="stk-oferta" type="number" step="0.01" min="0" value="${Number(s.PrecioOferta || 0).toFixed(2)}" /></div>
+            <div><label>Descuento (%)</label><input id="stk-desc-pct" type="number" step="0.01" min="0" value="${Number(s.Descuento || 0)}" /></div>
+          </div>
+          <div><label>Descripción extendida</label><textarea id="stk-long" rows="2">${escapeHtml(s.Descripcion || "")}</textarea></div>
+          <div class="row" style="justify-content:flex-end;margin-top:12px;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">Guardar en AppSheet</button></div>
+        </form>
+      `);
+    }
+
+    async function saveStockItem(e, idx) {
+      e.preventDefault();
+      const s = db.stock[idx];
+      if (!s) return;
+      const updated = {
+        ...s,
+        TextoBreveDelMaterial: document.getElementById("stk-desc").value.trim(),
+        "Categoría": document.getElementById("stk-cat").value.trim(),
+        Marca: document.getElementById("stk-marca").value.trim(),
+        Stock: parseFloat(document.getElementById("stk-cant").value) || 0,
+        Precio: Math.max(0, parseFloat(document.getElementById("stk-precio").value) || 0),
+        PrecioOferta: document.getElementById("stk-oferta").value,
+        Descuento: document.getElementById("stk-desc-pct").value,
+        Descripcion: document.getElementById("stk-long").value.trim(),
+      };
+      db.stock[idx] = updated;
+      saveDb();
+
+      let syncErr = "";
+      try {
+        await syncEdit("stock", [{
+          Material: updated.Material,
+          TextoBreveDelMaterial: updated.TextoBreveDelMaterial,
+          "Categoría": updated["Categoría"],
+          Marca: updated.Marca,
+          Stock: updated.Stock,
+          Precio: updated.Precio,
+          PrecioOferta: updated.PrecioOferta,
+          Descuento: updated.Descuento,
+          Descripcion: updated.Descripcion,
+        }]);
+      } catch (err) {
+        syncErr = err.message;
+      }
+      closeModal();
+      renderCurrentView();
+      if (syncErr) flash(`Guardado local; error AppSheet: ${syncErr}`, "err");
+      else flash(`Stock ${updated.Material} actualizado en AppSheet.`);
     }
 
     function renderComprasView(container) {
@@ -2246,56 +2689,79 @@
           <td>${escapeHtml(c.DTENo || "—")}</td>
           <td>$${Number(c.subtotal || 0).toFixed(2)}</td>
           <td>$${Number(c.total || 0).toFixed(2)}</td>
+          <td><button type="button" class="secondary sm" data-id="${escapeAttr(c.IDCompra)}" onclick="openCompraModal(this.dataset.id)">Editar</button></td>
         </tr>
       `).join("");
       container.innerHTML = `
         <div class="card">
           ${renderSearchBar("Buscar compra por ID, proveedor, fecha o DTE...")}
           <div class="table-wrap"><table>
-            <thead><tr><th>IDCompra</th><th>Fecha</th><th>Proveedor</th><th>DTE</th><th>SubTotal</th><th>Total</th></tr></thead>
-            <tbody>${rows || `<tr><td colspan="6">Sin compras registradas.</td></tr>`}</tbody>
+            <thead><tr><th>IDCompra</th><th>Fecha</th><th>Proveedor</th><th>DTE</th><th>SubTotal</th><th>Total</th><th>Acción</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="7">Sin compras registradas.</td></tr>`}</tbody>
           </table></div>
         </div>
       `;
     }
 
-    function openCompraModal() {
-      const provOpts = db.proveedores.length
-        ? db.proveedores.map(pr => `<option value="${escapeAttr(pr.IDProveedro)}" data-nombre="${escapeAttr(pr.NombreProveedor)}">${escapeHtml(pr.NombreProveedor)} (${escapeHtml(pr.IDProveedro)})</option>`).join("")
-        : `<option value="">-- Agrega un proveedor en el módulo Proveedores --</option>`;
+    function openCompraModal(editId = null) {
+      const editIdx = editId ? db.compras.findIndex(c => String(c.IDCompra) === String(editId)) : -1;
+      const isEdit = editIdx >= 0;
       const p0 = db.costos[0] || {};
       const costo0 = Number(p0.CostoDeCompra || 0);
+      const cmp = isEdit ? cloneValue(db.compras[editIdx]) : {
+        IDCompra: `CMP-${Date.now().toString().slice(-6)}`,
+        Fecha: nowSqlString(),
+        IDProveedor: db.proveedores[0]?.IDProveedro || "",
+        NombreDelProveedor: db.proveedores[0]?.NombreProveedor || "",
+        DTENo: "",
+        Sucursal: session.user.Sucursal || "",
+        items: [{ SKU: p0.IDProducto || "", TEXTO: p0.TextoBreve || "", CANTIDAD: 1, PRECIO: costo0, CATEGORIA: "compra" }],
+      };
+
+      const buildProvOpts = (selId) => {
+        const opts = db.proveedores.map(pr => {
+          const sel = String(pr.IDProveedro) === String(selId) ? "selected" : "";
+          return `<option value="${escapeAttr(pr.IDProveedro)}" data-nombre="${escapeAttr(pr.NombreProveedor)}" ${sel}>${escapeHtml(pr.NombreProveedor)} (${escapeHtml(pr.IDProveedro)})</option>`;
+        });
+        if (selId && !db.proveedores.some(pr => String(pr.IDProveedro) === String(selId))) {
+          opts.unshift(`<option value="${escapeAttr(selId)}" data-nombre="${escapeAttr(cmp.NombreDelProveedor || selId)}" selected>${escapeHtml(cmp.NombreDelProveedor || selId)} (${escapeHtml(selId)})</option>`);
+        }
+        return opts.length ? opts.join("") : `<option value="">-- Agrega un proveedor en el módulo Proveedores --</option>`;
+      };
+
+      const safeItems = (cmp.items && cmp.items.length) ? cmp.items : [{ SKU: p0.IDProducto || "", TEXTO: p0.TextoBreve || "", CANTIDAD: 1, PRECIO: costo0, CATEGORIA: "compra" }];
+      const linesHtml = safeItems.map(it => `
+        <div class="line-row" data-det-id="${escapeAttr(it.IDDETALLE || "")}">
+          <div><label>Producto (Costos)</label><select class="cmp-prod" onchange="onCompraProdChange(this)">${buildProductoOptions(it.SKU || "", it.TEXTO, it.PRECIO)}</select></div>
+          <div><label>Descripción</label><input class="cmp-desc" value="${escapeAttr(it.TEXTO || "")}" placeholder="Descripción" /></div>
+          <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cmp-cant" value="${Number(it.CANTIDAD || 1)}" oninput="recalcCompraModal()" /></div>
+          <div><label>Costo Unitario</label><input type="number" step="0.01" min="0" required class="cmp-precio" value="${Number(it.PRECIO || 0).toFixed(2)}" oninput="recalcCompraModal()" /></div>
+          <div><label>Categoría</label><select class="cmp-cat"><option value="compra" ${it.CATEGORIA !== "gasto" ? "selected" : ""}>compra</option><option value="gasto" ${it.CATEGORIA === "gasto" ? "selected" : ""}>gasto</option></select></div>
+          <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'cmp-lines', recalcCompraModal)">✕</button></div>
+        </div>
+      `).join("");
 
       openModal(`
-        <h3>Nuevo Registro de Compra</h3>
-        <form onsubmit="saveCompra(event)">
+        <h3>${isEdit ? `Editar Compra: ${escapeHtml(cmp.IDCompra)}` : "Nuevo Registro de Compra"}</h3>
+        <form onsubmit="saveCompra(event, ${isEdit ? editIdx : "null"})">
           <div class="grid-3">
-            <div><label>IDCompra</label><input id="cmp-id" value="CMP-${Date.now().toString().slice(-6)}" required /></div>
-            <div><label>Fecha</label><input id="cmp-fecha" value="${nowSqlString()}" required /></div>
-            <div><label>Proveedor (Tabla Proveedores)</label><select id="cmp-prov-sel">${provOpts}</select></div>
+            <div><label>IDCompra</label><input id="cmp-id" value="${escapeAttr(cmp.IDCompra)}" ${isEdit ? "readonly" : "required"} /></div>
+            <div><label>Fecha</label><input id="cmp-fecha" value="${escapeAttr(cmp.Fecha)}" required /></div>
+            <div><label>Proveedor (Tabla Proveedores)</label><select id="cmp-prov-sel">${buildProvOpts(cmp.IDProveedor)}</select></div>
           </div>
           <div class="grid-2">
-            <div><label>No. DTE</label><input id="cmp-dte" placeholder="Número de DTE (opcional)" /></div>
-            <div><label>Sucursal</label><input id="cmp-suc" value="${escapeAttr(session.user.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
+            <div><label>No. DTE</label><input id="cmp-dte" value="${escapeAttr(cmp.DTENo || "")}" placeholder="Número de DTE (opcional)" /></div>
+            <div><label>Sucursal</label><input id="cmp-suc" value="${escapeAttr(cmp.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
           </div>
           <div class="row between" style="margin:8px 0;"><strong>Productos (Tabla Costos)</strong><button type="button" class="secondary sm" onclick="addCompraLine()">+ Agregar línea</button></div>
-          <div id="cmp-lines">
-            <div class="line-row">
-              <div><label>Producto (Costos)</label><select class="cmp-prod" onchange="onCompraProdChange(this)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
-              <div><label>Descripción</label><input class="cmp-desc" value="${escapeAttr(p0.TextoBreve || "")}" placeholder="Descripción" /></div>
-              <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cmp-cant" value="1" oninput="recalcCompraModal()" /></div>
-              <div><label>Costo Unitario</label><input type="number" step="0.01" min="0" required class="cmp-precio" value="${costo0.toFixed(2)}" oninput="recalcCompraModal()" /></div>
-              <div><label>Categoría</label><select class="cmp-cat"><option value="compra">compra</option><option value="gasto">gasto</option></select></div>
-              <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'cmp-lines', recalcCompraModal)">✕</button></div>
-            </div>
-          </div>
+          <div id="cmp-lines">${linesHtml}</div>
           <div class="card" style="background:#f8fafc;margin-top:12px;padding:12px;">
             <div class="row between"><span>SubTotal:</span><strong id="cmp-sum-sub">$0.00</strong></div>
             <div class="row between" style="margin-top:4px;"><span>IVA (13%):</span><strong id="cmp-sum-iva">$0.00</strong></div>
             <div class="row between" style="margin-top:4px;"><span>Total:</span><strong id="cmp-sum-tot">$0.00</strong></div>
           </div>
           <div id="cmp-form-err" class="err"></div>
-          <div class="row" style="justify-content:flex-end;margin-top:14px;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">Guardar Compra</button></div>
+          <div class="row" style="justify-content:flex-end;margin-top:14px;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">${isEdit ? "Guardar cambios" : "Guardar Compra"}</button></div>
         </form>
       `);
       recalcCompraModal();
@@ -2341,7 +2807,7 @@
       document.getElementById("cmp-sum-tot").textContent = `$${(sub + iva).toFixed(2)}`;
     }
 
-    async function saveCompra(e) {
+    async function saveCompra(e, editIdx = null) {
       e.preventDefault();
       const errEl = document.getElementById("cmp-form-err");
       errEl.textContent = "";
@@ -2350,25 +2816,31 @@
       const provSel = document.getElementById("cmp-prov-sel");
       if (!cmpId) { errEl.textContent = "IDCompra es obligatorio."; return; }
       if (!provSel.value) { errEl.textContent = "Selecciona un proveedor válido."; return; }
-      if (db.compras.some(c => String(c.IDCompra) === cmpId)) {
+      if (editIdx === null && db.compras.some(c => String(c.IDCompra) === cmpId)) {
         errEl.textContent = `Ya existe una compra con ID ${cmpId}.`;
         return;
       }
 
       const provOpt = provSel.options[provSel.selectedIndex];
-      const items = Array.from(document.querySelectorAll("#cmp-lines .line-row")).map(row => ({
-        SKU: row.querySelector(".cmp-prod").value,
-        TEXTO: row.querySelector(".cmp-desc").value,
-        CANTIDAD: parseFloat(row.querySelector(".cmp-cant").value) || 0,
-        PRECIO: parseFloat(row.querySelector(".cmp-precio").value) || 0,
-        CATEGORIA: row.querySelector(".cmp-cat").value,
-      }));
+      const items = Array.from(document.querySelectorAll("#cmp-lines .line-row")).map((row, idx) => {
+        const existingDetId = row.dataset.detId || "";
+        return {
+          IDDETALLE: existingDetId || `${cmpId}-D${Date.now().toString().slice(-4)}${idx + 1}`,
+          _isNew: !existingDetId,
+          SKU: row.querySelector(".cmp-prod").value,
+          TEXTO: row.querySelector(".cmp-desc").value,
+          CANTIDAD: parseFloat(row.querySelector(".cmp-cant").value) || 0,
+          PRECIO: parseFloat(row.querySelector(".cmp-precio").value) || 0,
+          CATEGORIA: row.querySelector(".cmp-cat").value,
+        };
+      });
       if (!items.length || items.some(it => !it.SKU || it.CANTIDAD <= 0 || it.PRECIO < 0)) {
         errEl.textContent = "Verifica que cada línea tenga producto válido y cantidad mayor a cero.";
         return;
       }
 
       const subtotal = items.reduce((acc, it) => acc + it.CANTIDAD * it.PRECIO, 0);
+      const cleanItems = items.map(({ _isNew, ...rest }) => rest);
       const cmp = {
         IDCompra: cmpId,
         Fecha: document.getElementById("cmp-fecha").value.trim(),
@@ -2378,38 +2850,60 @@
         Sucursal: document.getElementById("cmp-suc").value.trim(),
         UsuarioID: session.user.UsuarioID,
         UsuarioNombre: session.user.UsuarioNombre,
-        subtotal, Iva: subtotal * IVA_RATE, total: subtotal * (1 + IVA_RATE), items,
+        subtotal, Iva: subtotal * IVA_RATE, total: subtotal * (1 + IVA_RATE), items: cleanItems,
       };
-      db.compras.unshift(cmp);
-      saveDb();
+
+      const buildIngRow = (it) => ({
+        IDDETALLE: it.IDDETALLE,
+        IDCompra: cmp.IDCompra,
+        CANTIDAD: String(it.CANTIDAD),
+        SKU: it.SKU,
+        PRECIO: String(it.PRECIO),
+        IMPUESTO: String((it.CANTIDAD * it.PRECIO * IVA_RATE).toFixed(4)),
+        "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
+        "TEXTO BREVE": it.TEXTO,
+        Categoria: it.CATEGORIA,
+      });
+
+      const headerPayload = {
+        IDCompra: cmp.IDCompra, Fecha: cmp.Fecha, IDProveedor: cmp.IDProveedor,
+        NombreDelProveedor: cmp.NombreDelProveedor, DTENo: cmp.DTENo, Sucursal: cmp.Sucursal,
+        UsuarioID: cmp.UsuarioID, UsuarioNombre: cmp.UsuarioNombre,
+        SubTotal: cmp.subtotal, Impuesto: cmp.Iva, Iva: cmp.Iva, Total: cmp.total,
+      };
 
       let syncErr = "";
       try {
-        await syncAdd("RegistroDeCompras", [{
-          IDCompra: cmp.IDCompra, Fecha: cmp.Fecha, IDProveedor: cmp.IDProveedor,
-          NombreDelProveedor: cmp.NombreDelProveedor, DTENo: cmp.DTENo, Sucursal: cmp.Sucursal,
-          UsuarioID: cmp.UsuarioID, UsuarioNombre: cmp.UsuarioNombre,
-          SubTotal: cmp.subtotal, Impuesto: cmp.Iva, Iva: cmp.Iva, Total: cmp.total,
-        }]);
-        const ingRows = cmp.items.map((it, i) => ({
-          IDDETALLE: `${cmp.IDCompra}-D${i + 1}`,
-          IDCompra: cmp.IDCompra,
-          CANTIDAD: String(it.CANTIDAD),
-          SKU: it.SKU,
-          PRECIO: String(it.PRECIO),
-          IMPUESTO: String((it.CANTIDAD * it.PRECIO * IVA_RATE).toFixed(4)),
-          "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
-          "TEXTO BREVE": it.TEXTO,
-          Categoria: it.CATEGORIA,
-        }));
-        if (ingRows.length) await syncAdd("IngresoDeCompras", ingRows);
+        if (editIdx !== null) {
+          const prevItems = db.compras[editIdx]?.items || [];
+          const keptIds = new Set(items.map(it => it.IDDETALLE));
+          const removedRows = prevItems
+            .filter(it => it.IDDETALLE && !keptIds.has(it.IDDETALLE))
+            .map(it => ({ IDDETALLE: it.IDDETALLE }));
+          db.compras[editIdx] = cmp;
+          saveDb();
+
+          const existingRows = items.filter(it => !it._isNew).map(buildIngRow);
+          const newRows = items.filter(it => it._isNew).map(buildIngRow);
+          if (removedRows.length) await syncDelete("IngresoDeCompras", removedRows);
+          if (existingRows.length) await syncEdit("IngresoDeCompras", existingRows);
+          if (newRows.length) await syncAdd("IngresoDeCompras", newRows);
+          await syncEdit("RegistroDeCompras", [headerPayload]);
+        } else {
+          db.compras.unshift(cmp);
+          saveDb();
+          await syncAdd("RegistroDeCompras", [headerPayload]);
+          const ingRows = items.map(buildIngRow);
+          if (ingRows.length) await syncAdd("IngresoDeCompras", ingRows);
+          await syncEdit("RegistroDeCompras", [{ IDCompra: cmp.IDCompra, SubTotal: cmp.subtotal, Total: cmp.total }]);
+        }
       } catch (err) {
         syncErr = err.message;
       }
       closeModal();
       renderCurrentView();
       if (syncErr) flash(`Compra guardada localmente; error AppSheet: ${syncErr}`, "err");
-      else flash(`Compra ${cmp.IDCompra} registrada.`);
+      else flash(editIdx !== null ? `Compra ${cmp.IDCompra} actualizada en AppSheet.` : `Compra ${cmp.IDCompra} registrada.`);
     }
 
     function renderClientesView(container) {
@@ -2424,49 +2918,68 @@
           <td>${escapeHtml(c.Telefono || "")}</td>
           <td>${escapeHtml(c.Email || "")}</td>
           <td>${escapeHtml(c.FormaDePago || "Efectivo")}</td>
+          <td><button type="button" class="secondary sm" data-id="${escapeAttr(c.IDCliente)}" onclick="openClienteModal(this.dataset.id)">Editar</button></td>
         </tr>
       `).join("");
       container.innerHTML = `
         <div class="card">
           ${renderSearchBar("Buscar cliente por ID, nombre, NIT o correo...")}
           <div class="table-wrap"><table>
-            <thead><tr><th>IDCliente</th><th>NombreCliente</th><th>NIT</th><th>Teléfono</th><th>Email</th><th>FormaDePago</th></tr></thead>
-            <tbody>${rows || `<tr><td colspan="6">Sin clientes registrados.</td></tr>`}</tbody>
+            <thead><tr><th>IDCliente</th><th>NombreCliente</th><th>NIT</th><th>Teléfono</th><th>Email</th><th>FormaDePago</th><th>Acción</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="7">Sin clientes registrados.</td></tr>`}</tbody>
           </table></div>
         </div>
       `;
     }
 
-    function openNuevoClienteModal() {
+    function openClienteModal(editId = null) {
+      const editIdx = editId ? db.clientes.findIndex(c => String(c.IDCliente) === String(editId)) : -1;
+      const isEdit = editIdx >= 0;
+      const cli = isEdit ? db.clientes[editIdx] : {
+        IDCliente: Date.now().toString().slice(-8),
+        NombreCliente: "",
+        NIT: "",
+        Telefono: "",
+        Email: "",
+        Direccion: "",
+        ActividadEconomica: "",
+        TipoDeContrubuyente: "Consumidor Final",
+        FormaDePago: "Efectivo",
+      };
+
       openModal(`
-        <h3>Agregar Cliente</h3>
-        <form onsubmit="saveNuevoCliente(event)">
+        <h3>${isEdit ? `Editar Cliente: ${escapeHtml(cli.IDCliente)}` : "Agregar Cliente"}</h3>
+        <form onsubmit="saveCliente(event, ${isEdit ? editIdx : "null"})">
           <div class="grid-2">
-            <div><label>IDCliente</label><input id="cli-id" value="${Date.now().toString().slice(-8)}" required placeholder="Código de cliente" /></div>
-            <div><label>NombreCliente</label><input id="cli-nombre" required placeholder="Nombre o razón social" /></div>
+            <div><label>IDCliente</label><input id="cli-id" value="${escapeAttr(cli.IDCliente)}" ${isEdit ? "readonly" : "required"} placeholder="Código de cliente" /></div>
+            <div><label>NombreCliente</label><input id="cli-nombre" value="${escapeAttr(cli.NombreCliente || "")}" required placeholder="Nombre o razón social" /></div>
           </div>
           <div class="grid-3">
-            <div><label>NIT / DUI</label><input id="cli-nit" placeholder="Número de documento" /></div>
-            <div><label>Teléfono</label><input id="cli-tel" placeholder="Teléfono de contacto" /></div>
-            <div><label>Email</label><input id="cli-email" type="email" placeholder="correo@ejemplo.com" /></div>
+            <div><label>NIT / DUI</label><input id="cli-nit" value="${escapeAttr(cli.NIT || "")}" placeholder="Número de documento" /></div>
+            <div><label>Teléfono</label><input id="cli-tel" value="${escapeAttr(cli.Telefono || "")}" placeholder="Teléfono de contacto" /></div>
+            <div><label>Email</label><input id="cli-email" type="email" value="${escapeAttr(cli.Email || "")}" placeholder="correo@ejemplo.com" /></div>
           </div>
           <div class="grid-2">
-            <div><label>Dirección</label><input id="cli-dir" placeholder="Dirección completa" /></div>
-            <div><label>FormaDePago</label><select id="cli-pago"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option><option>Crédito</option></select></div>
+            <div><label>Dirección</label><input id="cli-dir" value="${escapeAttr(cli.Direccion || "")}" placeholder="Dirección completa" /></div>
+            <div><label>Actividad Económica</label><input id="cli-act" value="${escapeAttr(cli.ActividadEconomica || "")}" placeholder="Giro o actividad" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label>Tipo de Contribuyente</label><input id="cli-tipo" value="${escapeAttr(cli.TipoDeContrubuyente || "")}" placeholder="Consumidor Final / Contribuyente" /></div>
+            <div><label>FormaDePago</label><select id="cli-pago">${["Efectivo", "Tarjeta", "Transferencia", "Crédito"].map(fp => `<option ${cli.FormaDePago === fp ? "selected" : ""}>${fp}</option>`).join("")}</select></div>
           </div>
           <div id="cli-form-err" class="err"></div>
-          <div class="row" style="justify-content:flex-end;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">Guardar Cliente</button></div>
+          <div class="row" style="justify-content:flex-end;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">${isEdit ? "Guardar cambios" : "Guardar Cliente"}</button></div>
         </form>
       `);
     }
 
-    async function saveNuevoCliente(e) {
+    async function saveCliente(e, editIdx = null) {
       e.preventDefault();
       const errEl = document.getElementById("cli-form-err");
       errEl.textContent = "";
       const id = document.getElementById("cli-id").value.trim();
       if (!id) { errEl.textContent = "IDCliente es obligatorio."; return; }
-      if (db.clientes.some(c => String(c.IDCliente) === id)) {
+      if (editIdx === null && db.clientes.some(c => String(c.IDCliente) === id)) {
         errEl.textContent = `Ya existe un cliente con ID ${id}.`;
         return;
       }
@@ -2478,16 +2991,25 @@
         Telefono: document.getElementById("cli-tel").value.trim(),
         Email: document.getElementById("cli-email").value.trim(),
         Direccion: document.getElementById("cli-dir").value.trim(),
+        ActividadEconomica: document.getElementById("cli-act").value.trim(),
+        TipoDeContrubuyente: document.getElementById("cli-tipo").value.trim(),
         FormaDePago: document.getElementById("cli-pago").value,
       };
-      db.clientes.unshift(cli);
+      if (editIdx !== null) db.clientes[editIdx] = { ...db.clientes[editIdx], ...cli };
+      else db.clientes.unshift(cli);
       saveDb();
+
       let syncErr = "";
-      try { await syncAdd("CLIENTES", [cli]); } catch (err) { syncErr = err.message; }
+      try {
+        if (editIdx !== null) await syncEdit("CLIENTES", [cli]);
+        else await syncAdd("CLIENTES", [cli]);
+      } catch (err) {
+        syncErr = err.message;
+      }
       closeModal();
       renderCurrentView();
       if (syncErr) flash(`Cliente guardado localmente; error AppSheet: ${syncErr}`, "err");
-      else flash(`Cliente ${cli.NombreCliente} agregado.`);
+      else flash(editIdx !== null ? `Cliente ${cli.NombreCliente} actualizado en AppSheet.` : `Cliente ${cli.NombreCliente} agregado.`);
     }
 
     function renderProveedoresView(container) {
@@ -2500,44 +3022,54 @@
           <td>${escapeHtml(p.NombreProveedor)}</td>
           <td>${escapeHtml(p.Contacto || "")}</td>
           <td>${escapeHtml(p.Email || "")}</td>
+          <td><button type="button" class="secondary sm" data-id="${escapeAttr(p.IDProveedro)}" onclick="openProveedorModal(this.dataset.id)">Editar</button></td>
         </tr>
       `).join("");
       container.innerHTML = `
         <div class="card">
           ${renderSearchBar("Buscar proveedor por ID, nombre o correo...")}
           <div class="table-wrap"><table>
-            <thead><tr><th>IDProveedro</th><th>NombreProveedor</th><th>Contacto</th><th>Email</th></tr></thead>
-            <tbody>${rows || `<tr><td colspan="4">Sin proveedores registrados.</td></tr>`}</tbody>
+            <thead><tr><th>IDProveedro</th><th>NombreProveedor</th><th>Contacto</th><th>Email</th><th>Acción</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="5">Sin proveedores registrados.</td></tr>`}</tbody>
           </table></div>
         </div>
       `;
     }
 
-    function openNuevoProveedorModal() {
+    function openProveedorModal(editId = null) {
+      const editIdx = editId ? db.proveedores.findIndex(p => String(p.IDProveedro) === String(editId)) : -1;
+      const isEdit = editIdx >= 0;
+      const prv = isEdit ? db.proveedores[editIdx] : {
+        IDProveedro: `PRV-${Date.now().toString().slice(-5)}`,
+        NombreProveedor: "",
+        Contacto: "",
+        Email: "",
+      };
+
       openModal(`
-        <h3>Agregar Proveedor</h3>
-        <form onsubmit="saveNuevoProveedor(event)">
+        <h3>${isEdit ? `Editar Proveedor: ${escapeHtml(prv.IDProveedro)}` : "Agregar Proveedor"}</h3>
+        <form onsubmit="saveProveedor(event, ${isEdit ? editIdx : "null"})">
           <div class="grid-2">
-            <div><label>IDProveedro</label><input id="prv-id" value="PRV-${Date.now().toString().slice(-5)}" required placeholder="Código de proveedor" /></div>
-            <div><label>NombreProveedor</label><input id="prv-nombre" required placeholder="Nombre o razón social" /></div>
+            <div><label>IDProveedro</label><input id="prv-id" value="${escapeAttr(prv.IDProveedro)}" ${isEdit ? "readonly" : "required"} placeholder="Código de proveedor" /></div>
+            <div><label>NombreProveedor</label><input id="prv-nombre" value="${escapeAttr(prv.NombreProveedor || "")}" required placeholder="Nombre o razón social" /></div>
           </div>
           <div class="grid-2">
-            <div><label>Contacto / Teléfono</label><input id="prv-tel" placeholder="Teléfono de contacto" /></div>
-            <div><label>Email</label><input id="prv-email" type="email" placeholder="correo@ejemplo.com" /></div>
+            <div><label>Contacto / Teléfono</label><input id="prv-tel" value="${escapeAttr(prv.Contacto || "")}" placeholder="Teléfono de contacto" /></div>
+            <div><label>Email</label><input id="prv-email" type="email" value="${escapeAttr(prv.Email || "")}" placeholder="correo@ejemplo.com" /></div>
           </div>
           <div id="prv-form-err" class="err"></div>
-          <div class="row" style="justify-content:flex-end;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">Guardar Proveedor</button></div>
+          <div class="row" style="justify-content:flex-end;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">${isEdit ? "Guardar cambios" : "Guardar Proveedor"}</button></div>
         </form>
       `);
     }
 
-    async function saveNuevoProveedor(e) {
+    async function saveProveedor(e, editIdx = null) {
       e.preventDefault();
       const errEl = document.getElementById("prv-form-err");
       errEl.textContent = "";
       const id = document.getElementById("prv-id").value.trim();
       if (!id) { errEl.textContent = "IDProveedro es obligatorio."; return; }
-      if (db.proveedores.some(p => String(p.IDProveedro) === id)) {
+      if (editIdx === null && db.proveedores.some(p => String(p.IDProveedro) === id)) {
         errEl.textContent = `Ya existe un proveedor con ID ${id}.`;
         return;
       }
@@ -2548,20 +3080,42 @@
         Contacto: document.getElementById("prv-tel").value.trim(),
         Email: document.getElementById("prv-email").value.trim(),
       };
-      db.proveedores.unshift(prv);
+      if (editIdx !== null) db.proveedores[editIdx] = { ...db.proveedores[editIdx], ...prv };
+      else db.proveedores.unshift(prv);
       saveDb();
+
       let syncErr = "";
-      try { await syncAdd("Proveedores", [prv]); } catch (err) { syncErr = err.message; }
+      try {
+        if (editIdx !== null) await syncEdit("Proveedores", [prv]);
+        else await syncAdd("Proveedores", [prv]);
+      } catch (err) {
+        syncErr = err.message;
+      }
       closeModal();
       renderCurrentView();
       if (syncErr) flash(`Proveedor guardado localmente; error AppSheet: ${syncErr}`, "err");
-      else flash(`Proveedor ${prv.NombreProveedor} agregado.`);
+      else flash(editIdx !== null ? `Proveedor ${prv.NombreProveedor} actualizado en AppSheet.` : `Proveedor ${prv.NombreProveedor} agregado.`);
+    }
+
+    function canCurrentUserManageUsers() {
+      return Boolean(session && ["admin", "gerente"].includes(session.perfil.toLowerCase()));
+    }
+
+    function canCurrentUserModifyTarget(targetUser) {
+      if (!canCurrentUserManageUsers() || !targetUser) return false;
+      const myRole = session.perfil.toLowerCase();
+      const targetRole = String(targetUser.UsuarioPerfil || "").trim().toLowerCase();
+      if (myRole === "gerente" && targetRole === "admin") return false;
+      return true;
     }
 
     function renderUsuariosView(container) {
+      const canManage = canCurrentUserManageUsers();
       const rows = db.usuarios.map(u => {
         const active = isUserActive(u.UsuarioStatus);
         const safeUid = escapeAttr(u.UsuarioID);
+        const canModifyThis = canCurrentUserModifyTarget(u);
+        const isSelf = String(u.UsuarioID) === String(session.user.UsuarioID);
         return `
           <tr>
             <td><strong>${escapeHtml(u.UsuarioID)}</strong></td>
@@ -2571,9 +3125,12 @@
             <td>${escapeHtml(u.Sucursal || "")}</td>
             <td><span class="badge ${active ? "badge-ok" : "badge-off"}">${active ? "Activo" : "Inactivo"}</span></td>
             <td>
-              ${String(u.UsuarioID) !== String(session.user.UsuarioID)
-                ? `<button type="button" class="secondary sm" data-uid="${safeUid}" onclick="toggleUserActive(this.dataset.uid)">${active ? "Desactivar" : "Activar"}</button>`
-                : `<small style="color:var(--muted);">Sesión actual</small>`}
+              <div class="row">
+                ${canModifyThis ? `<button type="button" class="secondary sm" data-uid="${safeUid}" onclick="openUsuarioModal(this.dataset.uid)">Editar</button>` : ""}
+                ${canModifyThis && !isSelf
+                  ? `<button type="button" class="secondary sm" data-uid="${safeUid}" onclick="toggleUserActive(this.dataset.uid)">${active ? "Desactivar" : "Activar"}</button>`
+                  : (isSelf ? `<small style="color:var(--muted);">Sesión actual</small>` : (!canManage ? `<small style="color:var(--muted);">Solo lectura</small>` : `<small style="color:var(--muted);">Protegido (Admin)</small>`))}
+              </div>
             </td>
           </tr>
         `;
@@ -2584,6 +3141,10 @@
     async function toggleUserActive(uid) {
       const userObj = db.usuarios.find(u => String(u.UsuarioID) === String(uid));
       if (!userObj) return;
+      if (!canCurrentUserModifyTarget(userObj)) {
+        flash("No tienes permiso para modificar este usuario.", "err");
+        return;
+      }
       const nextActive = !isUserActive(userObj.UsuarioStatus);
       userObj.UsuarioStatus = nextActive ? "Y" : "N";
       saveDb();
@@ -2597,60 +3158,111 @@
       renderCurrentView();
     }
 
-    function openNuevoUsuarioModal() {
-      const perfOpts = db.perfiles.map(p => `<option value="${escapeAttr(p)}">${escapeHtml(p)}</option>`).join("");
+    function openUsuarioModal(editUid = null) {
+      if (!canCurrentUserManageUsers()) {
+        flash("Solo Admin y Gerente pueden crear o editar usuarios.", "err");
+        return;
+      }
+      const editIdx = editUid ? db.usuarios.findIndex(u => String(u.UsuarioID) === String(editUid)) : -1;
+      const isEdit = editIdx >= 0;
+      const u = isEdit ? db.usuarios[editIdx] : {
+        UsuarioID: "",
+        UsuarioNombre: "",
+        UsuarioContraseña: "",
+        UsuarioPerfil: "Facturador",
+        Sucursal: session.user.Sucursal || "",
+        Correo: "",
+        UsuarioTelefono: "",
+        UsuarioStatus: "Y",
+      };
+      if (isEdit && !canCurrentUserModifyTarget(u)) {
+        flash("Un Gerente no puede modificar a un usuario con perfil Admin.", "err");
+        return;
+      }
+
+      const myRole = session.perfil.toLowerCase();
+      const allowedProfiles = db.perfiles.filter(p => myRole === "admin" || p.toLowerCase() !== "admin");
+      const perfOpts = allowedProfiles.map(p => `<option value="${escapeAttr(p)}" ${u.UsuarioPerfil === p ? "selected" : ""}>${escapeHtml(p)}</option>`).join("");
+
       openModal(`
-        <h3>Registrar Nuevo Usuario</h3>
-        <form onsubmit="saveNuevoUsuario(event)">
+        <h3>${isEdit ? `Editar Usuario: ${escapeHtml(u.UsuarioID)}` : "Registrar Nuevo Usuario"}</h3>
+        <form onsubmit="saveUsuario(event, ${isEdit ? editIdx : "null"})">
           <div class="grid-2">
-            <div><label>UsuarioID</label><input id="usr-id" required placeholder="Identificador único" /></div>
-            <div><label>UsuarioNombre</label><input id="usr-nombre" required placeholder="Nombre completo" /></div>
+            <div><label>UsuarioID</label><input id="usr-id" value="${escapeAttr(u.UsuarioID)}" ${isEdit ? "readonly" : "required"} placeholder="Identificador único" /></div>
+            <div><label>UsuarioNombre</label><input id="usr-nombre" value="${escapeAttr(u.UsuarioNombre || "")}" required placeholder="Nombre completo" /></div>
           </div>
           <div class="grid-3">
-            <div><label>Contraseña</label><input id="usr-pass" type="password" minlength="6" required placeholder="Mínimo 6 caracteres" /></div>
+            <div><label>Contraseña ${isEdit ? "(dejar igual si no cambia)" : ""}</label><input id="usr-pass" type="password" minlength="6" ${isEdit ? "" : "required"} value="${escapeAttr(u["UsuarioContraseña"] || "")}" placeholder="Mínimo 6 caracteres" /></div>
             <div><label>Perfil</label><select id="usr-perfil">${perfOpts}</select></div>
-            <div><label>Sucursal</label><input id="usr-suc" value="${escapeAttr(session.user.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
+            <div><label>Sucursal</label><input id="usr-suc" value="${escapeAttr(u.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
           </div>
           <div class="grid-2">
-            <div><label>Correo (para recuperación)</label><input id="usr-mail" type="email" required placeholder="correo@ejemplo.com" /></div>
-            <div><label>Teléfono</label><input id="usr-tel" placeholder="Teléfono de contacto" /></div>
+            <div><label>Correo (para recuperación)</label><input id="usr-mail" type="email" value="${escapeAttr(u.Correo || "")}" required placeholder="correo@ejemplo.com" /></div>
+            <div><label>Teléfono</label><input id="usr-tel" value="${escapeAttr(u.UsuarioTelefono || "")}" placeholder="Teléfono de contacto" /></div>
           </div>
           <div id="usr-form-err" class="err"></div>
-          <div class="row" style="justify-content:flex-end;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">Guardar Usuario</button></div>
+          <div class="row" style="justify-content:flex-end;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">${isEdit ? "Guardar cambios" : "Guardar Usuario"}</button></div>
         </form>
       `);
     }
 
-    async function saveNuevoUsuario(e) {
+    async function saveUsuario(e, editIdx = null) {
       e.preventDefault();
+      if (!canCurrentUserManageUsers()) return;
       const errEl = document.getElementById("usr-form-err");
       errEl.textContent = "";
       const uid = document.getElementById("usr-id").value.trim();
+      const selectedPerfil = document.getElementById("usr-perfil").value;
+
       if (!uid) { errEl.textContent = "UsuarioID es obligatorio."; return; }
-      if (db.usuarios.some(u => String(u.UsuarioID).toLowerCase() === uid.toLowerCase())) {
+      if (session.perfil.toLowerCase() === "gerente" && selectedPerfil.toLowerCase() === "admin") {
+        errEl.textContent = "Un usuario Gerente no puede asignar el perfil Admin.";
+        return;
+      }
+      if (editIdx === null && db.usuarios.some(u => String(u.UsuarioID).toLowerCase() === uid.toLowerCase())) {
         errEl.textContent = `Ya existe un usuario con ID ${uid}.`;
+        return;
+      }
+      if (editIdx !== null && !canCurrentUserModifyTarget(db.usuarios[editIdx])) {
+        errEl.textContent = "No tienes permiso para modificar un usuario Admin.";
         return;
       }
 
       const fullName = document.getElementById("usr-nombre").value.trim();
+      const passInput = document.getElementById("usr-pass").value;
+      const prevUser = editIdx !== null ? db.usuarios[editIdx] : null;
+      const finalPass = passInput || prevUser?.["UsuarioContraseña"] || "";
+      if (!finalPass) { errEl.textContent = "La contraseña es obligatoria."; return; }
+
       const u = {
         UsuarioID: uid,
         UsuarioNombre: fullName,
         UsuarioNombreCorto: fullName.split(" ")[0] || uid,
-        UsuarioContraseña: document.getElementById("usr-pass").value,
-        UsuarioPerfil: document.getElementById("usr-perfil").value,
+        UsuarioContraseña: finalPass,
+        UsuarioPerfil: selectedPerfil,
         Sucursal: document.getElementById("usr-suc").value.trim(),
         Correo: document.getElementById("usr-mail").value.trim(),
         UsuarioTelefono: document.getElementById("usr-tel").value.trim(),
-        UsuarioStatus: "Y",
+        UsuarioStatus: prevUser ? (isUserActive(prevUser.UsuarioStatus) ? "Y" : "N") : "Y",
       };
-      db.usuarios.push(u);
+
+      if (editIdx !== null) {
+        db.usuarios[editIdx] = { ...prevUser, ...u };
+        if (String(session.user.UsuarioID) === uid) {
+          session.user = db.usuarios[editIdx];
+          session.perfil = String(session.user.UsuarioPerfil || session.perfil);
+          session.permissions = getUserPermissions(session.user);
+          renderSidebar();
+        }
+      } else {
+        db.usuarios.push(u);
+      }
       saveDb();
 
       let syncErr = "";
       if (isUsersApiEnabled()) {
         try {
-          await appSheetAction(apiConfig.usersAppId, apiConfig.usersApiKey, "Usuarios", "Add", [u]);
+          await appSheetAction(apiConfig.usersAppId, apiConfig.usersApiKey, "Usuarios", editIdx !== null ? "Edit" : "Add", [u]);
         } catch (err) {
           syncErr = err.message;
         }
@@ -2658,21 +3270,175 @@
       closeModal();
       renderCurrentView();
       if (syncErr) flash(`Usuario guardado localmente; error AppSheet: ${syncErr}`, "err");
-      else flash(`Usuario ${u.UsuarioID} registrado.`);
+      else flash(editIdx !== null ? `Usuario ${u.UsuarioID} actualizado en AppSheet.` : `Usuario ${u.UsuarioID} registrado.`);
     }
 
     function renderCajaView(container) {
-      const rows = db.caja.map(c => `<tr><td><strong>${escapeHtml(c.ReportID)}</strong></td><td>${escapeHtml(c.FromDate)}</td><td>${escapeHtml(c.ToDate)}</td><td>${escapeHtml(c.FilterSucursal || "")}</td><td>$${Number(c.EfectivoInicial || 0).toFixed(2)}</td><td>$${Number(c.TotalEfectivo || 0).toFixed(2)}</td><td>$${Number(c.Diferencia || 0).toFixed(2)}</td></tr>`).join("");
-      container.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>ReportID</th><th>Desde</th><th>Hasta</th><th>Sucursal</th><th>Inicial</th><th>Efectivo</th><th>Diferencia</th></tr></thead><tbody>${rows || `<tr><td colspan="7">Sin registros de caja.</td></tr>`}</tbody></table></div></div>`;
+      const rows = db.caja.map(c => `
+        <tr>
+          <td><strong>${escapeHtml(c.ReportID)}</strong></td>
+          <td>${escapeHtml(c.FromDate)}</td>
+          <td>${escapeHtml(c.ToDate)}</td>
+          <td>${escapeHtml(c.FilterSucursal || "")}</td>
+          <td>$${Number(c.EfectivoInicial || 0).toFixed(2)}</td>
+          <td>$${Number(c.TotalEfectivo || 0).toFixed(2)}</td>
+          <td>$${Number(c.Diferencia || 0).toFixed(2)}</td>
+          <td><button type="button" class="secondary sm" data-id="${escapeAttr(c.ReportID)}" onclick="openCajaModal(this.dataset.id)">Editar</button></td>
+        </tr>
+      `).join("");
+      container.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>ReportID</th><th>Desde</th><th>Hasta</th><th>Sucursal</th><th>Inicial</th><th>Efectivo</th><th>Diferencia</th><th>Acción</th></tr></thead><tbody>${rows || `<tr><td colspan="8">Sin registros de caja.</td></tr>`}</tbody></table></div></div>`;
+    }
+
+    function openCajaModal(editId = null) {
+      const editIdx = editId ? db.caja.findIndex(c => String(c.ReportID) === String(editId)) : -1;
+      const isEdit = editIdx >= 0;
+      const c = isEdit ? db.caja[editIdx] : {
+        ReportID: `CAJ-${Date.now().toString().slice(-6)}`,
+        FromDate: nowSqlString(),
+        ToDate: nowSqlString(),
+        FilterSucursal: session.user.Sucursal || "",
+        UsuarioNombre: session.user.UsuarioNombre || "",
+        EfectivoInicial: 0,
+        TotalEfectivo: 0,
+        Diferencia: 0,
+        IvaDia: 0,
+      };
+      openModal(`
+        <h3>${isEdit ? `Editar Cierre de Caja: ${escapeHtml(c.ReportID)}` : "Nuevo Cierre de Caja"}</h3>
+        <form onsubmit="saveCaja(event, ${isEdit ? editIdx : "null"})">
+          <div class="grid-3">
+            <div><label>ReportID</label><input id="caj-id" value="${escapeAttr(c.ReportID)}" ${isEdit ? "readonly" : "required"} /></div>
+            <div><label>Desde</label><input id="caj-from" value="${escapeAttr(c.FromDate || "")}" required /></div>
+            <div><label>Hasta</label><input id="caj-to" value="${escapeAttr(c.ToDate || "")}" required /></div>
+          </div>
+          <div class="grid-2">
+            <div><label>Sucursal</label><input id="caj-suc" value="${escapeAttr(c.FilterSucursal || "")}" required /></div>
+            <div><label>Responsable</label><input id="caj-usr" value="${escapeAttr(c.UsuarioNombre || "")}" required /></div>
+          </div>
+          <div class="grid-3">
+            <div><label>Efectivo Inicial ($)</label><input id="caj-ini" type="number" step="0.01" value="${Number(c.EfectivoInicial || 0).toFixed(2)}" /></div>
+            <div><label>Total Efectivo ($)</label><input id="caj-tot" type="number" step="0.01" value="${Number(c.TotalEfectivo || 0).toFixed(2)}" /></div>
+            <div><label>Diferencia ($)</label><input id="caj-dif" type="number" step="0.01" value="${Number(c.Diferencia || 0).toFixed(2)}" /></div>
+          </div>
+          <div class="row" style="justify-content:flex-end;margin-top:12px;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">${isEdit ? "Guardar cambios" : "Guardar Caja"}</button></div>
+        </form>
+      `);
+    }
+
+    async function saveCaja(e, editIdx = null) {
+      e.preventDefault();
+      const id = document.getElementById("caj-id").value.trim();
+      const row = {
+        ...(editIdx !== null ? db.caja[editIdx] : {}),
+        ReportID: id,
+        FromDate: document.getElementById("caj-from").value.trim(),
+        ToDate: document.getElementById("caj-to").value.trim(),
+        FilterSucursal: document.getElementById("caj-suc").value.trim(),
+        UsuarioNombre: document.getElementById("caj-usr").value.trim(),
+        EfectivoInicial: parseFloat(document.getElementById("caj-ini").value) || 0,
+        TotalEfectivo: parseFloat(document.getElementById("caj-tot").value) || 0,
+        Diferencia: parseFloat(document.getElementById("caj-dif").value) || 0,
+      };
+      if (editIdx !== null) db.caja[editIdx] = row;
+      else db.caja.unshift(row);
+      saveDb();
+
+      let syncErr = "";
+      try {
+        const apiRow = {
+          ReportID: row.ReportID, FromDate: row.FromDate, ToDate: row.ToDate,
+          FilterSucursal: row.FilterSucursal, UsuarioNombre: row.UsuarioNombre,
+          EfectivoInicial: row.EfectivoInicial, TotalEfectivo: row.TotalEfectivo, Diferencia: row.Diferencia,
+        };
+        if (editIdx !== null) await syncEdit("Caja", [apiRow]);
+        else await syncAdd("Caja", [apiRow]);
+      } catch (err) {
+        syncErr = err.message;
+      }
+      closeModal();
+      renderCurrentView();
+      if (syncErr) flash(`Caja guardada localmente; error AppSheet: ${syncErr}`, "err");
+      else flash(editIdx !== null ? `Caja ${id} actualizada en AppSheet.` : `Caja ${id} registrada.`);
     }
 
     function renderPlanillaView(container) {
-      const rows = db.planilla.map(p => `<tr><td><strong>${escapeHtml(p.IDTransacion)}</strong></td><td>${escapeHtml(p.FECHA)}</td><td>${escapeHtml(p.NombreEmpleado)}</td><td>${escapeHtml(p.HoraIngreso)}</td><td>${escapeHtml(p.Accion)}</td></tr>`).join("");
-      container.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>IDTransacion</th><th>Fecha</th><th>Empleado</th><th>Hora</th><th>Acción</th></tr></thead><tbody>${rows || `<tr><td colspan="5">Sin registros de planilla.</td></tr>`}</tbody></table></div></div>`;
+      const rows = db.planilla.map(p => `
+        <tr>
+          <td><strong>${escapeHtml(p.IDTransacion)}</strong></td>
+          <td>${escapeHtml(p.FECHA)}</td>
+          <td>${escapeHtml(p.NombreEmpleado)}</td>
+          <td>${escapeHtml(p.HoraIngreso)}</td>
+          <td>${escapeHtml(p.Accion)}</td>
+          <td><button type="button" class="secondary sm" data-id="${escapeAttr(p.IDTransacion)}" onclick="openPlanillaModal(this.dataset.id)">Editar</button></td>
+        </tr>
+      `).join("");
+      container.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>IDTransacion</th><th>Fecha</th><th>Empleado</th><th>Hora</th><th>Acción</th><th>Editar</th></tr></thead><tbody>${rows || `<tr><td colspan="6">Sin registros de planilla.</td></tr>`}</tbody></table></div></div>`;
+    }
+
+    function openPlanillaModal(editId = null) {
+      const editIdx = editId ? db.planilla.findIndex(p => String(p.IDTransacion) === String(editId)) : -1;
+      const isEdit = editIdx >= 0;
+      const todayShort = new Date().toLocaleDateString("en-US");
+      const p = isEdit ? db.planilla[editIdx] : {
+        IDTransacion: `PLN-${Date.now().toString().slice(-6)}`,
+        FECHA: todayShort,
+        IDEmpleado: "",
+        NombreEmpleado: session.user.UsuarioNombre || "",
+        HoraIngreso: nowSqlString(),
+        Accion: "Ingreso",
+      };
+      openModal(`
+        <h3>${isEdit ? `Editar Planilla: ${escapeHtml(p.IDTransacion)}` : "Nuevo Registro de Planilla"}</h3>
+        <form onsubmit="savePlanilla(event, ${isEdit ? editIdx : "null"})">
+          <div class="grid-3">
+            <div><label>IDTransacion</label><input id="pln-id" value="${escapeAttr(p.IDTransacion)}" ${isEdit ? "readonly" : "required"} /></div>
+            <div><label>FECHA</label><input id="pln-fecha" value="${escapeAttr(p.FECHA || "")}" required /></div>
+            <div><label>IDEmpleado</label><input id="pln-emp-id" value="${escapeAttr(p.IDEmpleado || "")}" placeholder="Opcional" /></div>
+          </div>
+          <div class="grid-3">
+            <div><label>NombreEmpleado</label><input id="pln-nombre" value="${escapeAttr(p.NombreEmpleado || "")}" required /></div>
+            <div><label>HoraIngreso</label><input id="pln-hora" value="${escapeAttr(p.HoraIngreso || "")}" required /></div>
+            <div><label>Accion</label><input id="pln-accion" value="${escapeAttr(p.Accion || "")}" required placeholder="Ingreso / Salida" /></div>
+          </div>
+          <div class="row" style="justify-content:flex-end;margin-top:12px;"><button type="button" class="secondary" onclick="closeModal()">Cancelar</button><button type="submit">${isEdit ? "Guardar cambios" : "Guardar Planilla"}</button></div>
+        </form>
+      `);
+    }
+
+    async function savePlanilla(e, editIdx = null) {
+      e.preventDefault();
+      const id = document.getElementById("pln-id").value.trim();
+      const row = {
+        IDTransacion: id,
+        FECHA: document.getElementById("pln-fecha").value.trim(),
+        IDEmpleado: document.getElementById("pln-emp-id").value.trim(),
+        NombreEmpleado: document.getElementById("pln-nombre").value.trim(),
+        HoraIngreso: document.getElementById("pln-hora").value.trim(),
+        Accion: document.getElementById("pln-accion").value.trim(),
+      };
+      if (editIdx !== null) db.planilla[editIdx] = row;
+      else db.planilla.unshift(row);
+      saveDb();
+
+      let syncErr = "";
+      try {
+        if (editIdx !== null) await syncEdit("Planilla", [row]);
+        else await syncAdd("Planilla", [row]);
+      } catch (err) {
+        syncErr = err.message;
+      }
+      closeModal();
+      renderCurrentView();
+      if (syncErr) flash(`Planilla guardada localmente; error AppSheet: ${syncErr}`, "err");
+      else flash(editIdx !== null ? `Planilla ${id} actualizada en AppSheet.` : `Planilla ${id} registrada.`);
     }
 
     function renderPermisosOnOffView(container) {
-      const targetModules = MODULES.filter(m => m.id !== "config_apis");
+      if (!canCurrentUserManageUsers()) {
+        container.innerHTML = `<div class="card err">Solo Admin o Gerente pueden administrar permisos.</div>`;
+        return;
+      }
+      const targetModules = MODULES.filter(m => !["config_apis", "solicitudes_clave"].includes(m.id));
       const headerCols = targetModules.map(m => `<th>${escapeHtml(m.label)}</th>`).join("");
       const bodyRows = db.usuarios.map(u => {
         const uid = u.UsuarioID;
@@ -2691,6 +3457,8 @@
     }
 
     function toggleUserModulePerm(usuarioId, modId, enabled) {
+      if (!canCurrentUserManageUsers()) return;
+      if (["config_apis", "solicitudes_clave"].includes(modId)) return;
       const userObj = db.usuarios.find(u => String(u.UsuarioID) === String(usuarioId));
       if (!userObj || String(userObj.UsuarioPerfil || "").toLowerCase() === "admin") return;
       const baseList = customUserPerms[usuarioId]
@@ -2725,7 +3493,7 @@
               <div><label>Usuarios API Key (ApplicationAccessKey)</label><input id="cfg-users-key" type="password" value="${escapeAttr(apiConfig.usersApiKey)}" placeholder="Clave de acceso" /></div>
             </div>
             <div class="grid-2">
-              <div><label>Ruta del Logo en el Repositorio</label><input id="cfg-logo-path" value="${escapeAttr(apiConfig.logoPath || "./LogoGrupo.png")}" required placeholder="./LogoGrupo.png" /></div>
+              <div><label>Ruta del Logo en el Repositorio</label><input id="cfg-logo-path" value="${escapeAttr(apiConfig.logoPath || "./Logoferre.png")}" required placeholder="./Logoferre.png" /></div>
               <div style="display:flex;align-items:flex-end;padding-bottom:12px;">
                 <label class="row" style="gap:8px;margin:0;cursor:pointer;"><input id="cfg-live-api" type="checkbox" ${apiConfig.useLiveApi ? "checked" : ""} style="width:auto;margin:0;" /><span>Usar API en vivo de AppSheet</span></label>
               </div>

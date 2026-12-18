@@ -176,22 +176,25 @@
     /* 80MM THERMAL TICKET PREVIEW */
     .ticket-paper {
       width: 74mm; max-width: 100%; margin: 0 auto; background: #ffffff; color: #000000;
-      padding: 8px 8px 14px; border: 1px solid #d1d5db; font-family: "Courier New", monospace;
-      font-size: 11px; line-height: 1.32; box-sizing: border-box;
+      padding: 10px 8px 14px; border: 1px solid #d1d5db; font-family: "Courier New", monospace;
+      font-size: 11px; line-height: 1.58; box-sizing: border-box;
+    }
+    .ticket-paper > div:not(.ticket-hr):not(.ticket-item):not(.ticket-feed-end) {
+      margin-bottom: 2px;
     }
     .ticket-logo {
-      display: block; max-width: 145px; max-height: 62px; width: auto; height: auto;
-      margin: 0 auto 5px; object-fit: contain; background: #ffffff;
+      display: block; max-width: 190px; max-height: 86px; width: auto; height: auto;
+      margin: 0 auto 8px; object-fit: contain; background: #ffffff;
     }
     .ticket-center { text-align: center; word-break: break-word; }
-    .ticket-hr { border-top: 1px dashed #374151; margin: 6px 0; }
-    .ticket-item { margin-bottom: 5px; break-inside: avoid; page-break-inside: avoid; }
+    .ticket-hr { border-top: 1px dashed #374151; margin: 8px 0; }
+    .ticket-item { margin-bottom: 7px; break-inside: avoid; page-break-inside: avoid; }
     .ticket-item-top { display: flex; justify-content: space-between; font-weight: 700; gap: 6px; align-items: flex-start; }
     .ticket-item-top > span:first-child { min-width: 0; word-break: break-word; }
     .ticket-item-top > span:last-child { flex-shrink: 0; white-space: nowrap; }
-    .ticket-item-sub { font-size: 10px; color: #1f2937; }
-    .ticket-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; margin-top: 4px; }
-    .ticket-qr { display: block; width: 104px; height: 104px; margin: 6px auto 4px; background: #ffffff; }
+    .ticket-item-sub { font-size: 10px; color: #1f2937; margin-top: 2px; }
+    .ticket-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; margin-top: 5px; }
+    .ticket-qr { display: block; width: 108px; height: 108px; margin: 8px auto 5px; background: #ffffff; }
     .ticket-feed-end { height: 8mm; }
 
     /* MOBILE DRAWER */
@@ -655,7 +658,7 @@
             const natW = img.naturalWidth || img.width || 0;
             const natH = img.naturalHeight || img.height || 0;
             if (!natW || !natH) { resolve(src); return; }
-            const maxW = 320;
+            const maxW = 380;
             const scale = Math.min(1, maxW / natW);
             const w = Math.max(1, Math.round(natW * scale));
             const h = Math.max(1, Math.round(natH * scale));

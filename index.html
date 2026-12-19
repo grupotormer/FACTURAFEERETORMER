@@ -927,6 +927,14 @@
                 pie2: r["PIE DE PAGINA LINEA 2"] ?? empresaInfo.pie2,
               };
               saveEmpresaInfo();
+              apiConfig = {
+                ...apiConfig,
+                emailWebhookUrl: String(r.URLmake || apiConfig.emailWebhookUrl || "").trim(),
+                emailFromIT: String(r.CorreoIT || apiConfig.emailFromIT || "").trim(),
+                emailFromPublicidad: String(r.CorreoPublicidad || apiConfig.emailFromPublicidad || "").trim(),
+                emailFromPreventas: String(r.CorreoPreventas || apiConfig.emailFromPreventas || "").trim(),
+              };
+              saveApiConfig();
             })
         );
 

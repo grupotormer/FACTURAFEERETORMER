@@ -276,7 +276,10 @@
         <input id="login-ident" required autocomplete="username" placeholder="Ingresa tu usuario o correo" />
 
         <label for="login-pass">Contraseña</label>
-        <input id="login-pass" type="password" required autocomplete="current-password" placeholder="Ingresa tu contraseña" />
+        <div style="position:relative;margin-bottom:12px;">
+          <input id="login-pass" type="password" required autocomplete="current-password" placeholder="Ingresa tu contraseña" style="margin-bottom:0;padding-right:82px;" />
+          <button type="button" class="secondary sm" onclick="togglePasswordVisibility('login-pass', this)" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:4px 9px;font-size:11.5px;">Mostrar</button>
+        </div>
 
         <div style="text-align:right;margin:-4px 0 12px;">
           <a href="#" id="link-recover-creds" onclick="switchAuthMode('recover'); return false;" style="font-size:12.5px;color:var(--primary);font-weight:600;text-decoration:none;">
@@ -1145,6 +1148,14 @@
       updateInitialSetupVisibility();
       document.getElementById("login-ident").value = newAdmin.UsuarioID;
       document.getElementById("login-err").textContent = "";
+    }
+
+    function togglePasswordVisibility(inputId, btnEl) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      if (btnEl) btnEl.textContent = show ? "Ocultar" : "Mostrar";
     }
 
     function switchAuthMode(mode) {

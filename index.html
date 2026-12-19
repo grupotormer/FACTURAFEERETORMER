@@ -556,6 +556,7 @@
     }
 
     let customUserPerms = loadState("ts_custom_user_perms_v1", {});
+    let systemControls = loadState("ts_sys_controls_v1", { requireStockOnSale: false });
     let empresaInfo = loadState("ts_empresa_cfg_v1", DEFAULT_EMPRESA_INFO);
     let apiConfig = loadState("ts_api_cfg_v1", {
       tormerAppId: "",
@@ -587,6 +588,7 @@
       }
     }
     function saveCustomPerms() { safeStorageSet("ts_custom_user_perms_v1", JSON.stringify(customUserPerms)); }
+    function saveSystemControls() { safeStorageSet("ts_sys_controls_v1", JSON.stringify(systemControls)); }
     function saveApiConfig() {
       safeStorageSet("ts_api_cfg_v1", JSON.stringify(apiConfig));
       idbKvSet("ts_api_cfg_v1", apiConfig);
@@ -1435,15 +1437,15 @@
         : "";
 
       if (activeModule === "preventas") {
-        subEl.textContent = "Listas desplegables desde CLIENTES y Costos • Edición en vivo con AppSheet";
+        subEl.textContent = "";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openPreventaModal()">+ Nueva Preventa</button>`;
         renderPreventasView(contentEl);
       } else if (activeModule === "cotizaciones") {
-        subEl.textContent = "Genera y edita cotizaciones sincronizadas con AppSheet y descarga el PDF";
+        subEl.textContent = "Genera y edita cotizaciones y descarga el PDF";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openCotizacionModal()">+ Nueva Cotización</button>`;
         renderCotizacionesView(contentEl);
       } else if (activeModule === "solicitudes") {
-        subEl.textContent = "Solicitudes de anulación de ticket (genera orden en negativo sin borrar el detalle)";
+        subEl.textContent = "Solicitudes de anulación de preventas y compras";
         actEl.innerHTML = syncBtnHtml;
         renderSolicitudesView(contentEl);
       } else if (activeModule === "solicitudes_clave") {
@@ -1451,31 +1453,31 @@
         actEl.innerHTML = syncBtnHtml;
         renderSolicitudesClaveView(contentEl);
       } else if (activeModule === "costos") {
-        subEl.textContent = "Tabla maestra de productos (Costos) • Edición sincronizada con AppSheet y Stock";
+        subEl.textContent = "Tabla maestra de productos (Costos)";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openProductoModal()">+ Nuevo Producto (Costos)</button>`;
         renderCostosView(contentEl);
       } else if (activeModule === "stock") {
-        subEl.textContent = "Catálogo web (tabla stock) • Edición directa en AppSheet";
+        subEl.textContent = "Catálogo web (Stock)";
         actEl.innerHTML = syncBtnHtml;
         renderStockView(contentEl);
       } else if (activeModule === "compras") {
-        subEl.textContent = "Proveedores y productos desde AppSheet • Crear y editar compras";
+        subEl.textContent = "Registro de compras a proveedores";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openCompraModal()">+ Nueva Compra</button>`;
         renderComprasView(contentEl);
       } else if (activeModule === "clientes") {
-        subEl.textContent = "Catálogo de clientes (tabla CLIENTES) • Crear y editar en AppSheet";
+        subEl.textContent = "Catálogo de clientes";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openClienteModal()">+ Nuevo Cliente</button>`;
         renderClientesView(contentEl);
       } else if (activeModule === "proveedores") {
-        subEl.textContent = "Catálogo de proveedores (tabla Proveedores) • Crear y editar en AppSheet";
+        subEl.textContent = "Catálogo de proveedores";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openProveedorModal()">+ Nuevo Proveedor</button>`;
         renderProveedoresView(contentEl);
       } else if (activeModule === "caja") {
-        subEl.textContent = "Arqueos y cierres de caja • Crear y editar en AppSheet";
+        subEl.textContent = "Arqueos y cierres de caja";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openCajaModal()">+ Nuevo Arqueo</button>`;
         renderCajaView(contentEl);
       } else if (activeModule === "planilla") {
-        subEl.textContent = "Registro de ingresos y salidas • Crear y editar en AppSheet";
+        subEl.textContent = "Registro de ingresos y salidas";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openPlanillaModal()">+ Nuevo Registro</button>`;
         renderPlanillaView(contentEl);
       } else if (activeModule === "usuarios") {
@@ -1484,11 +1486,11 @@
         actEl.innerHTML = `${syncBtnHtml}${canManageUsers ? `<button type="button" onclick="openUsuarioModal()">+ Nuevo Usuario</button>` : ""}`;
         renderUsuariosView(contentEl);
       } else if (activeModule === "permisos") {
-        subEl.textContent = "Control granular por usuario y módulo";
+        subEl.textContent = "Control granular por usuario, módulo y facturación con stock";
         actEl.innerHTML = syncBtnHtml;
         renderPermisosOnOffView(contentEl);
       } else if (activeModule === "config_apis") {
-        subEl.textContent = "Configuración exclusiva de Admin para AppSheet API, Logo y Datos de Empresa";
+        subEl.textContent = "Configuración exclusiva de Admin para API, Logo y Datos de Empresa";
         actEl.innerHTML = syncBtnHtml;
         renderConfigApisView(contentEl);
       }
@@ -1527,7 +1529,6 @@
               <div class="row">
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openTicketModalById(this.dataset.id)">Ticket</button>
                 ${pv._syncStatus === "error" ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="retryPreventaSyncById(this.dataset.id)">↻ Reintentar</button>` : ""}
-                ${canEdit ? `<button type="button" class="secondary sm" data-id="${safeId}" onclick="openPreventaModalById(this.dataset.id)">Editar</button>` : ""}
                 ${canCancel ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="openAnularTicketModalById(this.dataset.id)">Anular</button>` : ""}
               </div>
             </td>
@@ -1668,9 +1669,28 @@
       if (idx >= 0) openPreventaModal(idx);
     }
 
+    function getDefaultCliente() {
+      return (
+        db.clientes.find(c => String(c.NombreCliente || "").trim().toUpperCase() === "CLIENTES VARIOS") ||
+        db.clientes.find(c => String(c.IDCliente || "").trim() === "9999999999999") ||
+        db.clientes[0] ||
+        {}
+      );
+    }
+
+    function getProductAvailableStock(prodId) {
+      const id = String(prodId || "").trim();
+      if (!id) return 0;
+      const st = db.stock.find(s => String(s.Material || "").trim() === id);
+      if (st && st.Stock !== undefined && st.Stock !== "") return parseFloat(st.Stock) || 0;
+      const cs = db.costos.find(p => String(p.IDProducto || "").trim() === id);
+      if (cs && cs.Stock !== undefined && cs.Stock !== "") return parseFloat(cs.Stock) || 0;
+      return 0;
+    }
+
     function openPreventaModal(editIdx = null) {
       const isEdit = editIdx !== null && db.preventas[editIdx];
-      const defaultCli = db.clientes[0] || {};
+      const defaultCli = getDefaultCliente();
       const defaultProd = db.costos[0] || {};
 
       const pv = isEdit ? cloneValue(db.preventas[editIdx]) : {
@@ -1832,6 +1852,50 @@
       row.querySelector(".pv-desc").value = opt?.dataset.desc || "";
       row.querySelector(".pv-precio").value = Number(opt?.dataset.precio || 0).toFixed(2);
       recalcPreventaModal();
+      if (selectEl.value) {
+        if (systemControls.requireStockOnSale) {
+          const disp = getProductAvailableStock(selectEl.value);
+          if (disp <= 0) {
+            flash(`El producto ${opt?.dataset.desc || selectEl.value} no tiene stock disponible (${disp}).`, "err");
+          }
+        }
+        openRequiereFacturaPopup(row, opt?.dataset.desc || selectEl.value);
+      }
+    }
+
+    function openRequiereFacturaPopup(row, prodLabel) {
+      if (!row) return;
+      const facSel = row.querySelector(".pv-req-fac");
+      if (!facSel) return;
+      const existing = document.getElementById("req-fac-popup");
+      if (existing) existing.remove();
+
+      const pop = document.createElement("div");
+      pop.id = "req-fac-popup";
+      pop.className = "modal-backdrop";
+      pop.style.zIndex = "80";
+      pop.innerHTML = `
+        <div class="modal-box" style="max-width:420px;text-align:center;" onclick="event.stopPropagation()">
+          <h3 style="margin-top:0;">¿Requiere Factura?</h3>
+          <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px;">
+            Material seleccionado:<br/><strong>${escapeHtml(prodLabel)}</strong>
+          </p>
+          <div class="row" style="justify-content:center;gap:12px;">
+            <button type="button" class="success" style="min-width:110px;" onclick="setLineRequiereFactura('SI')">SI</button>
+            <button type="button" class="secondary" style="min-width:110px;" onclick="setLineRequiereFactura('NO')">NO</button>
+          </div>
+        </div>
+      `;
+      window._pendingReqFacSelect = facSel;
+      document.body.appendChild(pop);
+    }
+
+    function setLineRequiereFactura(val) {
+      if (window._pendingReqFacSelect) {
+        window._pendingReqFacSelect.value = val === "SI" ? "SI" : "NO";
+        window._pendingReqFacSelect = null;
+      }
+      document.getElementById("req-fac-popup")?.remove();
     }
 
     function addPreventaLine() {
@@ -1908,6 +1972,14 @@
       if (!items.length || items.some(it => !it.ARTICULO || it.CANTIDAD <= 0 || it.PRECIO < 0)) {
         errEl.textContent = "Verifica que cada línea tenga un producto válido y cantidad mayor a cero.";
         return;
+      }
+      if (systemControls.requireStockOnSale) {
+        const outOfStock = items.find(it => getProductAvailableStock(it.ARTICULO) < it.CANTIDAD);
+        if (outOfStock) {
+          const disp = getProductAvailableStock(outOfStock.ARTICULO);
+          errEl.textContent = `Stock insuficiente para ${outOfStock.TextoBreve || outOfStock.ARTICULO} (disponible: ${disp}).`;
+          return;
+        }
       }
 
       let subtotal = 0;
@@ -2231,9 +2303,87 @@
       s.resueltoPor = `${session.user.UsuarioNombre} (${session.perfil})`;
       s.fechaResolucion = nowSqlString();
 
-      const pv = db.preventas.find(p => String(p.IDTransacion) === String(s.ticketId));
       let syncErr = "";
       let negId = "";
+
+      if (s.tipo === "compra") {
+        const cmp = db.compras.find(c => String(c.IDCompra) === String(s.ticketId));
+        if (cmp) {
+          cmp.Estado = approved ? "Anulado" : "Completado";
+          if (approved) {
+            let candidateNegId = `${cmp.IDCompra}-ANUL`;
+            let n = 2;
+            while (db.compras.some(c => String(c.IDCompra) === candidateNegId)) {
+              candidateNegId = `${cmp.IDCompra}-ANUL-${n++}`;
+            }
+            negId = candidateNegId;
+            const srcItems = Array.isArray(cmp.items) ? cmp.items : [];
+            const negItems = srcItems.map((it, i) => ({
+              IDDETALLE: `${negId}-D${i + 1}`,
+              SKU: it.SKU,
+              TEXTO: it.TEXTO,
+              CANTIDAD: -Math.abs(Number(it.CANTIDAD || 0)),
+              PRECIO: Math.abs(Number(it.PRECIO || 0)),
+              CATEGORIA: it.CATEGORIA || "compra",
+            }));
+            const negSub = -Math.abs(Number(cmp.subtotal || 0));
+            const negIva = -Math.abs(Number(cmp.Iva || 0));
+            const negTot = -Math.abs(Number(cmp.total || cmp.subtotal || 0));
+            const negCmp = {
+              IDCompra: negId,
+              Fecha: nowSqlString(),
+              IDProveedor: cmp.IDProveedor,
+              NombreDelProveedor: cmp.NombreDelProveedor,
+              DTENo: cmp.DTENo ? `${cmp.DTENo}-ANUL` : "",
+              Sucursal: cmp.Sucursal || session.user.Sucursal || "",
+              Fovial: cmp.Fovial ? String(-Math.abs(parseFloat(cmp.Fovial) || 0)) : "",
+              Rentenciones: cmp.Rentenciones ? String(-Math.abs(parseFloat(cmp.Rentenciones) || 0)) : "",
+              CONTRAS: cmp.CONTRAS ? String(-Math.abs(parseFloat(cmp.CONTRAS) || 0)) : "",
+              IVAPercibido: cmp.IVAPercibido ? String(-Math.abs(parseFloat(cmp.IVAPercibido) || 0)) : "",
+              Estado: "Anulado",
+              UsuarioID: session.user.UsuarioID,
+              UsuarioNombre: session.user.UsuarioNombre,
+              subtotal: negSub,
+              Iva: negIva,
+              total: negTot,
+              items: negItems,
+            };
+            db.compras.unshift(negCmp);
+            try {
+              await syncAdd("RegistroDeCompras", [{
+                IDCompra: negCmp.IDCompra, Fecha: negCmp.Fecha, IDProveedor: negCmp.IDProveedor,
+                NombreDelProveedor: negCmp.NombreDelProveedor, DTENo: negCmp.DTENo, Sucursal: negCmp.Sucursal,
+                Fovial: negCmp.Fovial, Rentenciones: negCmp.Rentenciones, CONTRAS: negCmp.CONTRAS, IVAPercibido: negCmp.IVAPercibido,
+                UsuarioID: negCmp.UsuarioID, UsuarioNombre: negCmp.UsuarioNombre,
+                SubTotal: negCmp.subtotal, Impuesto: negCmp.Iva, Iva: negCmp.Iva, Total: negCmp.total,
+              }]);
+              if (negItems.length) {
+                await syncAdd("IngresoDeCompras", negItems.map(it => ({
+                  IDDETALLE: it.IDDETALLE,
+                  IDCompra: negCmp.IDCompra,
+                  CANTIDAD: String(it.CANTIDAD),
+                  SKU: it.SKU,
+                  PRECIO: String(it.PRECIO),
+                  IMPUESTO: String((it.CANTIDAD * it.PRECIO * IVA_RATE).toFixed(4)),
+                  "TOTAL LINEA": String((it.CANTIDAD * it.PRECIO).toFixed(2)),
+                  "TEXTO BREVE": it.TEXTO,
+                  Categoria: it.CATEGORIA,
+                })));
+              }
+            } catch (err) {
+              syncErr = err.message;
+            }
+          }
+        }
+        saveDb();
+        renderSidebar();
+        renderCurrentView();
+        if (syncErr) flash(`Actualizado localmente; error de sincronización: ${syncErr}`, "err");
+        else flash(approved ? `Compra ${s.ticketId} ANULADA con orden en negativo ${negId}.` : `Solicitud ${s.id} rechazada; compra restaurada.`);
+        return;
+      }
+
+      const pv = db.preventas.find(p => String(p.IDTransacion) === String(s.ticketId));
       if (pv) {
         pv.Estado = approved ? "Anulado" : "Completado";
         try {
@@ -2758,6 +2908,14 @@
       if (!items.length || items.some(it => !it.ARTICULO || it.CANTIDAD <= 0 || it.PRECIO < 0)) {
         errEl.textContent = "Verifica que cada línea tenga un producto válido y cantidad mayor a cero.";
         return;
+      }
+      if (systemControls.requireStockOnSale) {
+        const outOfStock = items.find(it => getProductAvailableStock(it.ARTICULO) < it.CANTIDAD);
+        if (outOfStock) {
+          const disp = getProductAvailableStock(outOfStock.ARTICULO);
+          errEl.textContent = `Stock insuficiente para ${outOfStock.TextoBreve || outOfStock.ARTICULO} (disponible: ${disp}).`;
+          return;
+        }
       }
 
       const subtotal = items.reduce((acc, it) => acc + it.CANTIDAD * it.PRECIO, 0);
@@ -3284,9 +3442,14 @@
 
     function renderComprasView(container) {
       const filtered = db.compras.filter(c =>
-        matchesSearch([c.IDCompra, c.NombreDelProveedor, c.Fecha, c.DTENo])
+        matchesSearch([c.IDCompra, c.NombreDelProveedor, c.Fecha, c.DTENo, c.Estado])
       );
-      const rows = filtered.map(c => `
+      const rows = filtered.map(c => {
+        const estado = c.Estado || "Completado";
+        const badgeCls = estado === "Anulado" ? "badge-off" : (estado === "Anulación Pendiente" ? "badge-warn" : "badge-ok");
+        const canCancel = estado !== "Anulado" && estado !== "Anulación Pendiente";
+        const safeId = escapeAttr(c.IDCompra);
+        return `
         <tr>
           <td><strong>${escapeHtml(c.IDCompra)}</strong></td>
           <td>${escapeHtml(c.Fecha)}</td>
@@ -3294,18 +3457,87 @@
           <td>${escapeHtml(c.DTENo || "—")}</td>
           <td>$${Number(c.subtotal || 0).toFixed(2)}</td>
           <td>$${Number(c.total || 0).toFixed(2)}</td>
-          <td><button type="button" class="secondary sm" data-id="${escapeAttr(c.IDCompra)}" onclick="openCompraModal(this.dataset.id)">Editar</button></td>
+          <td><span class="badge ${badgeCls}">${escapeHtml(estado)}</span></td>
+          <td>
+            <div class="row">
+              ${estado !== "Anulado" ? `<button type="button" class="secondary sm" data-id="${safeId}" onclick="openCompraModal(this.dataset.id)">Editar</button>` : ""}
+              ${canCancel ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="openAnularCompraModalById(this.dataset.id)">Anular</button>` : ""}
+            </div>
+          </td>
         </tr>
-      `).join("");
+      `;
+      }).join("");
       container.innerHTML = `
         <div class="card">
-          ${renderSearchBar("Buscar compra por ID, proveedor, fecha o DTE...")}
+          ${renderSearchBar("Buscar compra por ID, proveedor, fecha, DTE o estado...")}
           <div class="table-wrap"><table>
-            <thead><tr><th>IDCompra</th><th>Fecha</th><th>Proveedor</th><th>DTE</th><th>SubTotal</th><th>Total</th><th>Acción</th></tr></thead>
-            <tbody>${rows || `<tr><td colspan="7">Sin compras registradas.</td></tr>`}</tbody>
+            <thead><tr><th>IDCompra</th><th>Fecha</th><th>Proveedor</th><th>DTE</th><th>SubTotal</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="8">Sin compras registradas.</td></tr>`}</tbody>
           </table></div>
         </div>
       `;
+    }
+
+    function openAnularCompraModalById(cmpId) {
+      const idx = db.compras.findIndex(c => String(c.IDCompra) === String(cmpId));
+      if (idx < 0) return;
+      const cmp = db.compras[idx];
+      const approvers = getGerenteAndAdminUsers();
+      const approverListText = approvers.length
+        ? approvers.map(u => `${u.UsuarioNombre} (${u.UsuarioPerfil}${u.Correo ? " — " + u.Correo : ""})`).join(", ")
+        : "No hay usuarios Gerente/Admin configurados aún";
+
+      openModal(`
+        <h3>Solicitar Anulación de Compra</h3>
+        <p style="font-size:13px;color:var(--muted);">
+          Anular la compra <strong>${escapeHtml(cmp.IDCompra)}</strong> requiere aprobación de <strong>Gerente</strong> y <strong>Admin</strong>.
+        </p>
+        <div class="card" style="background:#f8fafc;padding:12px;font-size:12.5px;">
+          <div><strong>Destinatarios (Gerente y Admin):</strong> ${escapeHtml(approverListText)}</div>
+          <div style="margin-top:4px;"><strong>Proveedor:</strong> ${escapeHtml(cmp.NombreDelProveedor)} | <strong>Total:</strong> $${Number(cmp.total ?? cmp.subtotal ?? 0).toFixed(2)}</div>
+        </div>
+        <form onsubmit="submitAnulacionCompraRequest(event, ${idx})">
+          <label>Motivo de la anulación</label>
+          <textarea id="anul-cmp-motivo" rows="3" required placeholder="Describe el motivo de la solicitud de anulación..."></textarea>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
+            <button type="submit" class="warning">Enviar Solicitud a Gerente y Admin</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function submitAnulacionCompraRequest(e, cmpIdx) {
+      e.preventDefault();
+      const cmp = db.compras[cmpIdx];
+      if (!cmp) return;
+      const motivo = document.getElementById("anul-cmp-motivo").value.trim();
+      const approvers = getGerenteAndAdminUsers();
+      const emails = approvers.map(u => String(u.Correo || "").trim()).filter(Boolean);
+
+      const reqObj = {
+        id: `ANUL-CMP-${Date.now().toString().slice(-6)}`,
+        tipo: "compra",
+        ticketId: cmp.IDCompra,
+        cliente: cmp.NombreDelProveedor,
+        total: Number(cmp.total ?? cmp.subtotal ?? 0),
+        motivo,
+        solicitadoPor: `${session.user.UsuarioNombre} (${session.user.UsuarioID})`,
+        destinatarios: approvers.map(u => ({ usuarioId: u.UsuarioID, nombre: u.UsuarioNombre, perfil: u.UsuarioPerfil, correo: u.Correo })),
+        fechaSolicitud: nowSqlString(),
+        estado: "Pendiente",
+        resueltoPor: "",
+        fechaResolucion: "",
+      };
+
+      db.solicitudesAnulacion.unshift(reqObj);
+      db.compras[cmpIdx].Estado = "Anulación Pendiente";
+      saveDb();
+
+      closeModal();
+      renderSidebar();
+      renderCurrentView();
+      flash(emails.length ? `Solicitud ${reqObj.id} enviada a Gerente y Admin.` : `Solicitud ${reqObj.id} registrada como Pendiente.`);
     }
 
     function openCompraModal(editId = null) {
@@ -3346,6 +3578,12 @@
           <div class="grid-2">
             <div><label>No. DTE</label><input id="cmp-dte" value="${escapeAttr(cmp.DTENo || "")}" placeholder="Número de DTE (opcional)" /></div>
             <div><label>Sucursal</label><input id="cmp-suc" value="${escapeAttr(cmp.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
+          </div>
+          <div class="grid-3" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));">
+            <div><label>Fovial ($)</label><input id="cmp-fovial" type="number" step="0.01" value="${escapeAttr(cmp.Fovial ?? "")}" placeholder="0.00" oninput="recalcCompraModal()" /></div>
+            <div><label>Retenciones ($)</label><input id="cmp-retenciones" type="number" step="0.01" value="${escapeAttr(cmp.Rentenciones ?? "")}" placeholder="0.00" oninput="recalcCompraModal()" /></div>
+            <div><label>CONTRAS ($)</label><input id="cmp-contras" type="number" step="0.01" value="${escapeAttr(cmp.CONTRAS ?? "")}" placeholder="0.00" oninput="recalcCompraModal()" /></div>
+            <div><label>IVA Percibido ($)</label><input id="cmp-iva-percibido" type="number" step="0.01" value="${escapeAttr(cmp.IVAPercibido ?? "")}" placeholder="0.00" oninput="recalcCompraModal()" /></div>
           </div>
           <div class="row between" style="margin:8px 0;"><strong>Productos (Tabla Costos)</strong><button type="button" class="secondary sm" onclick="addCompraLine()">+ Agregar línea</button></div>
           <div id="cmp-lines">${linesHtml}</div>
@@ -3396,9 +3634,14 @@
         sub += cant * precio;
       });
       const iva = sub * IVA_RATE;
+      const fovial = parseFloat(document.getElementById("cmp-fovial")?.value) || 0;
+      const retenciones = parseFloat(document.getElementById("cmp-retenciones")?.value) || 0;
+      const contras = parseFloat(document.getElementById("cmp-contras")?.value) || 0;
+      const ivaPercibido = parseFloat(document.getElementById("cmp-iva-percibido")?.value) || 0;
+      const total = sub + iva + fovial + contras + ivaPercibido + retenciones;
       document.getElementById("cmp-sum-sub").textContent = `$${sub.toFixed(2)}`;
       document.getElementById("cmp-sum-iva").textContent = `$${iva.toFixed(2)}`;
-      document.getElementById("cmp-sum-tot").textContent = `$${(sub + iva).toFixed(2)}`;
+      document.getElementById("cmp-sum-tot").textContent = `$${total.toFixed(2)}`;
     }
 
     async function saveCompra(e, editIdx = null) {
@@ -3434,6 +3677,14 @@
       }
 
       const subtotal = items.reduce((acc, it) => acc + it.CANTIDAD * it.PRECIO, 0);
+      const iva = subtotal * IVA_RATE;
+      const fovialRaw = document.getElementById("cmp-fovial")?.value?.trim() || "";
+      const retRaw = document.getElementById("cmp-retenciones")?.value?.trim() || "";
+      const contrasRaw = document.getElementById("cmp-contras")?.value?.trim() || "";
+      const ivaPercRaw = document.getElementById("cmp-iva-percibido")?.value?.trim() || "";
+      const extraTaxes = (parseFloat(fovialRaw) || 0) + (parseFloat(retRaw) || 0) + (parseFloat(contrasRaw) || 0) + (parseFloat(ivaPercRaw) || 0);
+      const total = subtotal + iva + extraTaxes;
+
       const cleanItems = items.map(({ _isNew, ...rest }) => rest);
       const cmp = {
         IDCompra: cmpId,
@@ -3442,9 +3693,14 @@
         NombreDelProveedor: provOpt?.dataset.nombre || "",
         DTENo: document.getElementById("cmp-dte").value.trim(),
         Sucursal: document.getElementById("cmp-suc").value.trim(),
+        Fovial: fovialRaw,
+        Rentenciones: retRaw,
+        CONTRAS: contrasRaw,
+        IVAPercibido: ivaPercRaw,
+        Estado: editIdx !== null ? (db.compras[editIdx]?.Estado || "Completado") : "Completado",
         UsuarioID: session.user.UsuarioID,
         UsuarioNombre: session.user.UsuarioNombre,
-        subtotal, Iva: subtotal * IVA_RATE, total: subtotal * (1 + IVA_RATE), items: cleanItems,
+        subtotal, Iva: iva, total, items: cleanItems,
       };
 
       const buildIngRow = (it) => ({
@@ -3462,6 +3718,7 @@
       const headerPayload = {
         IDCompra: cmp.IDCompra, Fecha: cmp.Fecha, IDProveedor: cmp.IDProveedor,
         NombreDelProveedor: cmp.NombreDelProveedor, DTENo: cmp.DTENo, Sucursal: cmp.Sucursal,
+        Fovial: cmp.Fovial, Rentenciones: cmp.Rentenciones, CONTRAS: cmp.CONTRAS, IVAPercibido: cmp.IVAPercibido,
         UsuarioID: cmp.UsuarioID, UsuarioNombre: cmp.UsuarioNombre,
         SubTotal: cmp.subtotal, Impuesto: cmp.Iva, Iva: cmp.Iva, Total: cmp.total,
       };
@@ -4047,7 +4304,32 @@
         return `<tr><td><strong>${escapeHtml(uid)}</strong><br/><small style="color:var(--muted);">${escapeHtml(u.UsuarioNombre)} (${escapeHtml(u.UsuarioPerfil)})</small></td>${cells}</tr>`;
       }).join("");
 
-      container.innerHTML = `<div class="card"><p style="margin-top:0;font-size:13px;color:var(--muted);">Activa o desactiva con un clic el acceso de cada usuario a cada función del sistema (los usuarios Admin mantienen acceso completo).</p><div class="table-wrap"><table><thead><tr><th>Usuario</th>${headerCols}</tr></thead><tbody>${bodyRows || `<tr><td colspan="${targetModules.length + 1}">Sin usuarios registrados.</td></tr>`}</tbody></table></div></div>`;
+      container.innerHTML = `
+        <div class="card" style="margin-bottom:14px;">
+          <div class="row between">
+            <div>
+              <strong>Facturar solo productos con stock disponible</strong>
+              <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">
+                Activa este control cuando el inventario esté al día para bloquear en Preventas cualquier producto sin existencias.
+              </div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" ${systemControls.requireStockOnSale ? "checked" : ""} onchange="toggleRequireStockOnSale(this.checked)" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="card"><p style="margin-top:0;font-size:13px;color:var(--muted);">Activa o desactiva con un clic el acceso de cada usuario a cada función del sistema (los usuarios Admin mantienen acceso completo).</p><div class="table-wrap"><table><thead><tr><th>Usuario</th>${headerCols}</tr></thead><tbody>${bodyRows || `<tr><td colspan="${targetModules.length + 1}">Sin usuarios registrados.</td></tr>`}</tbody></table></div></div>
+      `;
+    }
+
+    function toggleRequireStockOnSale(enabled) {
+      if (!canCurrentUserManageUsers()) return;
+      systemControls.requireStockOnSale = Boolean(enabled);
+      saveSystemControls();
+      flash(enabled
+        ? "Control de stock activado: solo se podrán facturar productos con stock disponible."
+        : "Control de stock desactivado.");
     }
 
     function toggleUserModulePerm(usuarioId, modId, enabled) {

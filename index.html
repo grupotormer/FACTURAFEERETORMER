@@ -1582,9 +1582,12 @@
       return opts.join("");
     }
 
-    function buildProductoOptions(selectedId = "", fallbackDesc = "", fallbackPrice = 0, fallbackUnmed = "PZA", query = "") {
+    function buildProductoOptions(selectedId = "", fallbackDesc = "", fallbackPrice = 0, fallbackUnmed = "PZA", query = "", onlyInStock = false) {
       const q = String(query || "").trim();
-      const filtered = rankAndFilterItems(db.costos, q, p => [p.TextoBreve, p.IDProducto, p.Categoria, p.Marca]);
+      const sourceList = (onlyInStock && systemControls.requireStockOnSale)
+        ? db.costos.filter(p => getProductAvailableStock(p.IDProducto) > 0)
+        : db.costos;
+      const filtered = rankAndFilterItems(sourceList, q, p => [p.TextoBreve, p.IDProducto, p.Categoria, p.Marca]);
       const opts = filtered.map(p => {
         const precio = getProductSellPrice(p);
         const sel = String(p.IDProducto) === String(selectedId) ? "selected" : "";
@@ -1629,7 +1632,8 @@
       if (kind === "cliente") {
         sel.innerHTML = buildClienteOptions(prevVal, "", q);
       } else if (kind === "producto") {
-        sel.innerHTML = buildProductoOptions(prevVal, "", 0, "PZA", q);
+        const onlyInStock = Boolean(inputEl?.closest?.("#pv-lines, #cot-lines"));
+        sel.innerHTML = buildProductoOptions(prevVal, "", 0, "PZA", q, onlyInStock);
       } else if (kind === "proveedor") {
         sel.innerHTML = buildProveedorOptions(prevVal, "", q);
       }
@@ -1768,7 +1772,7 @@
             <label>Producto (Costos)</label>
             <input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" ${isEdit && it.IDDETALLE ? "disabled" : ""} />
             <select class="pv-prod" onchange="onPreventaProdChange(this, ${Boolean(isEdit && it.IDDETALLE)})" ${isEdit && it.IDDETALLE ? "disabled" : ""}>
-              ${buildProductoOptions(it.ARTICULO, it.TextoBreve, it.PRECIO, it.UNMED)}
+              ${buildProductoOptions(it.ARTICULO, it.TextoBreve, it.PRECIO, it.UNMED, "", true)}
             </select>
           </div>
           <div>
@@ -1943,7 +1947,7 @@
       div.className = "line-row pv-line-row";
       div.dataset.line = idx;
       div.innerHTML = `
-        <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="pv-prod" onchange="onPreventaProdChange(this, false)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
+        <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="pv-prod" onchange="onPreventaProdChange(this, false)">${buildProductoOptions(p0.IDProducto || "", "", 0, "PZA", "", true)}</select></div>
         <div><label>Descripción</label><input class="pv-desc" value="${escapeAttr(p0.TextoBreve || "")}" readonly /></div>
         <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="pv-cant" value="1" oninput="recalcPreventaModal()" /></div>
         <div><label>Precio</label><input type="number" step="0.01" min="0" required class="pv-precio" value="${precio0.toFixed(2)}" oninput="recalcPreventaModal()" /></div>
@@ -2821,7 +2825,7 @@
 
       const linesHtml = safeItems.map(it => `
         <div class="line-row" data-det-id="${escapeAttr(it.IDDETALLE || "")}">
-          <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(it.ARTICULO || "", it.TextoBreve, it.PRECIO, it.UNMED)}</select></div>
+          <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(it.ARTICULO || "", it.TextoBreve, it.PRECIO, it.UNMED, "", true)}</select></div>
           <div><label>Texto Breve</label><input class="cot-desc" value="${escapeAttr(it.TextoBreve || "")}" placeholder="Descripción" /></div>
           <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cot-cant" value="${Number(it.CANTIDAD || 1)}" oninput="recalcCotModal()" /></div>
           <div><label>Precio Unidad</label><input type="number" step="0.01" min="0" required class="cot-precio" value="${Number(it.PRECIO || 0).toFixed(2)}" oninput="recalcCotModal()" /></div>
@@ -2891,7 +2895,7 @@
       const div = document.createElement("div");
       div.className = "line-row";
       div.innerHTML = `
-        <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(p0.IDProducto || "")}</select></div>
+        <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="cot-prod" onchange="onCotProdChange(this)">${buildProductoOptions(p0.IDProducto || "", "", 0, "PZA", "", true)}</select></div>
         <div><label>Texto Breve</label><input class="cot-desc" value="${escapeAttr(p0.TextoBreve || "")}" placeholder="Descripción" /></div>
         <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cot-cant" value="1" oninput="recalcCotModal()" /></div>
         <div><label>Precio Unidad</label><input type="number" step="0.01" min="0" required class="cot-precio" value="${precio0.toFixed(2)}" oninput="recalcCotModal()" /></div>

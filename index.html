@@ -899,6 +899,17 @@
         });
 
         tasks.push(
+          appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "SolicitudesAnulacion", "Find", [])
+            .then(rows => { if (Array.isArray(rows)) db.solicitudesAnulacion = rows.slice().reverse(); })
+            .catch(() => {})
+        );
+        tasks.push(
+          appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "SolicitudesClave", "Find", [])
+            .then(rows => { if (Array.isArray(rows)) db.solicitudesClave = rows.slice().reverse(); })
+            .catch(() => {})
+        );
+
+        tasks.push(
           appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "DATOS EMPRESA", "Find", [])
             .then(rows => {
               if (!Array.isArray(rows) || !rows.length) return;
@@ -1286,7 +1297,7 @@
 
         const reqId = `REC-${Date.now().toString().slice(-6)}`;
         const verifCode = String(Math.floor(100000 + Math.random() * 900000));
-        db.solicitudesClave.unshift({
+        const reqObj = {
           id: reqId,
           fecha: nowSqlString(),
           datoIngresado: identInput,
@@ -1298,8 +1309,12 @@
           estado: "Pendiente",
           enviadoPor: "",
           fechaEnvio: "",
-        });
+        };
+        db.solicitudesClave.unshift(reqObj);
         saveDb();
+        if (isLiveEnabled()) {
+          await syncAdd("SolicitudesClave", [reqObj]).catch(() => {});
+        }
         document.getElementById("form-recover").reset();
         msgEl.textContent = `Solicitud ${reqId} enviada al Administrador. Cuando recibas tu código de verificación por correo, haz clic en "Ya tengo mi código".`;
       } catch (err) {
@@ -1357,6 +1372,9 @@
         req.estado = "Usado";
         req.fechaEnvio = nowSqlString();
         saveDb();
+        if (isLiveEnabled()) {
+          await syncEdit("SolicitudesClave", [{ id: req.id, estado: req.estado, fechaEnvio: req.fechaEnvio }]).catch(() => {});
+        }
         document.getElementById("form-reset-pass")?.reset();
         document.getElementById("login-ident").value = userObj.UsuarioID;
         msgEl.textContent = "Contraseña actualizada correctamente. Ya puedes iniciar sesión.";
@@ -2438,6 +2456,19 @@
       let syncErr = "";
       try {
         await syncEdit("Preventa", [{ IDTransacion: pv.IDTransacion, Estado: "Anulación Pendiente" }]);
+        await syncAdd("SolicitudesAnulacion", [{
+          id: reqObj.id,
+          tipo: "preventa",
+          ticketId: reqObj.ticketId,
+          cliente: reqObj.cliente,
+          total: reqObj.total,
+          motivo: reqObj.motivo,
+          solicitadoPor: reqObj.solicitadoPor,
+          fechaSolicitud: reqObj.fechaSolicitud,
+          estado: reqObj.estado,
+          resueltoPor: "",
+          fechaResolucion: "",
+        }]).catch(() => {});
       } catch (err) {
         syncErr = err.message;
       }
@@ -2576,6 +2607,14 @@
           }
         }
         saveDb();
+        if (isLiveEnabled()) {
+          await syncEdit("SolicitudesAnulacion", [{
+            id: s.id,
+            estado: s.estado,
+            resueltoPor: s.resueltoPor,
+            fechaResolucion: s.fechaResolucion,
+          }]).catch(() => {});
+        }
         renderSidebar();
         renderCurrentView();
         if (syncErr) flash(`Actualizado localmente; error de sincronización: ${syncErr}`, "err");
@@ -2708,6 +2747,14 @@
       }
 
       saveDb();
+      if (isLiveEnabled()) {
+        await syncEdit("SolicitudesAnulacion", [{
+          id: s.id,
+          estado: s.estado,
+          resueltoPor: s.resueltoPor,
+          fechaResolucion: s.fechaResolucion,
+        }]).catch(() => {});
+      }
       renderSidebar();
       renderCurrentView();
       if (syncErr) {
@@ -2799,6 +2846,15 @@
       req.enviadoPor = `${session.user.UsuarioNombre} (${session.user.UsuarioID})`;
       req.fechaEnvio = nowSqlString();
       saveDb();
+      if (isLiveEnabled()) {
+        syncEdit("SolicitudesClave", [{
+          id: req.id,
+          codigoVerificacion: req.codigoVerificacion,
+          estado: req.estado,
+          enviadoPor: req.enviadoPor,
+          fechaEnvio: req.fechaEnvio,
+        }]).catch(() => {});
+      }
       renderSidebar();
       renderCurrentView();
 
@@ -2829,6 +2885,14 @@
       req.enviadoPor = `${session.user.UsuarioNombre} (${session.user.UsuarioID})`;
       req.fechaEnvio = nowSqlString();
       saveDb();
+      if (isLiveEnabled()) {
+        syncEdit("SolicitudesClave", [{
+          id: req.id,
+          estado: req.estado,
+          enviadoPor: req.enviadoPor,
+          fechaEnvio: req.fechaEnvio,
+        }]).catch(() => {});
+      }
       renderSidebar();
       renderCurrentView();
       flash(`Solicitud ${reqId} rechazada.`);
@@ -3752,6 +3816,21 @@
       db.solicitudesAnulacion.unshift(reqObj);
       db.compras[cmpIdx].Estado = "Anulación Pendiente";
       saveDb();
+      if (isLiveEnabled()) {
+        await syncAdd("SolicitudesAnulacion", [{
+          id: reqObj.id,
+          tipo: "compra",
+          ticketId: reqObj.ticketId,
+          cliente: reqObj.cliente,
+          total: reqObj.total,
+          motivo: reqObj.motivo,
+          solicitadoPor: reqObj.solicitadoPor,
+          fechaSolicitud: reqObj.fechaSolicitud,
+          estado: reqObj.estado,
+          resueltoPor: "",
+          fechaResolucion: "",
+        }]).catch(() => {});
+      }
 
       closeModal();
       renderSidebar();

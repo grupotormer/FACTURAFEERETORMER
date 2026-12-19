@@ -2398,7 +2398,8 @@
               <div style="margin-top:18px;padding-top:12px;border-top:1px solid #e2e8f0;text-align:center;font-size:12px;color:#475569;">
                 <p style="margin:0 0 6px;">Visita nuestra tienda en línea:</p>
                 <a href="${escapeAttr(storeUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:none;font-size:13px;">${escapeHtml(storeUrl)}</a>
-                <p style="margin:10px 0 2px;font-size:11px;color:#64748b;">${escapeHtml(empresaInfo.pie1 || "¡GRACIAS POR SU PREFERENCIA!")}</p>
+                <p style="margin:12px 0 4px;font-size:12px;font-weight:700;color:#0f172a;">Saludos, Ferre Tormer, un miembro de Grupo Tormer.</p>
+                <p style="margin:8px 0 2px;font-size:11px;color:#64748b;">${escapeHtml(empresaInfo.pie1 || "¡GRACIAS POR SU PREFERENCIA!")}</p>
                 <p style="margin:0;font-size:10.5px;color:#94a3b8;">${escapeHtml(empresaInfo.pie2 || "")}</p>
               </div>
             </div>
@@ -2425,7 +2426,7 @@
         `Detalle:\n${detailLines}\n\n` +
         `Total: $${Number(target.total || 0).toFixed(2)}\n\n` +
         `Visita nuestra página web: ${storeUrl}\n\n` +
-        `Saludos,\n${empresaInfo.nombre || "Grupo Tormer"}`;
+        `Saludos, Ferre Tormer, un miembro de Grupo Tormer.`;
       sendAutomatedEmail({
         fromEmail: apiConfig.emailFromPreventas || empresaInfo.correo || "",
         toEmail: cliEmail,
@@ -4587,7 +4588,7 @@
       const fullName = document.getElementById("usr-nombre").value.trim();
       const passInput = document.getElementById("usr-pass").value;
       const prevUser = editIdx !== null ? db.usuarios[editIdx] : null;
-      const finalPass = passInput || prevUser?.["UsuarioContraseña"] || "";
+      const finalPass = passInput || prevUser?.["UsuarioContraseña"] || `Tormer${Math.floor(1000 + Math.random() * 9000)}#`;
       if (!finalPass) { errEl.textContent = "La contraseña es obligatoria."; return; }
 
       const u = {
@@ -4623,6 +4624,46 @@
           syncErr = err.message;
         }
       }
+
+      if (editIdx === null) {
+        const verifCode = String(Math.floor(100000 + Math.random() * 900000));
+        const reqObj = {
+          id: `BIENV-${Date.now().toString().slice(-6)}`,
+          fecha: nowSqlString(),
+          datoIngresado: u.Correo || u.UsuarioID,
+          nota: "Nuevo usuario registrado",
+          usuarioId: u.UsuarioID,
+          usuarioNombre: u.UsuarioNombre,
+          correoDestino: u.Correo,
+          codigoVerificacion: verifCode,
+          estado: "Enviado",
+          enviadoPor: "Sistema (Bienvenida)",
+          fechaEnvio: nowSqlString(),
+        };
+        db.solicitudesClave.unshift(reqObj);
+        saveDb();
+        if (isLiveEnabled()) {
+          await syncAdd("SolicitudesClave", [reqObj]).catch(() => {});
+        }
+        if (u.Correo && apiConfig.emailWebhookUrl) {
+          sendAutomatedEmail({
+            fromEmail: apiConfig.emailFromIT || empresaInfo.correo || "",
+            toEmail: u.Correo,
+            subject: "Bienvenido a Grupo Tormer — Datos de acceso",
+            textBody:
+              `¡Bienvenido a Grupo Tormer, ${u.UsuarioNombre || u.UsuarioID}!\n\n` +
+              `Tu cuenta en Tormer System ha sido creada con éxito.\n\n` +
+              `Usuario: ${u.UsuarioID}\n` +
+              `Perfil: ${u.UsuarioPerfil}\n` +
+              `Sucursal: ${u.Sucursal || "Principal"}\n` +
+              `Código de verificación para cambio de contraseña: ${verifCode}\n\n` +
+              `Para establecer tu contraseña personal, entra al sistema, haz clic en "Recuperar usuario y contraseña" -> "Ya tengo mi código" e ingresa tu usuario y el código ${verifCode}.\n\n` +
+              `Saludos,\nGrupo Tormer | Departamento de IT`,
+            category: "it",
+          }).catch(() => {});
+        }
+      }
+
       closeModal();
       renderCurrentView();
       if (syncErr) flash(`Usuario guardado localmente; error AppSheet: ${syncErr}`, "err");

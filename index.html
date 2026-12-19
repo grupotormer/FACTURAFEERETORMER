@@ -2286,11 +2286,68 @@
       await syncPreventaToAppSheet(record, items, isEditMode, buildDetRow);
     }
 
+    function buildPreventaEmailHtml(target) {
+      const storeUrl = getStoreUrl();
+      const rowsHtml = (target.items || []).map(it => {
+        const cant = Number(it.CANTIDAD || 0);
+        const precio = Number(it.PRECIO || 0);
+        const sub = cant * precio;
+        return `
+          <tr>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;">${escapeHtml(it.TextoBreve || it.ARTICULO)}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:center;color:#334155;">${cant} ${escapeHtml(it.UNMED || "PZA")}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;color:#334155;">$${precio.toFixed(2)}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;color:#0f172a;">$${sub.toFixed(2)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      return `
+        <div style="font-family:Arial,Helvetica,sans-serif;background:#f1f5f9;padding:24px 12px;margin:0;">
+          <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
+            <div style="background:#0f172a;color:#ffffff;padding:20px 24px;">
+              <h2 style="margin:0;font-size:20px;">Ferre Tormer Facturación</h2>
+              <p style="margin:6px 0 0;font-size:13px;color:#cbd5e1;">Comprobante de Preventa #${escapeHtml(target.IDTransacion)}</p>
+            </div>
+            <div style="padding:20px 24px;">
+              <p style="margin:0 0 14px;font-size:14px;color:#0f172a;">Hola <strong>${escapeHtml(target.NombreDelCliente || "Cliente")}</strong>,</p>
+              <p style="margin:0 0 16px;font-size:13.5px;color:#475569;">Gracias por tu compra. Aquí tienes el detalle de tu venta:</p>
+              <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#334155;">
+                <div><strong>Fecha:</strong> ${escapeHtml(target.FECHA || "")}</div>
+                <div style="margin-top:4px;"><strong>Sucursal:</strong> ${escapeHtml(target.Sucursal || "Principal")}</div>
+                <div style="margin-top:4px;"><strong>Forma de pago:</strong> ${escapeHtml(target.FormaDePago || "Efectivo")}</div>
+              </div>
+              <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;">
+                <thead>
+                  <tr style="background:#f8fafc;color:#334155;">
+                    <th style="padding:8px 10px;text-align:left;border-bottom:2px solid #cbd5e1;">Producto</th>
+                    <th style="padding:8px 10px;text-align:center;border-bottom:2px solid #cbd5e1;">Cant.</th>
+                    <th style="padding:8px 10px;text-align:right;border-bottom:2px solid #cbd5e1;">Precio</th>
+                    <th style="padding:8px 10px;text-align:right;border-bottom:2px solid #cbd5e1;">Total</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+              <div style="text-align:right;font-size:16px;font-weight:700;color:#0f172a;padding:10px 0;border-top:2px solid #0f172a;">
+                Total: $${Number(target.total || 0).toFixed(2)}
+              </div>
+              <div style="margin-top:18px;padding-top:14px;border-top:1px solid #e2e8f0;text-align:center;font-size:12.5px;color:#475569;">
+                <p style="margin:0 0 6px;">Visita nuestra tienda en línea:</p>
+                <a href="${escapeAttr(storeUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:none;">${escapeHtml(storeUrl)}</a>
+                <p style="margin:12px 0 0;font-size:11.5px;color:#64748b;">${escapeHtml(empresaInfo.nombre || "Ferre Tormer")}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function sendPreventaOrderEmail(target) {
       if (!target || !apiConfig.emailWebhookUrl) return;
       const cliObj = db.clientes.find(c => String(c.IDCliente) === String(target.IDCliente));
       const cliEmail = String(cliObj?.Email || "").trim();
       if (!cliEmail) return;
+      const storeUrl = getStoreUrl();
       const detailLines = (target.items || []).map(it =>
         `- ${it.TextoBreve || it.ARTICULO}: ${it.CANTIDAD} ${it.UNMED || "PZA"} x $${Number(it.PRECIO || 0).toFixed(2)} = $${(Number(it.CANTIDAD || 0) * Number(it.PRECIO || 0)).toFixed(2)}`
       ).join("\n");
@@ -2302,17 +2359,19 @@
         `Forma de pago: ${target.FormaDePago || "Efectivo"}\n\n` +
         `Detalle:\n${detailLines}\n\n` +
         `Total: $${Number(target.total || 0).toFixed(2)}\n\n` +
+        `Visita nuestra página web: ${storeUrl}\n\n` +
         `Saludos,\n${empresaInfo.nombre || "Grupo Tormer"}`;
       sendAutomatedEmail({
         fromEmail: apiConfig.emailFromPreventas || empresaInfo.correo || "",
         toEmail: cliEmail,
-        subject: `Detalle de orden #${target.IDTransacion} — ${empresaInfo.nombre || "Ferre Tormer"}`,
+        subject: "Ferre Tormer Facturación",
         textBody: bodyTxt,
+        htmlBody: buildPreventaEmailHtml(target),
         category: "preventa",
       }).catch(() => {});
     }
 
-    async function sendAutomatedEmail({ fromEmail, toEmail, subject, textBody, category = "general" }) {
+    async function sendAutomatedEmail({ fromEmail, toEmail, subject, textBody, htmlBody = "", category = "general" }) {
       const to = String(toEmail || "").trim();
       if (!to) return { sent: false, reason: "Sin correo destino" };
       const webhook = String(apiConfig.emailWebhookUrl || "").trim();
@@ -2326,6 +2385,7 @@
           to,
           subject,
           text: textBody,
+          html: htmlBody || "",
           category,
         }),
       });

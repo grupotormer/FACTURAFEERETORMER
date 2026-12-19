@@ -2316,92 +2316,115 @@
       const storeUrl = getStoreUrl();
       const logoUrl = getPublicAssetUrl(getRepoLogoSrc());
       const qrUrl = getQrImageUrl(storeUrl);
+      const cliObj = db.clientes.find(c => String(c.IDCliente) === String(target.IDCliente)) || {};
+      const cliNit = cliObj.NIT || target.IDCliente || "";
+      const cliDir = target.Direccion || cliObj.Direccion || "N/A";
+      const cliEmail = cliObj.Email || "";
+      const asesorNombre = target.UsuarioNombre || session?.user?.UsuarioNombre || "";
+      const asesorCorreo = session?.user?.Correo || "";
       const total = Number(target.total ?? target.subtotal ?? 0);
-      const iva = Number(target.Iva ?? (total - total / (1 + IVA_RATE)));
-      const neto = Number(target.PrecioSinIva ?? (total - iva));
       const rowsHtml = (target.items || []).map(it => {
         const cant = Number(it.CANTIDAD || 0);
         const precio = Number(it.PRECIO || 0);
         const sub = cant * precio;
         return `
           <tr>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#334155;font-size:12px;">${escapeHtml(it.ARTICULO || "")}</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:center;color:#334155;font-size:12px;">${cant} ${escapeHtml(it.UNMED || "PZA")}</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:12.5px;">${escapeHtml(it.TextoBreve || it.ARTICULO)}</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;color:#334155;font-size:12px;">$${precio.toFixed(2)}</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;color:#0f172a;font-size:12.5px;">$${sub.toFixed(2)}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:12px;">${escapeHtml(it.ARTICULO || "")}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:12px;">${cant.toFixed(2)}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:12px;">${escapeHtml(it.TextoBreve || it.ARTICULO)}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;color:#0f172a;font-size:12px;">$${precio.toFixed(2)}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;color:#0f172a;font-size:12px;">$${sub.toFixed(2)}</td>
           </tr>
         `;
       }).join("");
 
       return `
-        <div style="font-family:Arial,Helvetica,sans-serif;background:#f1f5f9;padding:20px 10px;margin:0;">
-          <div style="max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">
-            <table style="width:100%;border-collapse:collapse;border-bottom:2px solid #e2e8f0;">
+        <div style="font-family:Arial,Helvetica,sans-serif;background:#ffffff;padding:18px;margin:0;color:#0f172a;">
+          <div style="max-width:740px;margin:0 auto;background:#ffffff;">
+            <table style="width:100%;border-collapse:collapse;border-bottom:1px solid #cbd5e1;">
               <tr>
-                <td style="padding:16px 20px;vertical-align:middle;width:95px;">
-                  <img src="${escapeAttr(logoUrl)}" alt="Logo" style="max-width:85px;max-height:60px;display:block;" />
+                <td style="padding:0 10px 12px 0;vertical-align:middle;width:110px;">
+                  <img src="${escapeAttr(logoUrl)}" alt="Logo" style="max-width:105px;max-height:68px;display:block;" />
                 </td>
-                <td style="padding:16px 8px;vertical-align:middle;width:72px;">
-                  <img src="${escapeAttr(qrUrl)}" alt="QR" style="width:64px;height:64px;display:block;" />
+                <td style="padding:0 14px 12px 0;vertical-align:middle;width:74px;">
+                  <img src="${escapeAttr(qrUrl)}" alt="QR" style="width:68px;height:68px;display:block;" />
                 </td>
-                <td style="padding:16px 20px;vertical-align:middle;text-align:right;">
-                  <div style="display:inline-block;background:#facc15;color:#0f172a;font-weight:700;font-size:13px;padding:6px 12px;border-radius:6px;margin-bottom:6px;">
-                    Ferre Tormer Facturación — #${escapeHtml(target.IDTransacion)}
+                <td style="padding:0 0 12px 0;vertical-align:top;">
+                  <div style="background:#facc15;color:#0f172a;font-weight:700;font-size:14px;padding:7px 14px;margin-bottom:8px;">
+                    Preventa: ${escapeHtml(target.IDTransacion)}
                   </div>
-                  <div style="font-size:12px;font-weight:700;color:#0f172a;">${escapeHtml(empresaInfo.nombre || "Ferre Tormer")}</div>
-                  <div style="font-size:11px;color:#475569;">${escapeHtml([empresaInfo.nit, empresaInfo.nrc].filter(Boolean).join(" | "))}</div>
-                  <div style="font-size:11px;color:#475569;">${escapeHtml([empresaInfo.telefono, empresaInfo.correo].filter(Boolean).join(" | "))}</div>
+                  <table style="width:100%;border-collapse:collapse;font-size:11.5px;color:#0f172a;line-height:1.45;">
+                    <tr>
+                      <td style="vertical-align:top;padding-right:10px;">
+                        <div style="font-weight:700;">${escapeHtml(empresaInfo.nombre || "Ferre Tormer")}</div>
+                        <div>${escapeHtml(empresaInfo.nrc || "")}</div>
+                        <div>${escapeHtml([empresaInfo.telefono, storeUrl].filter(Boolean).join(" | "))}</div>
+                      </td>
+                      <td style="vertical-align:top;">
+                        <div>${escapeHtml(empresaInfo.nit || "")}</div>
+                        <div>${escapeHtml(empresaInfo.correo ? "Correo: " + empresaInfo.correo : "")}</div>
+                      </td>
+                    </tr>
+                  </table>
                 </td>
               </tr>
             </table>
-            <div style="padding:18px 20px;">
-              <table style="width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:16px;font-size:12.5px;color:#334155;">
-                <tr>
-                  <td style="padding:10px 12px;width:55%;vertical-align:top;">
-                    <div><strong>Cliente:</strong> ${escapeHtml(target.NombreDelCliente || "Cliente")}</div>
-                    <div style="margin-top:4px;"><strong>Fecha:</strong> ${escapeHtml(target.FECHA || "")}</div>
-                    ${target.Telefono ? `<div style="margin-top:4px;"><strong>Teléfono:</strong> ${escapeHtml(target.Telefono)}</div>` : ""}
-                  </td>
-                  <td style="padding:10px 12px;width:45%;vertical-align:top;">
-                    <div><strong>Sucursal:</strong> ${escapeHtml(target.Sucursal || "Principal")}</div>
-                    <div style="margin-top:4px;"><strong>Forma de pago:</strong> ${escapeHtml(target.FormaDePago || "Efectivo")}</div>
-                    <div style="margin-top:4px;"><strong>Estado:</strong> ${escapeHtml(target.Estado || "Completado")}</div>
-                  </td>
+
+            <table style="width:100%;border-collapse:collapse;margin:12px 0 14px;font-size:11.5px;color:#0f172a;line-height:1.5;">
+              <tr>
+                <td style="vertical-align:top;width:36%;padding-right:10px;">
+                  <div><strong>Cliente: ${escapeHtml(target.NombreDelCliente || "CLIENTES VARIOS")}</strong></div>
+                  <div>Fecha: ${escapeHtml(target.FECHA || "")}</div>
+                  <div>DUI / NIT: ${escapeHtml(cliNit)}</div>
+                  <div>Direccion: ${escapeHtml(cliDir)}</div>
+                </td>
+                <td style="vertical-align:top;width:32%;padding-right:10px;">
+                  <div>Telefono: ${escapeHtml(target.Telefono || cliObj.Telefono || "N/A")}</div>
+                  <div>Pago: ${escapeHtml(target.FormaDePago || "Efectivo")}</div>
+                  <div>Email: ${escapeHtml(cliEmail || "N/A")}</div>
+                </td>
+                <td style="vertical-align:top;width:32%;">
+                  <div>Sucursal: ${escapeHtml(target.Sucursal || "Principal")}</div>
+                  <div>Asesor: ${escapeHtml(asesorNombre)}</div>
+                  <div>Correo: ${escapeHtml(asesorCorreo)}</div>
+                </td>
+              </tr>
+            </table>
+
+            <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+              <thead>
+                <tr style="background:#f1f5f9;color:#0f172a;font-size:12px;">
+                  <th style="padding:8px 10px;text-align:left;">Material</th>
+                  <th style="padding:8px 10px;text-align:left;">Cantidad</th>
+                  <th style="padding:8px 10px;text-align:left;">Texto Breve del Material</th>
+                  <th style="padding:8px 10px;text-align:right;">Precio Unit.</th>
+                  <th style="padding:8px 10px;text-align:right;">Gravados</th>
                 </tr>
-              </table>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
 
-              <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
-                <thead>
-                  <tr style="background:#f1f5f9;color:#0f172a;font-size:12px;">
-                    <th style="padding:8px 10px;text-align:left;border-bottom:2px solid #cbd5e1;">Material</th>
-                    <th style="padding:8px 10px;text-align:center;border-bottom:2px solid #cbd5e1;">Cantidad</th>
-                    <th style="padding:8px 10px;text-align:left;border-bottom:2px solid #cbd5e1;">Descripción</th>
-                    <th style="padding:8px 10px;text-align:right;border-bottom:2px solid #cbd5e1;">Precio</th>
-                    <th style="padding:8px 10px;text-align:right;border-bottom:2px solid #cbd5e1;">Total</th>
-                  </tr>
-                </thead>
-                <tbody>${rowsHtml}</tbody>
-              </table>
+            <table style="width:100%;border-collapse:collapse;margin-top:6px;">
+              <tr>
+                <td style="width:65%;"></td>
+                <td style="width:35%;border-top:1px solid #cbd5e1;padding-top:8px;">
+                  <table style="width:100%;border-collapse:collapse;font-size:12.5px;color:#0f172a;">
+                    <tr>
+                      <td style="padding:3px 10px;font-weight:700;">Sub Total</td>
+                      <td style="padding:3px 10px;text-align:right;">$${total.toFixed(2)}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:4px 10px;font-weight:700;font-size:14px;">Total</td>
+                      <td style="padding:4px 10px;text-align:right;font-weight:700;font-size:14px;">$${total.toFixed(2)}</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
 
-              <table style="width:100%;border-collapse:collapse;margin-top:8px;">
-                <tr>
-                  <td style="width:60%;"></td>
-                  <td style="width:40%;font-size:12.5px;color:#334155;">
-                    <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Sub Total (sin IVA):</span><strong>$${neto.toFixed(2)}</strong></div>
-                    <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>IVA (13%):</span><strong>$${iva.toFixed(2)}</strong></div>
-                    <div style="display:flex;justify-content:space-between;padding:8px 0 0;border-top:2px solid #0f172a;font-size:15px;color:#0f172a;"><span>Total:</span><strong>$${total.toFixed(2)}</strong></div>
-                  </td>
-                </tr>
-              </table>
-
-              <div style="margin-top:18px;padding-top:12px;border-top:1px solid #e2e8f0;text-align:center;font-size:12px;color:#475569;">
-                <p style="margin:0 0 6px;">Visita nuestra tienda en línea:</p>
-                <a href="${escapeAttr(storeUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:none;font-size:13px;">${escapeHtml(storeUrl)}</a>
-                <p style="margin:12px 0 4px;font-size:12px;font-weight:700;color:#0f172a;">Saludos, Ferre Tormer, un miembro de Grupo Tormer.</p>
-                <p style="margin:8px 0 2px;font-size:11px;color:#64748b;">${escapeHtml(empresaInfo.pie1 || "¡GRACIAS POR SU PREFERENCIA!")}</p>
-                <p style="margin:0;font-size:10.5px;color:#94a3b8;">${escapeHtml(empresaInfo.pie2 || "")}</p>
-              </div>
+            <div style="margin-top:20px;padding-top:12px;border-top:1px solid #e2e8f0;text-align:center;font-size:12px;color:#475569;">
+              <p style="margin:0 0 6px;">Visita nuestra tienda en línea: <a href="${escapeAttr(storeUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:none;">${escapeHtml(storeUrl)}</a></p>
+              <p style="margin:6px 0 0;font-weight:700;color:#0f172a;">Saludos, Ferre Tormer, un miembro de Grupo Tormer.</p>
             </div>
           </div>
         </div>

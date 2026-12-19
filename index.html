@@ -1411,6 +1411,21 @@
         if (isLiveEnabled()) {
           await syncEdit("SolicitudesClave", [{ id: req.id, estado: req.estado, fechaEnvio: req.fechaEnvio }]).catch(() => {});
         }
+        if (userObj.Correo && apiConfig.emailWebhookUrl) {
+          sendAutomatedEmail({
+            fromEmail: apiConfig.emailFromIT || empresaInfo.correo || "",
+            toEmail: userObj.Correo,
+            subject: "Cambio de contraseña exitoso — Tormer System",
+            textBody:
+              `Hola ${userObj.UsuarioNombre || userObj.UsuarioID},\n\n` +
+              `Te confirmamos que tu contraseña en Tormer System ha sido cambiada exitosamente.\n` +
+              `Usuario: ${userObj.UsuarioID}\n` +
+              `Fecha: ${nowSqlString()}\n\n` +
+              `Si no realizaste este cambio, comunícate de inmediato con el Departamento de IT.\n\n` +
+              `Saludos,\nGrupo Tormer | Departamento de IT`,
+            category: "it",
+          }).catch(() => {});
+        }
         document.getElementById("form-reset-pass")?.reset();
         document.getElementById("login-ident").value = userObj.UsuarioID;
         msgEl.textContent = "Contraseña actualizada correctamente. Ya puedes iniciar sesión.";
@@ -2286,55 +2301,105 @@
       await syncPreventaToAppSheet(record, items, isEditMode, buildDetRow);
     }
 
+    function getPublicAssetUrl(relPath) {
+      const clean = String(relPath || "./Logoferre.png").trim();
+      if (/^https?:\/\//i.test(clean)) return clean;
+      try {
+        if (typeof window !== "undefined" && window.location && /^https?:/.test(window.location.protocol)) {
+          return new URL(clean, window.location.href).href;
+        }
+      } catch {}
+      return `https://grupotormer.github.io/FACTURAFEERETORMER/${clean.replace(/^\.\//, "")}`;
+    }
+
     function buildPreventaEmailHtml(target) {
       const storeUrl = getStoreUrl();
+      const logoUrl = getPublicAssetUrl(getRepoLogoSrc());
+      const qrUrl = getQrImageUrl(storeUrl);
+      const total = Number(target.total ?? target.subtotal ?? 0);
+      const iva = Number(target.Iva ?? (total - total / (1 + IVA_RATE)));
+      const neto = Number(target.PrecioSinIva ?? (total - iva));
       const rowsHtml = (target.items || []).map(it => {
         const cant = Number(it.CANTIDAD || 0);
         const precio = Number(it.PRECIO || 0);
         const sub = cant * precio;
         return `
           <tr>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;">${escapeHtml(it.TextoBreve || it.ARTICULO)}</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:center;color:#334155;">${cant} ${escapeHtml(it.UNMED || "PZA")}</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;color:#334155;">$${precio.toFixed(2)}</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;color:#0f172a;">$${sub.toFixed(2)}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#334155;font-size:12px;">${escapeHtml(it.ARTICULO || "")}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:center;color:#334155;font-size:12px;">${cant} ${escapeHtml(it.UNMED || "PZA")}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:12.5px;">${escapeHtml(it.TextoBreve || it.ARTICULO)}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;color:#334155;font-size:12px;">$${precio.toFixed(2)}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;color:#0f172a;font-size:12.5px;">$${sub.toFixed(2)}</td>
           </tr>
         `;
       }).join("");
 
       return `
-        <div style="font-family:Arial,Helvetica,sans-serif;background:#f1f5f9;padding:24px 12px;margin:0;">
-          <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
-            <div style="background:#0f172a;color:#ffffff;padding:20px 24px;">
-              <h2 style="margin:0;font-size:20px;">Ferre Tormer Facturación</h2>
-              <p style="margin:6px 0 0;font-size:13px;color:#cbd5e1;">Comprobante de Preventa #${escapeHtml(target.IDTransacion)}</p>
-            </div>
-            <div style="padding:20px 24px;">
-              <p style="margin:0 0 14px;font-size:14px;color:#0f172a;">Hola <strong>${escapeHtml(target.NombreDelCliente || "Cliente")}</strong>,</p>
-              <p style="margin:0 0 16px;font-size:13.5px;color:#475569;">Gracias por tu compra. Aquí tienes el detalle de tu venta:</p>
-              <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#334155;">
-                <div><strong>Fecha:</strong> ${escapeHtml(target.FECHA || "")}</div>
-                <div style="margin-top:4px;"><strong>Sucursal:</strong> ${escapeHtml(target.Sucursal || "Principal")}</div>
-                <div style="margin-top:4px;"><strong>Forma de pago:</strong> ${escapeHtml(target.FormaDePago || "Efectivo")}</div>
-              </div>
-              <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;">
+        <div style="font-family:Arial,Helvetica,sans-serif;background:#f1f5f9;padding:20px 10px;margin:0;">
+          <div style="max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">
+            <table style="width:100%;border-collapse:collapse;border-bottom:2px solid #e2e8f0;">
+              <tr>
+                <td style="padding:16px 20px;vertical-align:middle;width:95px;">
+                  <img src="${escapeAttr(logoUrl)}" alt="Logo" style="max-width:85px;max-height:60px;display:block;" />
+                </td>
+                <td style="padding:16px 8px;vertical-align:middle;width:72px;">
+                  <img src="${escapeAttr(qrUrl)}" alt="QR" style="width:64px;height:64px;display:block;" />
+                </td>
+                <td style="padding:16px 20px;vertical-align:middle;text-align:right;">
+                  <div style="display:inline-block;background:#facc15;color:#0f172a;font-weight:700;font-size:13px;padding:6px 12px;border-radius:6px;margin-bottom:6px;">
+                    Ferre Tormer Facturación — #${escapeHtml(target.IDTransacion)}
+                  </div>
+                  <div style="font-size:12px;font-weight:700;color:#0f172a;">${escapeHtml(empresaInfo.nombre || "Ferre Tormer")}</div>
+                  <div style="font-size:11px;color:#475569;">${escapeHtml([empresaInfo.nit, empresaInfo.nrc].filter(Boolean).join(" | "))}</div>
+                  <div style="font-size:11px;color:#475569;">${escapeHtml([empresaInfo.telefono, empresaInfo.correo].filter(Boolean).join(" | "))}</div>
+                </td>
+              </tr>
+            </table>
+            <div style="padding:18px 20px;">
+              <table style="width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:16px;font-size:12.5px;color:#334155;">
+                <tr>
+                  <td style="padding:10px 12px;width:55%;vertical-align:top;">
+                    <div><strong>Cliente:</strong> ${escapeHtml(target.NombreDelCliente || "Cliente")}</div>
+                    <div style="margin-top:4px;"><strong>Fecha:</strong> ${escapeHtml(target.FECHA || "")}</div>
+                    ${target.Telefono ? `<div style="margin-top:4px;"><strong>Teléfono:</strong> ${escapeHtml(target.Telefono)}</div>` : ""}
+                  </td>
+                  <td style="padding:10px 12px;width:45%;vertical-align:top;">
+                    <div><strong>Sucursal:</strong> ${escapeHtml(target.Sucursal || "Principal")}</div>
+                    <div style="margin-top:4px;"><strong>Forma de pago:</strong> ${escapeHtml(target.FormaDePago || "Efectivo")}</div>
+                    <div style="margin-top:4px;"><strong>Estado:</strong> ${escapeHtml(target.Estado || "Completado")}</div>
+                  </td>
+                </tr>
+              </table>
+
+              <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
                 <thead>
-                  <tr style="background:#f8fafc;color:#334155;">
-                    <th style="padding:8px 10px;text-align:left;border-bottom:2px solid #cbd5e1;">Producto</th>
-                    <th style="padding:8px 10px;text-align:center;border-bottom:2px solid #cbd5e1;">Cant.</th>
+                  <tr style="background:#f1f5f9;color:#0f172a;font-size:12px;">
+                    <th style="padding:8px 10px;text-align:left;border-bottom:2px solid #cbd5e1;">Material</th>
+                    <th style="padding:8px 10px;text-align:center;border-bottom:2px solid #cbd5e1;">Cantidad</th>
+                    <th style="padding:8px 10px;text-align:left;border-bottom:2px solid #cbd5e1;">Descripción</th>
                     <th style="padding:8px 10px;text-align:right;border-bottom:2px solid #cbd5e1;">Precio</th>
                     <th style="padding:8px 10px;text-align:right;border-bottom:2px solid #cbd5e1;">Total</th>
                   </tr>
                 </thead>
                 <tbody>${rowsHtml}</tbody>
               </table>
-              <div style="text-align:right;font-size:16px;font-weight:700;color:#0f172a;padding:10px 0;border-top:2px solid #0f172a;">
-                Total: $${Number(target.total || 0).toFixed(2)}
-              </div>
-              <div style="margin-top:18px;padding-top:14px;border-top:1px solid #e2e8f0;text-align:center;font-size:12.5px;color:#475569;">
+
+              <table style="width:100%;border-collapse:collapse;margin-top:8px;">
+                <tr>
+                  <td style="width:60%;"></td>
+                  <td style="width:40%;font-size:12.5px;color:#334155;">
+                    <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Sub Total (sin IVA):</span><strong>$${neto.toFixed(2)}</strong></div>
+                    <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>IVA (13%):</span><strong>$${iva.toFixed(2)}</strong></div>
+                    <div style="display:flex;justify-content:space-between;padding:8px 0 0;border-top:2px solid #0f172a;font-size:15px;color:#0f172a;"><span>Total:</span><strong>$${total.toFixed(2)}</strong></div>
+                  </td>
+                </tr>
+              </table>
+
+              <div style="margin-top:18px;padding-top:12px;border-top:1px solid #e2e8f0;text-align:center;font-size:12px;color:#475569;">
                 <p style="margin:0 0 6px;">Visita nuestra tienda en línea:</p>
-                <a href="${escapeAttr(storeUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:none;">${escapeHtml(storeUrl)}</a>
-                <p style="margin:12px 0 0;font-size:11.5px;color:#64748b;">${escapeHtml(empresaInfo.nombre || "Ferre Tormer")}</p>
+                <a href="${escapeAttr(storeUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:none;font-size:13px;">${escapeHtml(storeUrl)}</a>
+                <p style="margin:10px 0 2px;font-size:11px;color:#64748b;">${escapeHtml(empresaInfo.pie1 || "¡GRACIAS POR SU PREFERENCIA!")}</p>
+                <p style="margin:0;font-size:10.5px;color:#94a3b8;">${escapeHtml(empresaInfo.pie2 || "")}</p>
               </div>
             </div>
           </div>
@@ -2938,7 +3003,6 @@
         `Atendiendo tu solicitud (${req.id}) en Tormer System, aquí tienes tus datos de acceso y tu código de verificación para cambiar tu contraseña:\n\n` +
         `Usuario: ${userObj.UsuarioID}\n` +
         `Código de verificación: ${req.codigoVerificacion}\n` +
-        `Contraseña actual: ${userObj["UsuarioContraseña"] || ""}\n` +
         `Perfil: ${userObj.UsuarioPerfil || ""}\n` +
         `Sucursal: ${userObj.Sucursal || ""}\n\n` +
         `Para cambiar tu contraseña, entra a "Recuperar usuario y contraseña" -> "Ya tengo mi código" e ingresa tu código de verificación.\n\n` +

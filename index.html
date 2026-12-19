@@ -1634,8 +1634,43 @@
         sel.innerHTML = buildProveedorOptions(prevVal, "", q);
       }
       if (sel.value !== prevVal) {
+        if (sel.dataset) sel.dataset.fromFilter = "1";
         sel.dispatchEvent(new Event("change"));
+        if (sel.dataset) delete sel.dataset.fromFilter;
       }
+    }
+
+    function getNextSequentialId(records, idField, fallbackPrefix, ignoreRegex = null) {
+      let bestPrefix = "";
+      let maxNum = 0;
+      (records || []).forEach(rec => {
+        const id = String(rec?.[idField] || "").trim();
+        if (!id || (ignoreRegex && ignoreRegex.test(id))) return;
+        const m = id.match(/^(.+-)(\d+)$/);
+        if (m) {
+          const n = parseInt(m[2], 10);
+          if (!Number.isNaN(n) && n >= maxNum) {
+            maxNum = n;
+            bestPrefix = m[1];
+          }
+        }
+      });
+      const prefix = bestPrefix || fallbackPrefix;
+      let nextNum = maxNum + 1;
+      let candidate = `${prefix}${nextNum}`;
+      while ((records || []).some(rec => String(rec?.[idField] || "") === candidate)) {
+        nextNum += 1;
+        candidate = `${prefix}${nextNum}`;
+      }
+      return candidate;
+    }
+
+    function getNextCotizacionId() {
+      return getNextSequentialId(db.cotizaciones, "IDTransacion", `${new Date().getFullYear()}-01-C101-`, /^COT-\d{8}-\d+$/i);
+    }
+
+    function getNextCompraId() {
+      return getNextSequentialId(db.compras, "IDCompra", `WR-${new Date().getFullYear()}-01-`, /-ANUL(-\d+)?$|^CMP-\d+$/i);
     }
 
     function getNextPreventaId() {
@@ -1847,12 +1882,13 @@
 
     function onPreventaProdChange(selectEl, isEdit) {
       if (isEdit) return;
+      const fromFilter = selectEl?.dataset?.fromFilter === "1";
       const opt = selectEl.options[selectEl.selectedIndex];
       const row = selectEl.closest(".line-row");
       row.querySelector(".pv-desc").value = opt?.dataset.desc || "";
       row.querySelector(".pv-precio").value = Number(opt?.dataset.precio || 0).toFixed(2);
       recalcPreventaModal();
-      if (selectEl.value) {
+      if (!fromFilter && selectEl.value) {
         if (systemControls.requireStockOnSale) {
           const disp = getProductAvailableStock(selectEl.value);
           if (disp <= 0) {
@@ -2757,7 +2793,7 @@
       const todayPart = new Date().toISOString().slice(0, 10).replace(/-/g, "");
 
       const cot = isEdit ? cloneValue(db.cotizaciones[editIdx]) : {
-        IDTransacion: `COT-${todayPart}-${db.cotizaciones.length + 1}`,
+        IDTransacion: getNextCotizacionId(),
         FECHA: nowSqlString(),
         Sucursal: session.user.Sucursal || "",
         IDcliente: c0.IDCliente || "",
@@ -2798,7 +2834,7 @@
         <h3>${isEdit ? `Editar Cotización: ${escapeHtml(cot.IDTransacion)}` : "Nueva Cotización"}</h3>
         <form onsubmit="saveCotizacion(event, ${isEdit ? editIdx : "null"})">
           <div class="grid-3">
-            <div><label>IDTransacion</label><input id="cot-id" value="${escapeAttr(cot.IDTransacion)}" ${isEdit ? "readonly" : "required"} /></div>
+            <div><label>IDTransacion (Correlativo automático)</label><input id="cot-id" value="${escapeAttr(cot.IDTransacion)}" readonly required /></div>
             <div><label>Fecha y Hora</label><input id="cot-fecha" value="${escapeAttr(cot.FECHA)}" required /></div>
             <div><label>Sucursal</label><input id="cot-sucursal" value="${escapeAttr(cot.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
           </div>
@@ -3546,7 +3582,7 @@
       const p0 = db.costos[0] || {};
       const costo0 = Number(p0.CostoDeCompra || 0);
       const cmp = isEdit ? cloneValue(db.compras[editIdx]) : {
-        IDCompra: `CMP-${Date.now().toString().slice(-6)}`,
+        IDCompra: getNextCompraId(),
         Fecha: nowSqlString(),
         IDProveedor: db.proveedores[0]?.IDProveedro || "",
         NombreDelProveedor: db.proveedores[0]?.NombreProveedor || "",
@@ -3571,12 +3607,12 @@
         <h3>${isEdit ? `Editar Compra: ${escapeHtml(cmp.IDCompra)}` : "Nuevo Registro de Compra"}</h3>
         <form onsubmit="saveCompra(event, ${isEdit ? editIdx : "null"})">
           <div class="grid-3">
-            <div><label>IDCompra</label><input id="cmp-id" value="${escapeAttr(cmp.IDCompra)}" ${isEdit ? "readonly" : "required"} /></div>
+            <div><label>IDCompra (Correlativo automático)</label><input id="cmp-id" value="${escapeAttr(cmp.IDCompra)}" readonly required /></div>
             <div><label>Fecha</label><input id="cmp-fecha" value="${escapeAttr(cmp.Fecha)}" required /></div>
             <div><label>Proveedor (Tabla Proveedores)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar proveedor..." oninput="filterComboSelect(this, 'proveedor')" /><select id="cmp-prov-sel">${buildProveedorOptions(cmp.IDProveedor, cmp.NombreDelProveedor)}</select></div>
           </div>
           <div class="grid-2">
-            <div><label>No. DTE</label><input id="cmp-dte" value="${escapeAttr(cmp.DTENo || "")}" placeholder="Número de DTE (opcional)" /></div>
+            <div><label>No. DTE *</label><input id="cmp-dte" value="${escapeAttr(cmp.DTENo || "")}" required placeholder="Número de DTE obligatorio" /></div>
             <div><label>Sucursal</label><input id="cmp-suc" value="${escapeAttr(cmp.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
           </div>
           <div class="grid-3" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));">
@@ -3600,12 +3636,51 @@
     }
 
     function onCompraProdChange(sel) {
+      const fromFilter = sel?.dataset?.fromFilter === "1";
       const opt = sel.options[sel.selectedIndex];
       const prod = db.costos.find(p => String(p.IDProducto) === String(sel.value));
       const row = sel.closest(".line-row");
       row.querySelector(".cmp-desc").value = opt?.dataset.desc || "";
       row.querySelector(".cmp-precio").value = Number(prod?.CostoDeCompra ?? 0).toFixed(2);
       recalcCompraModal();
+      if (!fromFilter && sel.value) {
+        openCompraCategoriaPopup(row, opt?.dataset.desc || sel.value);
+      }
+    }
+
+    function openCompraCategoriaPopup(row, prodLabel) {
+      if (!row) return;
+      const catSel = row.querySelector(".cmp-cat");
+      if (!catSel) return;
+      const existing = document.getElementById("cmp-cat-popup");
+      if (existing) existing.remove();
+
+      const pop = document.createElement("div");
+      pop.id = "cmp-cat-popup";
+      pop.className = "modal-backdrop";
+      pop.style.zIndex = "80";
+      pop.innerHTML = `
+        <div class="modal-box" style="max-width:420px;text-align:center;" onclick="event.stopPropagation()">
+          <h3 style="margin-top:0;">¿Compra o Gasto?</h3>
+          <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px;">
+            Producto seleccionado:<br/><strong>${escapeHtml(prodLabel)}</strong>
+          </p>
+          <div class="row" style="justify-content:center;gap:12px;">
+            <button type="button" class="success" style="min-width:110px;" onclick="setLineCompraCategoria('compra')">Compra</button>
+            <button type="button" class="warning" style="min-width:110px;" onclick="setLineCompraCategoria('gasto')">Gasto</button>
+          </div>
+        </div>
+      `;
+      window._pendingCmpCatSelect = catSel;
+      document.body.appendChild(pop);
+    }
+
+    function setLineCompraCategoria(val) {
+      if (window._pendingCmpCatSelect) {
+        window._pendingCmpCatSelect.value = val === "gasto" ? "gasto" : "compra";
+        window._pendingCmpCatSelect = null;
+      }
+      document.getElementById("cmp-cat-popup")?.remove();
     }
 
     function addCompraLine() {
@@ -3651,8 +3726,10 @@
 
       const cmpId = document.getElementById("cmp-id").value.trim();
       const provSel = document.getElementById("cmp-prov-sel");
+      const dteNo = document.getElementById("cmp-dte").value.trim();
       if (!cmpId) { errEl.textContent = "IDCompra es obligatorio."; return; }
       if (!provSel.value) { errEl.textContent = "Selecciona un proveedor válido."; return; }
+      if (!dteNo) { errEl.textContent = "El No. DTE es obligatorio."; return; }
       if (editIdx === null && db.compras.some(c => String(c.IDCompra) === cmpId)) {
         errEl.textContent = `Ya existe una compra con ID ${cmpId}.`;
         return;

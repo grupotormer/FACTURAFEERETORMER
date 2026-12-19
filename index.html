@@ -1311,12 +1311,40 @@
           fechaEnvio: "",
         };
         db.solicitudesClave.unshift(reqObj);
+        if (matched && reqObj.correoDestino && apiConfig.emailWebhookUrl) {
+          const subjectText = "Código de verificación para cambio de contraseña — Tormer System";
+          const bodyText =
+            `Hola ${matched.UsuarioNombre || matched.UsuarioID},\n\n` +
+            `Atendiendo tu solicitud (${reqId}) en Tormer System, aquí tienes tu código de verificación para cambiar tu contraseña:\n\n` +
+            `Usuario: ${matched.UsuarioID}\n` +
+            `Código de verificación: ${verifCode}\n\n` +
+            `Ingresa este código en "Ya tengo mi código" para establecer tu nueva contraseña.\n\n` +
+            `Saludos,\nGrupo Tormer | Departamento de IT`;
+          try {
+            await sendAutomatedEmail({
+              fromEmail: apiConfig.emailFromIT || empresaInfo.correo || "",
+              toEmail: reqObj.correoDestino,
+              subject: subjectText,
+              textBody: bodyText,
+              category: "it",
+            });
+            reqObj.estado = "Enviado";
+            reqObj.enviadoPor = "Sistema (Automático)";
+            reqObj.fechaEnvio = nowSqlString();
+          } catch {}
+        }
         saveDb();
         if (isLiveEnabled()) {
           await syncAdd("SolicitudesClave", [reqObj]).catch(() => {});
         }
         document.getElementById("form-recover").reset();
-        msgEl.textContent = `Solicitud ${reqId} enviada al Administrador. Cuando recibas tu código de verificación por correo, haz clic en "Ya tengo mi código".`;
+        if (reqObj.estado === "Enviado") {
+          const resetIdent = document.getElementById("reset-ident");
+          if (resetIdent) resetIdent.value = matched.UsuarioID || reqObj.correoDestino;
+          msgEl.textContent = `Código de verificación enviado automáticamente a ${reqObj.correoDestino}. Haz clic en "Ya tengo mi código" para cambiar tu contraseña.`;
+        } else {
+          msgEl.textContent = `Solicitud ${reqId} enviada al Administrador. Cuando recibas tu código de verificación por correo, haz clic en "Ya tengo mi código".`;
+        }
       } catch (err) {
         errEl.textContent = err.message;
       }
@@ -2230,6 +2258,11 @@
         printTicketImmediate(record);
       }
 
+      // Enviar correo automático con el detalle de la preventa al guardar
+      if (!isEditMode) {
+        sendPreventaOrderEmail(record);
+      }
+
       if (!liveApi) {
         flash(isEditMode
           ? `Preventa ${record.IDTransacion} actualizada localmente.`
@@ -2243,6 +2276,32 @@
 
       // 4. Sincronizar con AppSheet en segundo plano sin frenar la impresión
       await syncPreventaToAppSheet(record, items, isEditMode, buildDetRow);
+    }
+
+    function sendPreventaOrderEmail(target) {
+      if (!target || !apiConfig.emailWebhookUrl) return;
+      const cliObj = db.clientes.find(c => String(c.IDCliente) === String(target.IDCliente));
+      const cliEmail = String(cliObj?.Email || "").trim();
+      if (!cliEmail) return;
+      const detailLines = (target.items || []).map(it =>
+        `- ${it.TextoBreve || it.ARTICULO}: ${it.CANTIDAD} ${it.UNMED || "PZA"} x $${Number(it.PRECIO || 0).toFixed(2)} = $${(Number(it.CANTIDAD || 0) * Number(it.PRECIO || 0)).toFixed(2)}`
+      ).join("\n");
+      const bodyTxt =
+        `Hola ${target.NombreDelCliente},\n\n` +
+        `Gracias por tu compra. Aquí tienes el detalle de tu orden #${target.IDTransacion}:\n\n` +
+        `Fecha: ${target.FECHA}\n` +
+        `Sucursal: ${target.Sucursal || "Principal"}\n` +
+        `Forma de pago: ${target.FormaDePago || "Efectivo"}\n\n` +
+        `Detalle:\n${detailLines}\n\n` +
+        `Total: $${Number(target.total || 0).toFixed(2)}\n\n` +
+        `Saludos,\n${empresaInfo.nombre || "Grupo Tormer"}`;
+      sendAutomatedEmail({
+        fromEmail: apiConfig.emailFromPreventas || empresaInfo.correo || "",
+        toEmail: cliEmail,
+        subject: `Detalle de orden #${target.IDTransacion} — ${empresaInfo.nombre || "Ferre Tormer"}`,
+        textBody: bodyTxt,
+        category: "preventa",
+      }).catch(() => {});
     }
 
     async function sendAutomatedEmail({ fromEmail, toEmail, subject, textBody, category = "general" }) {
@@ -2338,31 +2397,6 @@
           saveDb();
           if (activeModule === "preventas") renderCurrentView();
           flash(`Preventa ${target.IDTransacion} guardada y sincronizada.`);
-
-          // Enviar correo automático con el detalle de la preventa si hay servicio configurado y el cliente tiene Email
-          const cliObj = db.clientes.find(c => String(c.IDCliente) === String(target.IDCliente));
-          const cliEmail = String(cliObj?.Email || "").trim();
-          if (cliEmail && apiConfig.emailWebhookUrl) {
-            const detailLines = (target.items || []).map(it =>
-              `- ${it.TextoBreve || it.ARTICULO}: ${it.CANTIDAD} ${it.UNMED || "PZA"} x $${Number(it.PRECIO || 0).toFixed(2)} = $${(Number(it.CANTIDAD || 0) * Number(it.PRECIO || 0)).toFixed(2)}`
-            ).join("\n");
-            const bodyTxt =
-              `Hola ${target.NombreDelCliente},\n\n` +
-              `Gracias por tu compra. Aquí tienes el detalle de tu orden #${target.IDTransacion}:\n\n` +
-              `Fecha: ${target.FECHA}\n` +
-              `Sucursal: ${target.Sucursal || "Principal"}\n` +
-              `Forma de pago: ${target.FormaDePago || "Efectivo"}\n\n` +
-              `Detalle:\n${detailLines}\n\n` +
-              `Total: $${Number(target.total || 0).toFixed(2)}\n\n` +
-              `Saludos,\n${empresaInfo.nombre || "Grupo Tormer"}`;
-            sendAutomatedEmail({
-              fromEmail: apiConfig.emailFromPreventas || empresaInfo.correo || "",
-              toEmail: cliEmail,
-              subject: `Detalle de orden #${target.IDTransacion} — ${empresaInfo.nombre || "Ferre Tormer"}`,
-              textBody: bodyTxt,
-              category: "preventa",
-            }).catch(() => {});
-          }
         }
       } catch (err) {
         target._syncStatus = "error";

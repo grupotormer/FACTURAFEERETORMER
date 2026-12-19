@@ -598,6 +598,10 @@
       usersApiKey: "",
       logoPath: "./Logoferre.png",
       useLiveApi: false,
+      emailWebhookUrl: "",
+      emailFromPreventas: "",
+      emailFromIT: "",
+      emailFromPublicidad: "",
     });
 
     function saveDb() {
@@ -2223,6 +2227,27 @@
       await syncPreventaToAppSheet(record, items, isEditMode, buildDetRow);
     }
 
+    async function sendAutomatedEmail({ fromEmail, toEmail, subject, textBody, category = "general" }) {
+      const to = String(toEmail || "").trim();
+      if (!to) return { sent: false, reason: "Sin correo destino" };
+      const webhook = String(apiConfig.emailWebhookUrl || "").trim();
+      if (!webhook) return { sent: false, fallbackMailto: true };
+
+      const res = await fetch(webhook, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: String(fromEmail || "").trim(),
+          to,
+          subject,
+          text: textBody,
+          category,
+        }),
+      });
+      if (!res.ok) throw new Error(`Servicio de correo (${res.status})`);
+      return { sent: true };
+    }
+
     async function syncPreventaToAppSheet(record, items, isEditMode, buildDetRow) {
       const target = db.preventas.find(p => String(p.IDTransacion) === String(record.IDTransacion)) || record;
       const detRowBuilder = buildDetRow || ((it) => {
@@ -2294,7 +2319,32 @@
           target._syncError = "";
           saveDb();
           if (activeModule === "preventas") renderCurrentView();
-          flash(`Preventa ${target.IDTransacion} guardada y sincronizada con AppSheet.`);
+          flash(`Preventa ${target.IDTransacion} guardada y sincronizada.`);
+
+          // Enviar correo automático con el detalle de la preventa si hay servicio configurado y el cliente tiene Email
+          const cliObj = db.clientes.find(c => String(c.IDCliente) === String(target.IDCliente));
+          const cliEmail = String(cliObj?.Email || "").trim();
+          if (cliEmail && apiConfig.emailWebhookUrl) {
+            const detailLines = (target.items || []).map(it =>
+              `- ${it.TextoBreve || it.ARTICULO}: ${it.CANTIDAD} ${it.UNMED || "PZA"} x $${Number(it.PRECIO || 0).toFixed(2)} = $${(Number(it.CANTIDAD || 0) * Number(it.PRECIO || 0)).toFixed(2)}`
+            ).join("\n");
+            const bodyTxt =
+              `Hola ${target.NombreDelCliente},\n\n` +
+              `Gracias por tu compra. Aquí tienes el detalle de tu orden #${target.IDTransacion}:\n\n` +
+              `Fecha: ${target.FECHA}\n` +
+              `Sucursal: ${target.Sucursal || "Principal"}\n` +
+              `Forma de pago: ${target.FormaDePago || "Efectivo"}\n\n` +
+              `Detalle:\n${detailLines}\n\n` +
+              `Total: $${Number(target.total || 0).toFixed(2)}\n\n` +
+              `Saludos,\n${empresaInfo.nombre || "Grupo Tormer"}`;
+            sendAutomatedEmail({
+              fromEmail: apiConfig.emailFromPreventas || empresaInfo.correo || "",
+              toEmail: cliEmail,
+              subject: `Detalle de orden #${target.IDTransacion} — ${empresaInfo.nombre || "Ferre Tormer"}`,
+              textBody: bodyTxt,
+              category: "preventa",
+            }).catch(() => {});
+          }
         }
       } catch (err) {
         target._syncStatus = "error";
@@ -2733,8 +2783,8 @@
       if (!req.codigoVerificacion) {
         req.codigoVerificacion = String(Math.floor(100000 + Math.random() * 900000));
       }
-      const subject = encodeURIComponent("Código de verificación para cambio de contraseña — Tormer System");
-      const body = encodeURIComponent(
+      const subjectText = "Código de verificación para cambio de contraseña — Tormer System";
+      const bodyText =
         `Hola ${userObj.UsuarioNombre || userObj.UsuarioID},\n\n` +
         `Atendiendo tu solicitud (${req.id}) en Tormer System, aquí tienes tus datos de acceso y tu código de verificación para cambiar tu contraseña:\n\n` +
         `Usuario: ${userObj.UsuarioID}\n` +
@@ -2743,8 +2793,7 @@
         `Perfil: ${userObj.UsuarioPerfil || ""}\n` +
         `Sucursal: ${userObj.Sucursal || ""}\n\n` +
         `Para cambiar tu contraseña, entra a "Recuperar usuario y contraseña" -> "Ya tengo mi código" e ingresa tu código de verificación.\n\n` +
-        `Saludos,\nGrupo Tormer | Departamento de IT`
-      );
+        `Saludos,\nGrupo Tormer | Departamento de IT`;
 
       req.estado = "Enviado";
       req.enviadoPor = `${session.user.UsuarioNombre} (${session.user.UsuarioID})`;
@@ -2753,8 +2802,23 @@
       renderSidebar();
       renderCurrentView();
 
-      window.open(`mailto:${encodeURIComponent(destEmail)}?subject=${subject}&body=${body}`, "_blank");
-      flash(`Correo preparado para ${destEmail} con usuario y contraseña de ${userObj.UsuarioID}.`);
+      if (apiConfig.emailWebhookUrl) {
+        sendAutomatedEmail({
+          fromEmail: apiConfig.emailFromIT || empresaInfo.correo || "",
+          toEmail: destEmail,
+          subject: subjectText,
+          textBody: bodyText,
+          category: "it",
+        }).then(() => {
+          flash(`Correo enviado automáticamente a ${destEmail} desde ${apiConfig.emailFromIT || "IT"}.`);
+        }).catch(err => {
+          flash(`Error al enviar por servicio automático (${err.message}); abriendo correo local.`, "err");
+          window.open(`mailto:${encodeURIComponent(destEmail)}?subject=${encodeURIComponent(subjectText)}&body=${encodeURIComponent(bodyText)}`, "_blank");
+        });
+      } else {
+        window.open(`mailto:${encodeURIComponent(destEmail)}?subject=${encodeURIComponent(subjectText)}&body=${encodeURIComponent(bodyText)}`, "_blank");
+        flash(`Correo preparado para ${destEmail} con usuario y código de verificación.`);
+      }
     }
 
     function rejectRecoveryRequest(reqId) {
@@ -4572,6 +4636,17 @@
             </div>
 
             <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+            <h4 style="margin:0 0 10px;">Servicio de Correo Automático y Remitentes</h4>
+            <div class="grid-2">
+              <div><label>URL de Servicio / Webhook de Correo (POST JSON)</label><input id="cfg-email-webhook" type="url" value="${escapeAttr(apiConfig.emailWebhookUrl || "")}" placeholder="https://script.google.com/macros/s/.../exec" /></div>
+              <div><label>Correo Remitente — Preventas</label><input id="cfg-email-preventas" type="email" value="${escapeAttr(apiConfig.emailFromPreventas || "")}" placeholder="preventas@tudominio.com" /></div>
+            </div>
+            <div class="grid-2">
+              <div><label>Correo Remitente — IT (Recuperación)</label><input id="cfg-email-it" type="email" value="${escapeAttr(apiConfig.emailFromIT || "")}" placeholder="it@tudominio.com" /></div>
+              <div><label>Correo Remitente — Publicidad</label><input id="cfg-email-publicidad" type="email" value="${escapeAttr(apiConfig.emailFromPublicidad || "")}" placeholder="publicidad@tudominio.com" /></div>
+            </div>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
             <h4 style="margin:0 0 10px;">Datos de Empresa para Ticket y PDF</h4>
             <div class="grid-2">
               <div><label>Nombre / Razón Social</label><input id="emp-nombre" value="${escapeAttr(empresaInfo.nombre)}" placeholder="Nombre de la empresa" /></div>
@@ -4609,6 +4684,10 @@
         usersApiKey: document.getElementById("cfg-users-key").value.trim(),
         logoPath: document.getElementById("cfg-logo-path").value.trim() || "./LogoGrupo.png",
         useLiveApi: document.getElementById("cfg-live-api").checked,
+        emailWebhookUrl: document.getElementById("cfg-email-webhook")?.value?.trim() || "",
+        emailFromPreventas: document.getElementById("cfg-email-preventas")?.value?.trim() || "",
+        emailFromIT: document.getElementById("cfg-email-it")?.value?.trim() || "",
+        emailFromPublicidad: document.getElementById("cfg-email-publicidad")?.value?.trim() || "",
       };
       empresaInfo = {
         ...empresaInfo,

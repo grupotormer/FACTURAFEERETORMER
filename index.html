@@ -1901,9 +1901,12 @@
             <td>$${Number(o.Total || 0).toFixed(2)}</td>
             <td><span class="badge ${badgeCls}">${escapeHtml(estado)}</span></td>
             <td>
-              <select class="sm" style="width:auto;margin:0;padding:4px 8px;font-size:12px;" data-id="${safeId}" onchange="updatePedidoWebEstado(this.dataset.id, this.value)">
-                ${["Pendiente", "En Proceso", "Listo para Retirar", "En Camino", "Completado", "Cancelado"].map(st => `<option value="${st}" ${estado === st ? "selected" : ""}>${st}</option>`).join("")}
-              </select>
+              <div class="row">
+                <select class="sm" style="width:auto;margin:0;padding:4px 8px;font-size:12px;" data-id="${safeId}" onchange="updatePedidoWebEstado(this.dataset.id, this.value)">
+                  ${["Pendiente", "En Proceso", "Listo para Retirar", "En Camino", "Completado", "Cancelado"].map(st => `<option value="${st}" ${estado === st ? "selected" : ""}>${st}</option>`).join("")}
+                </select>
+                <button type="button" class="success sm" data-id="${safeId}" onclick="resendPedidoWebEmail(this.dataset.id)">Correo</button>
+              </div>
             </td>
           </tr>
         `;
@@ -1920,6 +1923,13 @@
       `;
     }
 
+    async function resendPedidoWebEmail(orderId) {
+      const ord = (db.pedidosWeb || []).find(o => String(o.ID) === String(orderId));
+      if (!ord) return;
+      const res = await sendPedidoWebEmail(ord, ord.Estado || "Pendiente", true);
+      if (res?.sent) flash(`Correo de pedido ${ord.ID} enviado a ${ord.Correo || ord.Email}.`);
+    }
+
     async function updatePedidoWebEstado(orderId, newEstado) {
       const ord = (db.pedidosWeb || []).find(o => String(o.ID) === String(orderId));
       if (!ord) return;
@@ -1933,14 +1943,20 @@
       if (isLiveEnabled()) {
         await syncEdit("Orders", [{ IDPedidos: ord.ID, Estado: newEstado }]).catch(() => {});
       }
-      sendPedidoWebEmail(ord, newEstado);
-      flash(`Pedido web ${ord.ID} actualizado a "${newEstado}" y correo enviado.`);
+      await sendPedidoWebEmail(ord, newEstado, true);
+      flash(`Pedido web ${ord.ID} actualizado a "${newEstado}".`);
     }
 
-    function sendPedidoWebEmail(ord, estadoLabel) {
-      if (!ord || !apiConfig.emailWebhookUrl) return;
+    async function sendPedidoWebEmail(ord, estadoLabel, showErr = false) {
+      if (!ord || !apiConfig.emailWebhookUrl) {
+        if (showErr) flash("Falta configurar URLmake en DATOS EMPRESA.", "err");
+        return { sent: false };
+      }
       const toEmail = String(ord.Correo || ord.Email || "").trim();
-      if (!toEmail) return;
+      if (!toEmail) {
+        if (showErr) flash("Este pedido web no tiene correo registrado.", "err");
+        return { sent: false };
+      }
       const logoUrl = getPublicAssetUrl("./logoferre1.png");
       const itemsHtml = (ord.items || []).map(it => {
         const qty = Number(it.Cantidad || it.CANTIDAD || 0);
@@ -1981,14 +1997,17 @@
           </div>
         </div>
       `;
-      sendAutomatedEmail({
+      return sendAutomatedEmail({
         fromEmail: apiConfig.emailFromPreventas || empresaInfo.correo || "noreply@gtormer.com",
         toEmail,
         subject: `Ferre Tormer — Pedido #${ord.ID}: ${estadoLabel || ord.Estado}`,
         textBody: `Hola ${ord.Nombre || ""}, tu pedido #${ord.ID} ahora está en estado: ${estadoLabel || ord.Estado}. Total: $${Number(ord.Total || 0).toFixed(2)}.`,
         htmlBody,
         category: "preventa",
-      }).catch(() => {});
+      }).catch(err => {
+        if (showErr) flash(`Error al enviar correo de pedido web: ${err.message}`, "err");
+        return { sent: false };
+      });
     }
 
     async function completePedidoWeb(orderId) {

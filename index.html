@@ -1975,7 +1975,11 @@
       }
       await sendPedidoWebEmail(ord, newEstado, true);
       if (newEstado === "Completado") {
-        await createPreventaFromPedidoWeb(ord);
+        setTimeout(() => {
+          createPreventaFromPedidoWeb(ord).catch(() => {});
+        }, 10000);
+        flash(`Pedido web ${ord.ID} completado. La preventa y su correo se procesarán en 10 segundos.`);
+        return;
       }
       flash(`Pedido web ${ord.ID} actualizado a "${newEstado}".`);
     }
@@ -2022,6 +2026,7 @@
         IDCliente: cliMatch.IDCliente || "9999999999999",
         NombreDelCliente: ord.Nombre || ord.NombreDelCliente || cliMatch.NombreCliente || "CLIENTES VARIOS",
         Telefono: ord.Telefono || cliMatch.Telefono || "",
+        Email: ord.Correo || ord.Email || cliMatch.Email || "",
         FormaDePago: "Efectivo",
         Sucursal: session?.user?.Sucursal || "Principal",
         Notas: `Pedido Web: ${ord.ID}`,
@@ -2042,8 +2047,9 @@
       saveDb();
       if (isLiveEnabled()) {
         await syncPreventaToAppSheet(pvRecord, items, false);
+        await new Promise(r => setTimeout(r, 10000));
       }
-      sendPreventaOrderEmail(pvRecord);
+      await sendPreventaOrderEmail(pvRecord);
     }
 
     async function sendPedidoWebEmail(ord, estadoLabel, showErr = false) {

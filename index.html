@@ -2230,40 +2230,58 @@
     if (!td) return;
     td.click();
     td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
-    await sleep(2000);
+    await sleep(300);
     const inp = td.querySelector("input") || document.activeElement;
     if (inp && inp.tagName === "INPUT") {
       setVal(inp, val);
       inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));
-      await sleep(2000);
+      await sleep(1000);
     }
   };
-  // 1. #Num. Orden (IDPreventa)
-  const ordenLbl = Array.from(document.querySelectorAll("label, div, span, p")).find(el => /^#?num\.?\s*orden$/i.test((el.innerText || "").trim()));
-  const numOrden = ordenLbl?.parentElement?.querySelector("input") || ordenLbl?.parentElement?.parentElement?.querySelector("input") || Array.from(document.querySelectorAll("input")).find(i => /orden/i.test((i.placeholder || i.name || i.id || "")));
-  if (numOrden) { numOrden.click(); await sleep(500); setVal(numOrden, data.preventaId); await sleep(2000); }
-  // 2. Cliente (por ID / NIT)
+  // 1. Cliente (desplegar selector y pegar/seleccionar por ID / NIT)
   if (data.cliente?.nit) {
     const cliBox = Array.from(document.querySelectorAll(".dx-selectbox, [role='combobox'], select")).find(el => /CLIENTES|9999/i.test(el.innerText || el.value || ""));
     if (cliBox) {
       cliBox.click();
-      await sleep(2000);
+      await sleep(1000);
+      const cliInp = cliBox.querySelector("input");
+      if (cliInp) setVal(cliInp, data.cliente.nit);
       const opt = Array.from(document.querySelectorAll(".dx-item, [role='option'], option")).find(o => (o.innerText || "").includes(data.cliente.nit));
-      if (opt) { opt.click(); await sleep(2000); }
+      if (opt) opt.click();
+      await sleep(1000);
     }
   }
-  // 3. Detalle de venta: buscar la tabla que tiene encabezado "Código" y "Descripción"
-  const detailTable = Array.from(document.querySelectorAll("table")).find(t => /código/i.test(t.innerText || "") && /unit\.?\s*iva/i.test(t.innerText || ""));
-  const detailRows = detailTable ? Array.from(detailTable.querySelectorAll("tbody tr")).filter(r => r.querySelectorAll("td").length >= 9) : [];
+  // 2. Detalle: primero todos los SKUs, luego todas las Cantidades, luego todos los Precios (Unit. IVA)
+  const getDetailRows = () => {
+    const t = Array.from(document.querySelectorAll("table")).find(tb => /código/i.test(tb.innerText || "") && /unit\.?\s*iva/i.test(tb.innerText || ""));
+    return t ? Array.from(t.querySelectorAll("tbody tr")).filter(r => r.querySelectorAll("td").length >= 9) : [];
+  };
   for (let i = 0; i < data.items.length; i++) {
-    const it = data.items[i];
-    const tr = detailRows[i];
+    const tr = getDetailRows()[i];
     if (!tr) break;
-    await setCell(tr, 2, it.sku);
-    await setCell(tr, 5, String(it.cantidad));
-    await setCell(tr, 8, String(it.precio));
+    await setCell(tr, 2, data.items[i].sku);
   }
-  console.log("Preventa cargada en Acatha:", data.preventaId);
+  for (let i = 0; i < data.items.length; i++) {
+    const tr = getDetailRows()[i];
+    if (!tr) break;
+    await setCell(tr, 5, String(data.items[i].cantidad));
+  }
+  for (let i = 0; i < data.items.length; i++) {
+    const tr = getDetailRows()[i];
+    if (!tr) break;
+    await setCell(tr, 8, String(data.items[i].precio));
+  }
+  // 3. #Num. Orden (solo el ID, sin #)
+  const ordenLbl = Array.from(document.querySelectorAll("label, div, span, p")).find(el => /^#?num\.?\s*orden$/i.test((el.innerText || "").trim()));
+  const numOrden = ordenLbl?.parentElement?.querySelector("input") || ordenLbl?.parentElement?.parentElement?.querySelector("input") || Array.from(document.querySelectorAll("input")).find(i => /orden/i.test((i.placeholder || i.name || i.id || "")));
+  if (numOrden) { numOrden.click(); setVal(numOrden, data.preventaId); await sleep(1000); }
+  // 4. Guardar y esperar 4 segundos a que valide con Hacienda (MH)
+  const saveBtn = document.querySelector('#Guardar, [id*="Guardar"], [title*="Guardar"], [aria-label*="Guardar"]')
+    || Array.from(document.querySelectorAll('button, a, [role="button"]')).find(b => /guardar|save/i.test((b.innerText || b.title || b.id || "").trim()) && !b.disabled);
+  if (saveBtn) {
+    saveBtn.click();
+    await sleep(4000);
+  }
   window.__tormerGuardarDTE = async (codigoGeneracion) => {
     const cg = String(codigoGeneracion || "").trim();
     if (!cg) { console.error("Pasa el Código de Generación"); return; }
@@ -2276,7 +2294,13 @@
     });
     console.log("DTE guardado en AppSheet:", res.status, cg);
   };
-  console.log("Cuando emitas la factura, ejecuta: window.__tormerGuardarDTE('CODIGO_DE_GENERACION')");
+  const uuidMatch = (document.body.innerText || "").match(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/i);
+  if (uuidMatch) {
+    console.log("Código de Generación detectado:", uuidMatch[0]);
+    await window.__tormerGuardarDTE(uuidMatch[0]);
+  } else {
+    console.log("No se detectó Código de Generación automático; ejecuta: window.__tormerGuardarDTE('CODIGO')");
+  }
 })();`;
       try {
         await navigator.clipboard.writeText(scriptText);

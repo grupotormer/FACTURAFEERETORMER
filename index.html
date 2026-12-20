@@ -592,6 +592,7 @@
     let systemControls = loadState("ts_sys_controls_v1", { requireStockOnSale: false });
     let empresaInfo = loadState("ts_empresa_cfg_v1", DEFAULT_EMPRESA_INFO);
     let apiConfig = loadState("ts_api_cfg_v1", {
+      proxyUrl: "",
       tormerAppId: "",
       tormerApiKey: "",
       usersAppId: "",
@@ -776,13 +777,16 @@
       }
     }
 
-    async function appSheetAction(appId, apiKey, tableName, action, rows = null, properties = {}) {
-      const url = `https://api.appsheet.com/api/v2/apps/${encodeURIComponent(appId)}/tables/${encodeURIComponent(tableName)}/Action`;
-      const body = {
-        Action: action,
-        Properties: { Locale: "en-US", ...properties },
-        Rows: rows ?? [],
-      };
+    async function appSheetAction(appId, apiKey, tableName, action, rows = null, properties = {}, scopeOverride = "") {
+      const proxyBase = String(apiConfig.proxyUrl || "").trim().replace(/\/+$/, "");
+      const useProxy = Boolean(proxyBase);
+      const scope = scopeOverride || ((appId && appId === apiConfig.usersAppId) || tableName === "Usuarios" || tableName === "Perfiles" ? "users" : "tormer");
+      const url = useProxy
+        ? `${proxyBase}/api/appsheet`
+        : `https://api.appsheet.com/api/v2/apps/${encodeURIComponent(appId)}/tables/${encodeURIComponent(tableName)}/Action`;
+      const body = useProxy
+        ? { scope, table: tableName, action, rows: rows ?? [], properties: { Locale: "en-US", ...properties } }
+        : { Action: action, Properties: { Locale: "en-US", ...properties }, Rows: rows ?? [] };
       const payload = JSON.stringify(body);
       const maxAttempts = 3;
       let lastErr = null;
@@ -791,12 +795,12 @@
         const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
         const timer = controller ? setTimeout(() => controller.abort(), 25000) : null;
         try {
+          const headers = useProxy
+            ? { "Content-Type": "application/json" }
+            : { "ApplicationAccessKey": apiKey, "Content-Type": "application/json" };
           const res = await fetch(url, {
             method: "POST",
-            headers: {
-              "ApplicationAccessKey": apiKey,
-              "Content-Type": "application/json",
-            },
+            headers,
             body: payload,
             signal: controller ? controller.signal : undefined,
           });
@@ -833,11 +837,11 @@
     }
 
     function isLiveEnabled() {
-      return Boolean(apiConfig.useLiveApi && apiConfig.tormerAppId && apiConfig.tormerApiKey);
+      return Boolean(apiConfig.useLiveApi && (apiConfig.proxyUrl || (apiConfig.tormerAppId && apiConfig.tormerApiKey)));
     }
 
     function isUsersApiEnabled() {
-      return Boolean(apiConfig.useLiveApi && apiConfig.usersAppId && apiConfig.usersApiKey);
+      return Boolean(apiConfig.useLiveApi && (apiConfig.proxyUrl || (apiConfig.usersAppId && apiConfig.usersApiKey)));
     }
 
     async function syncAdd(tableName, rows) {
@@ -912,6 +916,28 @@
         tasks.push(
           appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "SolicitudesClave", "Find", [])
             .then(rows => { if (Array.isArray(rows)) db.solicitudesClave = rows.slice().reverse(); })
+            .catch(() => {})
+        );
+        tasks.push(
+          appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "PermisosModulos", "Find", [])
+            .then(rows => {
+              if (!Array.isArray(rows)) return;
+              rows.forEach(r => {
+                const uid = String(r.UsuarioID || "").trim();
+                if (!uid) return;
+                if (uid === "__SYSTEM__") {
+                  systemControls.requireStockOnSale = ["si", "sí", "true", "1", "yes"].includes(String(r.ControlStock || "").trim().toLowerCase());
+                  saveSystemControls();
+                } else {
+                  const mods = String(r.Modulos || "").split(",").map(s => s.trim()).filter(Boolean);
+                  customUserPerms[uid] = mods;
+                }
+              });
+              saveCustomPerms();
+              if (session?.user) {
+                session.permissions = getUserPermissions(session.user);
+              }
+            })
             .catch(() => {})
         );
 
@@ -1096,12 +1122,13 @@
       openModal(`
         <h3>Conectar AppSheet API</h3>
         <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
-          Ingresa tus credenciales de AppSheet. Se guardarán únicamente en este navegador y se validarán antes de continuar.
+          Ingresa la URL de tu Proxy seguro (Cloudflare Worker) <strong>o</strong> tus credenciales directas de AppSheet.
         </p>
         <form onsubmit="saveInitialApiSetup(event)">
+          <div><label>URL del Proxy (Cloudflare Worker — Recomendado)</label><input id="init-proxy-url" type="url" placeholder="https://tormer-api-proxy.tuusuario.workers.dev" value="${escapeAttr(apiConfig.proxyUrl || "")}" /></div>
           <div class="grid-2">
-            <div><label>Usuarios App ID</label><input id="init-users-id" required placeholder="ID de aplicación de Usuarios" value="${escapeAttr(apiConfig.usersAppId)}" /></div>
-            <div><label>Usuarios API Key</label><input id="init-users-key" type="password" required placeholder="ApplicationAccessKey" value="${escapeAttr(apiConfig.usersApiKey)}" /></div>
+            <div><label>Usuarios App ID (si no usas Proxy)</label><input id="init-users-id" placeholder="ID de aplicación de Usuarios" value="${escapeAttr(apiConfig.usersAppId)}" /></div>
+            <div><label>Usuarios API Key (si no usas Proxy)</label><input id="init-users-key" type="password" placeholder="ApplicationAccessKey" value="${escapeAttr(apiConfig.usersApiKey)}" /></div>
           </div>
           <div class="grid-2">
             <div><label>Tormer System App ID (Opcional)</label><input id="init-tormer-id" placeholder="ID de aplicación principal" value="${escapeAttr(apiConfig.tormerAppId)}" /></div>
@@ -1122,18 +1149,30 @@
       const btn = document.getElementById("btn-init-api");
       errEl.textContent = "";
 
+      const proxyUrl = (document.getElementById("init-proxy-url")?.value || "").trim().replace(/\/+$/, "");
       const usersAppId = document.getElementById("init-users-id").value.trim();
       const usersApiKey = document.getElementById("init-users-key").value.trim();
       const tormerAppId = document.getElementById("init-tormer-id").value.trim();
       const tormerApiKey = document.getElementById("init-tormer-key").value.trim();
 
+      if (!proxyUrl && (!usersAppId || !usersApiKey)) {
+        errEl.textContent = "Ingresa la URL del Proxy o las credenciales de Usuarios.";
+        return;
+      }
+
       btn.disabled = true;
       btn.textContent = "Verificando...";
       try {
-        const users = await appSheetAction(usersAppId, usersApiKey, "Usuarios", "Find", []);
-        if (!Array.isArray(users)) throw new Error("Respuesta inválida de la tabla Usuarios.");
+        const prevProxy = apiConfig.proxyUrl;
+        apiConfig.proxyUrl = proxyUrl;
+        const users = await appSheetAction(usersAppId, usersApiKey, "Usuarios", "Find", [], {}, "users");
+        if (!Array.isArray(users)) {
+          apiConfig.proxyUrl = prevProxy;
+          throw new Error("Respuesta inválida de la tabla Usuarios.");
+        }
         apiConfig = {
           ...apiConfig,
+          proxyUrl,
           usersAppId,
           usersApiKey,
           tormerAppId,
@@ -5059,6 +5098,10 @@
       if (!canCurrentUserManageUsers()) return;
       systemControls.requireStockOnSale = Boolean(enabled);
       saveSystemControls();
+      if (isLiveEnabled()) {
+        const row = { UsuarioID: "__SYSTEM__", Modulos: "", ControlStock: systemControls.requireStockOnSale ? "SI" : "NO" };
+        syncEdit("PermisosModulos", [row]).catch(() => syncAdd("PermisosModulos", [row]).catch(() => {}));
+      }
       flash(enabled
         ? "Control de stock activado: solo se podrán facturar productos con stock disponible."
         : "Control de stock desactivado.");
@@ -5076,6 +5119,10 @@
         ? Array.from(new Set([...baseList, modId]))
         : baseList.filter(id => id !== modId);
       saveCustomPerms();
+      if (isLiveEnabled()) {
+        const row = { UsuarioID: usuarioId, Modulos: customUserPerms[usuarioId].join(","), ControlStock: "" };
+        syncEdit("PermisosModulos", [row]).catch(() => syncAdd("PermisosModulos", [row]).catch(() => {}));
+      }
       if (session && String(session.user.UsuarioID) === String(usuarioId)) {
         session.permissions = getUserPermissions(session.user);
         renderSidebar();
@@ -5092,6 +5139,7 @@
         <div class="card">
           <h3 style="margin-top:0;">Conexión AppSheet API v2 y Ruta del Logo</h3>
           <form onsubmit="saveAdminConfig(event)">
+            <div><label>URL del Proxy Seguro (Cloudflare Worker — Recomendado)</label><input id="cfg-proxy-url" type="url" value="${escapeAttr(apiConfig.proxyUrl || "")}" placeholder="https://tormer-api-proxy.tuusuario.workers.dev" /></div>
             <div class="grid-2">
               <div><label>Tormer System App ID</label><input id="cfg-tormer-id" value="${escapeAttr(apiConfig.tormerAppId)}" placeholder="ID de aplicación AppSheet" /></div>
               <div><label>Tormer System API Key (ApplicationAccessKey)</label><input id="cfg-tormer-key" type="password" value="${escapeAttr(apiConfig.tormerApiKey)}" placeholder="Clave de acceso" /></div>
@@ -5150,6 +5198,7 @@
     async function saveAdminConfig(e) {
       e.preventDefault();
       apiConfig = {
+        proxyUrl: (document.getElementById("cfg-proxy-url")?.value || "").trim().replace(/\/+$/, ""),
         tormerAppId: document.getElementById("cfg-tormer-id").value.trim(),
         tormerApiKey: document.getElementById("cfg-tormer-key").value.trim(),
         usersAppId: document.getElementById("cfg-users-id").value.trim(),

@@ -5208,18 +5208,20 @@
       saveSystemControls();
       if (isLiveEnabled()) {
         const val = systemControls.requireStockOnSale ? "Y" : "N";
-        const sysRow = buildPermisosRow("__SYSTEM__", [], val);
-        syncEdit("PermisosModulos", [sysRow]).catch(() => syncAdd("PermisosModulos", [sysRow]).catch(() => {}));
-        if (session?.user?.UsuarioID) {
-          const curUid = session.user.UsuarioID;
-          const curMods = customUserPerms[curUid] || DEFAULT_ROLE_PERMS[session.perfil] || DEFAULT_ROLE_PERMS.Facturador;
-          const usrRow = buildPermisosRow(curUid, curMods, val);
-          syncEdit("PermisosModulos", [usrRow]).catch(() => syncAdd("PermisosModulos", [usrRow]).catch(() => {}));
-        }
+        const rowsToUpdate = [buildPermisosRow("__SYSTEM__", [], val)];
+        db.usuarios.forEach(u => {
+          const uid = String(u.UsuarioID || "").trim();
+          if (!uid) return;
+          const mods = customUserPerms[uid] || DEFAULT_ROLE_PERMS[u.UsuarioPerfil] || DEFAULT_ROLE_PERMS.Facturador;
+          rowsToUpdate.push(buildPermisosRow(uid, mods, val));
+        });
+        syncEdit("PermisosModulos", rowsToUpdate).catch(() => {
+          rowsToUpdate.forEach(r => syncEdit("PermisosModulos", [r]).catch(() => syncAdd("PermisosModulos", [r]).catch(() => {})));
+        });
       }
       flash(enabled
-        ? "Control de stock activado: solo se podrán facturar productos con stock disponible."
-        : "Control de stock desactivado.");
+        ? "Control de stock activado para todos los usuarios."
+        : "Control de stock desactivado para todos los usuarios.");
     }
 
     function toggleUserModulePerm(usuarioId, modId, enabled) {

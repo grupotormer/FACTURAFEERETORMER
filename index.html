@@ -433,6 +433,7 @@
       { id: "planilla", label: "Planilla" },
       { id: "usuarios", label: "Usuarios" },
       { id: "permisos", label: "Permisos ON/OFF", adminOnly: true },
+      { id: "FacturarDTE", label: "Generar DTE (Acatha)", actionOnly: true },
       { id: "config_apis", label: "Config APIs / Empresa", adminOnly: true },
     ];
 
@@ -2274,7 +2275,7 @@
               <div class="row">
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openOrderDetailModal('preventa', this.dataset.id)">Detalle</button>
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openTicketModalById(this.dataset.id)">Ticket</button>
-                ${estado !== "Anulado" ? `<button type="button" class="success sm" data-id="${safeId}" onclick="openAcathaMigrationModal(this.dataset.id)">Acatha</button>` : ""}
+                ${estado !== "Anulado" && (session?.permissions || []).includes("FacturarDTE") ? `<button type="button" class="success sm" data-id="${safeId}" onclick="openAcathaMigrationModal(this.dataset.id)">Generar DTE</button>` : ""}
                 ${pv._syncStatus === "error" ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="retryPreventaSyncById(this.dataset.id)">↻ Reintentar</button>` : ""}
                 ${canCancel ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="openAnularTicketModalById(this.dataset.id)">Anular</button>` : ""}
               </div>

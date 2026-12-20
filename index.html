@@ -64,6 +64,8 @@
     }
     button:hover { background: var(--primary-hover); }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
+    body.is-busy, body.is-busy * { cursor: wait !important; }
     button.secondary { background: #e2e8f0; color: var(--text); }
     button.secondary:hover { background: #cbd5e1; }
     button.danger { background: var(--danger); color: #fff; }
@@ -5613,6 +5615,26 @@
 
     function escapeAttr(val) {
       return escapeHtml(val).replace(/'/g, "&#39;");
+    }
+
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("click", (e) => {
+        const btn = e.target?.closest?.("button");
+        if (!btn || btn.classList.contains("nav-btn") || btn.classList.contains("mode-btn")) return;
+        if (btn.dataset.clickLock === "1") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        if (btn.type === "submit" || btn.classList.contains("success") || btn.classList.contains("warning") || btn.classList.contains("danger")) {
+          btn.dataset.clickLock = "1";
+          document.body.classList.add("is-busy");
+          setTimeout(() => {
+            delete btn.dataset.clickLock;
+            document.body.classList.remove("is-busy");
+          }, 1200);
+        }
+      }, true);
     }
 
     document.getElementById("login-repo-logo").src = "./LogoGrupo.png";

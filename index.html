@@ -2229,26 +2229,26 @@
     const td = tr?.querySelectorAll("td")[colIdx];
     if (!td) return;
     td.click();
-    await sleep(150);
+    await sleep(2000);
     const inp = td.querySelector("input") || document.activeElement;
     if (inp && inp.tagName === "INPUT") {
       setVal(inp, val);
       inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));
-      await sleep(250);
+      await sleep(2000);
     }
   };
   // 1. #Num. Orden (IDPreventa)
   const ordenLbl = Array.from(document.querySelectorAll("label, div, span")).find(el => /#?num\.?\s*orden/i.test((el.innerText || "").trim()));
   const numOrden = ordenLbl?.parentElement?.querySelector("input") || Array.from(document.querySelectorAll("input")).find(i => /orden/i.test((i.placeholder || i.name || i.id || "")));
-  if (numOrden) setVal(numOrden, data.preventaId);
+  if (numOrden) { setVal(numOrden, data.preventaId); await sleep(2000); }
   // 2. Cliente (por ID / NIT)
   if (data.cliente?.nit) {
     const cliBox = Array.from(document.querySelectorAll(".dx-selectbox, [role='combobox']")).find(el => /CLIENTES|9999/i.test(el.innerText || ""));
     if (cliBox) {
       cliBox.click();
-      await sleep(400);
+      await sleep(2000);
       const opt = Array.from(document.querySelectorAll(".dx-item, [role='option']")).find(o => (o.innerText || "").includes(data.cliente.nit));
-      if (opt) { opt.click(); await sleep(400); }
+      if (opt) { opt.click(); await sleep(2000); }
     }
   }
   // 3. Detalle de venta: Código (SKU), Cant., Unit. IVA
@@ -2258,7 +2258,6 @@
     const tr = rows[i];
     if (!tr) break;
     await setCell(tr, 2, it.sku);
-    await sleep(600);
     await setCell(tr, 5, String(it.cantidad));
     await setCell(tr, 8, String(it.precio));
   }

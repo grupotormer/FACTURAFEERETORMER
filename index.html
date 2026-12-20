@@ -1848,7 +1848,8 @@
 
       const modMeta = MODULES.find(m => m.id === activeModule);
       titleEl.textContent = modMeta ? modMeta.label : activeModule;
-      const syncBtnHtml = `<button type="button" class="secondary" onclick="openHelpTicketModal()">? Ayuda</button> `;
+      const canExport = ["admin", "gerente", "administrativo"].includes(String(session?.perfil || "").toLowerCase());
+      const syncBtnHtml = `<button type="button" class="secondary" onclick="openHelpTicketModal()">? Ayuda</button> ${canExport ? `<button type="button" class="secondary" onclick="openExportReportModal()">⬇ Exportar</button> ` : ""}`;
 
       if (activeModule === "preventas") {
         subEl.textContent = "";
@@ -2628,6 +2629,131 @@
       const cs = db.costos.find(p => String(p.IDProducto || "").trim() === id);
       if (cs && cs.Stock !== undefined && cs.Stock !== "") return parseFloat(cs.Stock) || 0;
       return 0;
+    }
+
+    function canExportReports() {
+      return ["admin", "gerente", "administrativo"].includes(String(session?.perfil || "").toLowerCase());
+    }
+
+    function getExportDataset(modId) {
+      if (modId === "preventas") return { title: "Preventas", dateKey: "FECHA", userKey: "UsuarioNombre", partyKey: "NombreDelCliente", partyLabel: "Cliente", rows: db.preventas || [] };
+      if (modId === "pedidos_web") return { title: "Pedidos Web", dateKey: "Fecha", userKey: "", partyKey: "Nombre", partyLabel: "Cliente", rows: db.pedidosWeb || [] };
+      if (modId === "cotizaciones") return { title: "Cotizaciones", dateKey: "FECHA", userKey: "UsuarioNombre", partyKey: "NombreDelCliente", partyLabel: "Cliente", rows: db.cotizaciones || [] };
+      if (modId === "compras") return { title: "Registro de Compras", dateKey: "Fecha", userKey: "UsuarioNombre", partyKey: "NombreDelProveedor", partyLabel: "Proveedor", rows: db.compras || [] };
+      if (modId === "costos") return { title: "Costos (Productos)", dateKey: "", userKey: "", partyKey: "", partyLabel: "", rows: db.costos || [] };
+      if (modId === "stock") return { title: "Stock (Web)", dateKey: "", userKey: "", partyKey: "", partyLabel: "", rows: db.stock || [] };
+      if (modId === "clientes") return { title: "Clientes", dateKey: "", userKey: "", partyKey: "NombreCliente", partyLabel: "Cliente", rows: db.clientes || [] };
+      if (modId === "proveedores") return { title: "Proveedores", dateKey: "", userKey: "", partyKey: "NombreProveedor", partyLabel: "Proveedor", rows: db.proveedores || [] };
+      if (modId === "caja") return { title: "Caja", dateKey: "FromDate", userKey: "", partyKey: "", partyLabel: "", rows: db.caja || [] };
+      if (modId === "planilla") return { title: "Planilla", dateKey: "Fecha", userKey: "Empleado", partyKey: "", partyLabel: "", rows: db.planilla || [] };
+      if (modId === "usuarios") return { title: "Usuarios", dateKey: "", userKey: "UsuarioNombre", partyKey: "", partyLabel: "", rows: db.usuarios || [] };
+      if (modId === "solicitudes") return { title: "Solicitudes Anulación", dateKey: "fecha", userKey: "solicitadoPor", partyKey: "", partyLabel: "", rows: db.solicitudesAnulacion || [] };
+      if (modId === "tickets_ayuda") return { title: "Tickets de Ayuda", dateKey: "fecha", userKey: "usuarioNombre", partyKey: "", partyLabel: "", rows: (db.solicitudesClave || []).filter(s => String(s.id || "").startsWith("TKT-")) };
+      return { title: modId, dateKey: "", userKey: "", partyKey: "", partyLabel: "", rows: [] };
+    }
+
+    function openExportReportModal() {
+      if (!canExportReports()) return;
+      const ds = getExportDataset(activeModule);
+      const userOpts = [`<option value="">Todos los usuarios</option>`]
+        .concat((db.usuarios || []).map(u => `<option value="${escapeAttr(u.UsuarioNombre || u.UsuarioID)}">${escapeHtml(u.UsuarioNombre || u.UsuarioID)}</option>`)).join("");
+      const partyList = ds.partyLabel === "Proveedor"
+        ? (db.proveedores || []).map(p => p.NombreProveedor).filter(Boolean)
+        : (ds.partyLabel === "Cliente" ? (db.clientes || []).map(c => c.NombreCliente).filter(Boolean) : []);
+      const partyOpts = [`<option value="">Todos</option>`]
+        .concat(Array.from(new Set(partyList)).map(n => `<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`)).join("");
+
+      openModal(`
+        <h3>Exportar Reporte — ${escapeHtml(ds.title)}</h3>
+        <form onsubmit="runModuleExport(event)">
+          <div class="grid-2">
+            <div><label>Fecha Desde (opcional)</label><input id="exp-desde" type="date" /></div>
+            <div><label>Fecha Hasta (opcional)</label><input id="exp-hasta" type="date" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label>Usuario / Vendedor</label><select id="exp-user">${userOpts}</select></div>
+            ${ds.partyLabel ? `<div><label>${escapeHtml(ds.partyLabel)}</label><select id="exp-party">${partyOpts}</select></div>` : `<input type="hidden" id="exp-party" value="" />`}
+          </div>
+          <div>
+            <label>Formato de descarga</label>
+            <select id="exp-fmt" required>
+              <option value="xls">Excel (.xls)</option>
+              <option value="csv">CSV (.csv)</option>
+              <option value="pdf">PDF (Imprimir / Guardar PDF)</option>
+            </select>
+          </div>
+          <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px;">
+            <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
+            <button type="submit" class="success">Descargar Reporte</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function parseRowIsoDate(val) {
+      const s = String(val || "").trim();
+      if (!s) return "";
+      const iso = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+      const mdy = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (mdy) return `${mdy[3]}-${mdy[1].padStart(2, "0")}-${mdy[2].padStart(2, "0")}`;
+      return "";
+    }
+
+    function runModuleExport(e) {
+      e.preventDefault();
+      const ds = getExportDataset(activeModule);
+      const desde = document.getElementById("exp-desde").value;
+      const hasta = document.getElementById("exp-hasta").value;
+      const userF = document.getElementById("exp-user").value.trim().toLowerCase();
+      const partyF = (document.getElementById("exp-party")?.value || "").trim().toLowerCase();
+      const fmt = document.getElementById("exp-fmt").value;
+
+      const filtered = ds.rows.filter(r => {
+        if (ds.dateKey && (desde || hasta)) {
+          const d = parseRowIsoDate(r[ds.dateKey]);
+          if (desde && (!d || d < desde)) return false;
+          if (hasta && (!d || d > hasta)) return false;
+        }
+        if (userF && ds.userKey && !String(r[ds.userKey] || "").toLowerCase().includes(userF)) return false;
+        if (partyF && ds.partyKey && !String(r[ds.partyKey] || "").toLowerCase().includes(partyF)) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        flash("No hay registros que coincidan con los filtros seleccionados.", "err");
+        return;
+      }
+
+      const cols = Object.keys(filtered[0]).filter(k => !k.startsWith("_") && k !== "items");
+      const filename = `Reporte_${activeModule}_${new Date().toISOString().slice(0, 10)}`;
+
+      if (fmt === "csv") {
+        const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const csv = [cols.map(esc).join(",")].concat(filtered.map(r => cols.map(c => esc(r[c])).join(","))).join("\n");
+        const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${filename}.csv`;
+        a.click();
+      } else if (fmt === "xls") {
+        const tbl = `<table><thead><tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${filtered.map(r => `<tr>${cols.map(c => `<td>${escapeHtml(String(r[c] ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+        const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/></head><body>${tbl}</body></html>`;
+        const blob = new Blob([html], { type: "application/vnd.ms-excel" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${filename}.xls`;
+        a.click();
+      } else {
+        const w = window.open("", "_blank");
+        if (w) {
+          w.document.write(`<html><head><title>${escapeHtml(ds.title)}</title><style>body{font-family:Arial,sans-serif;padding:20px;font-size:12px;}table{width:100%;border-collapse:collapse;margin-top:12px;}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;}th{background:#f1f5f9;}</style></head><body><h2>${escapeHtml(empresaInfo.nombre || "Ferre Tormer")} — Reporte de ${escapeHtml(ds.title)}</h2><p>Registros: ${filtered.length} | Generado: ${nowSqlString()}</p><table><thead><tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${filtered.map(r => `<tr>${cols.map(c => `<td>${escapeHtml(String(r[c] ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table></body></html>`);
+          w.document.close();
+          w.print();
+        }
+      }
+      closeModal();
+      flash(`Reporte ${filename}.${fmt} generado (${filtered.length} registro(s)).`);
     }
 
     function openHelpTicketModal() {

@@ -1642,13 +1642,40 @@
       return Boolean(session && session.permissions.includes(modId));
     }
 
-    async function startSession(user) {
+    function saveSessionState() {
+      if (!session?.user) {
+        try { localStorage.removeItem("ts_session_v1"); } catch {}
+        return;
+      }
+      safeStorageSet("ts_session_v1", JSON.stringify({
+        user: session.user,
+        lastActivityAt,
+      }));
+    }
+
+    async function restoreSessionIfValid() {
+      try {
+        const raw = localStorage.getItem("ts_session_v1");
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (!saved?.user || !saved?.lastActivityAt) return;
+        if (Date.now() - Number(saved.lastActivityAt) >= IDLE_LIMIT_MS) {
+          localStorage.removeItem("ts_session_v1");
+          return;
+        }
+        await startSession(saved.user, Number(saved.lastActivityAt));
+      } catch {}
+    }
+
+    async function startSession(user, restoredActivityAt = null) {
       session = {
         user,
         perfil: String(user.UsuarioPerfil || "Facturador"),
         permissions: getUserPermissions(user),
       };
       searchFilter = "";
+      lastActivityAt = restoredActivityAt || Date.now();
+      saveSessionState();
       document.getElementById("login-screen").classList.add("hidden");
       document.getElementById("app-shell").classList.remove("hidden");
       document.getElementById("sb-user-name").textContent = user.UsuarioNombre || user.UsuarioID;
@@ -1656,7 +1683,7 @@
       document.getElementById("sb-sucursal").textContent = `Sucursal: ${user.Sucursal || "Principal"}`;
 
       activeModule = MODULES.find(m => session.permissions.includes(m.id))?.id || "preventas";
-      setupInactivityWatcher();
+      setupInactivityWatcher(restoredActivityAt);
       setupKeepAliveSync();
       updateConnectionPill();
       renderSidebar();
@@ -1671,6 +1698,7 @@
 
     function logout(reason = "Sesión cerrada.") {
       session = null;
+      try { localStorage.removeItem("ts_session_v1"); } catch {}
       clearTimeout(idleTimer);
       clearInterval(countdownInterval);
       clearInterval(keepAliveInterval);
@@ -1691,6 +1719,7 @@
     function resetActivity() {
       if (!session) return;
       lastActivityAt = Date.now();
+      saveSessionState();
       clearTimeout(idleTimer);
       idleTimer = setTimeout(() => {
         logout("Tu sesión se cerró automáticamente por 10 minutos de inactividad.");
@@ -1728,8 +1757,8 @@
       });
     }
 
-    function setupInactivityWatcher() {
-      lastActivityAt = Date.now();
+    function setupInactivityWatcher(restoredActivityAt = null) {
+      lastActivityAt = restoredActivityAt || Date.now();
       if (!inactivityAttached) {
         ACTIVITY_EVENTS.forEach(evt => window.addEventListener(evt, resetActivity, { passive: true }));
         inactivityAttached = true;
@@ -1905,6 +1934,7 @@
                 <select class="sm" style="width:auto;margin:0;padding:4px 8px;font-size:12px;" data-id="${safeId}" onchange="updatePedidoWebEstado(this.dataset.id, this.value)">
                   ${["Pendiente", "En Proceso", "Listo para Retirar", "En Camino", "Completado", "Cancelado"].map(st => `<option value="${st}" ${estado === st ? "selected" : ""}>${st}</option>`).join("")}
                 </select>
+                <button type="button" class="secondary sm" data-id="${safeId}" onclick="openOrderDetailModal('pedido_web', this.dataset.id)">Detalle</button>
                 <button type="button" class="success sm" data-id="${safeId}" onclick="resendPedidoWebEmail(this.dataset.id)">Correo</button>
               </div>
             </td>
@@ -2039,6 +2069,7 @@
             <td><span class="badge ${badgeCls}">${escapeHtml(estado)}</span>${syncBadge}</td>
             <td>
               <div class="row">
+                <button type="button" class="secondary sm" data-id="${safeId}" onclick="openOrderDetailModal('preventa', this.dataset.id)">Detalle</button>
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openTicketModalById(this.dataset.id)">Ticket</button>
                 ${pv._syncStatus === "error" ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="retryPreventaSyncById(this.dataset.id)">↻ Reintentar</button>` : ""}
                 ${canCancel ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="openAnularTicketModalById(this.dataset.id)">Anular</button>` : ""}
@@ -3649,6 +3680,7 @@
             <td>$${Number(c.total ?? c.subtotal ?? 0).toFixed(2)}</td>
             <td>
               <div class="row">
+                <button type="button" class="secondary sm" data-id="${safeId}" onclick="openOrderDetailModal('cotizacion', this.dataset.id)">Detalle</button>
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openCotizacionModal(this.dataset.id)">Editar</button>
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="printCotizacionById(this.dataset.id)">Imprimir</button>
                 <button type="button" class="sm" data-id="${safeId}" onclick="downloadCotizacionPdfById(this.dataset.id)">PDF</button>
@@ -4455,6 +4487,7 @@
           <td><span class="badge ${badgeCls}">${escapeHtml(estado)}</span></td>
           <td>
             <div class="row">
+              <button type="button" class="secondary sm" data-id="${safeId}" onclick="openOrderDetailModal('compra', this.dataset.id)">Detalle</button>
               ${estado !== "Anulado" ? `<button type="button" class="secondary sm" data-id="${safeId}" onclick="openCompraModal(this.dataset.id)">Editar</button>` : ""}
               ${canCancel ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="openAnularCompraModalById(this.dataset.id)">Anular</button>` : ""}
             </div>
@@ -5684,10 +5717,76 @@
       }, true);
     }
 
+    function openOrderDetailModal(kind, id) {
+      let rec = null, title = "", partyLabel = "Cliente", partyVal = "", fecha = "", estado = "", total = 0, items = [];
+      if (kind === "preventa") {
+        rec = db.preventas.find(p => String(p.IDTransacion) === String(id));
+        if (!rec) return;
+        title = `Detalle de Preventa #${rec.IDTransacion}`;
+        partyVal = rec.NombreDelCliente || "";
+        fecha = rec.FECHA || "";
+        estado = rec.Estado || "Completado";
+        total = Number(rec.total ?? rec.subtotal ?? 0);
+        items = (rec.items || []).map(it => ({ code: it.ARTICULO, desc: it.TextoBreve, qty: Number(it.CANTIDAD || 0), price: Number(it.PRECIO || 0) }));
+      } else if (kind === "cotizacion") {
+        rec = db.cotizaciones.find(c => String(c.IDTransacion) === String(id));
+        if (!rec) return;
+        title = `Detalle de Cotización #${rec.IDTransacion}`;
+        partyVal = rec.NombreDelCliente || "";
+        fecha = rec.FECHA || "";
+        estado = "Cotización";
+        total = Number(rec.total ?? rec.subtotal ?? 0);
+        items = (rec.items || []).map(it => ({ code: it.ARTICULO, desc: it.TextoBreve, qty: Number(it.CANTIDAD || 0), price: Number(it.PRECIO || 0) }));
+      } else if (kind === "pedido_web") {
+        rec = (db.pedidosWeb || []).find(o => String(o.ID) === String(id));
+        if (!rec) return;
+        title = `Detalle de Pedido Web #${rec.ID}`;
+        partyVal = rec.Nombre || rec.NombreDelCliente || "";
+        fecha = rec.Fecha || "";
+        estado = rec.Estado || "Pendiente";
+        total = Number(rec.Total || 0);
+        items = (rec.items || []).map(it => ({ code: it.ID || "", desc: it.Producto || it.Nombre || it.TEXTO || "", qty: Number(it.Cantidad || it.CANTIDAD || 0), price: Number(it.Precio || it.PRECIO || 0) }));
+      } else if (kind === "compra") {
+        rec = db.compras.find(c => String(c.IDCompra) === String(id));
+        if (!rec) return;
+        title = `Detalle de Compra #${rec.IDCompra}`;
+        partyLabel = "Proveedor";
+        partyVal = rec.NombreDelProveedor || "";
+        fecha = rec.Fecha || "";
+        estado = rec.Estado || "Completado";
+        total = Number(rec.total ?? rec.subtotal ?? 0);
+        items = (rec.items || []).map(it => ({ code: it.SKU, desc: it.TEXTO, qty: Number(it.CANTIDAD || 0), price: Number(it.PRECIO || 0) }));
+      }
+      const rowsHtml = items.map(it => `
+        <tr>
+          <td>${escapeHtml(it.code)}</td>
+          <td>${escapeHtml(it.desc)}</td>
+          <td>${it.qty}</td>
+          <td>$${it.price.toFixed(2)}</td>
+          <td><strong>$${(it.qty * it.price).toFixed(2)}</strong></td>
+        </tr>
+      `).join("");
+      openModal(`
+        <div class="row between" style="margin-bottom:10px;">
+          <h3 style="margin:0;">${escapeHtml(title)}</h3>
+          <button type="button" class="secondary sm" onclick="closeModal()">Cerrar</button>
+        </div>
+        <div class="card" style="background:#f8fafc;padding:12px;font-size:12.5px;margin-bottom:12px;">
+          <div><strong>${partyLabel}:</strong> ${escapeHtml(partyVal)} | <strong>Fecha:</strong> ${escapeHtml(fecha)} | <strong>Estado:</strong> ${escapeHtml(estado)}</div>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Código</th><th>Descripción</th><th>Cantidad</th><th>Precio</th><th>Subtotal</th></tr></thead>
+          <tbody>${rowsHtml || `<tr><td colspan="5">Sin líneas registradas.</td></tr>`}</tbody>
+        </table></div>
+        <div style="text-align:right;font-size:15px;font-weight:700;margin-top:12px;">Total: $${total.toFixed(2)}</div>
+      `);
+    }
+
     document.getElementById("login-repo-logo").src = "./LogoGrupo.png";
     updateInitialSetupVisibility();
     hydrateCacheFromIdb();
     preloadTicketAssets();
+    restoreSessionIfValid();
   </script>
 </body>
 </html>

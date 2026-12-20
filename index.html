@@ -425,6 +425,7 @@
       { id: "cotizaciones", label: "Cotizaciones" },
       { id: "solicitudes", label: "Solicitudes Anulación" },
       { id: "solicitudes_clave", label: "Recuperación Claves", adminOnly: true },
+      { id: "tickets_ayuda", label: "Tickets de Ayuda" },
       { id: "costos", label: "Costos (Productos)" },
       { id: "stock", label: "Stock (Web)" },
       { id: "compras", label: "Registro de Compras" },
@@ -1843,7 +1844,7 @@
 
       const modMeta = MODULES.find(m => m.id === activeModule);
       titleEl.textContent = modMeta ? modMeta.label : activeModule;
-      const syncBtnHtml = "";
+      const syncBtnHtml = `<button type="button" class="secondary" onclick="openHelpTicketModal()">? Ayuda</button> `;
 
       if (activeModule === "preventas") {
         subEl.textContent = "";
@@ -1865,6 +1866,10 @@
         subEl.textContent = "Solicitudes de recuperación de usuario y contraseña (solo Admin)";
         actEl.innerHTML = syncBtnHtml;
         renderSolicitudesClaveView(contentEl);
+      } else if (activeModule === "tickets_ayuda") {
+        subEl.textContent = "Seguimiento de tickets de ayuda y soporte";
+        actEl.innerHTML = syncBtnHtml;
+        renderTicketsAyudaView(contentEl);
       } else if (activeModule === "costos") {
         subEl.textContent = "Tabla maestra de productos (Costos)";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openProductoModal()">+ Nuevo Producto (Costos)</button>`;
@@ -2594,6 +2599,185 @@
       return 0;
     }
 
+    function openHelpTicketModal() {
+      const modMeta = MODULES.find(m => m.id === activeModule);
+      const modLabel = modMeta ? modMeta.label : activeModule;
+      const userEmail = session?.user?.Correo || "";
+      openModal(`
+        <h3>Solicitar Ayuda / Nuevo Ticket</h3>
+        <form onsubmit="submitHelpTicket(event)">
+          <div><label>Módulo</label><input id="tkt-modulo" value="${escapeAttr(modLabel)}" required /></div>
+          <div><label>Correo del solicitante</label><input id="tkt-correo" type="email" value="${escapeAttr(userEmail)}" required placeholder="tu@correo.com" /></div>
+          <div><label>Asunto</label><input id="tkt-asunto" required placeholder="Ej: Error al sincronizar, duda sobre..." /></div>
+          <div><label>Descripción del caso</label><textarea id="tkt-desc" rows="3" required placeholder="Describe qué ocurrió..."></textarea></div>
+          <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px;">
+            <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
+            <button type="submit" class="success">Enviar Ticket</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function buildHelpTicketEmailHtml(tkt) {
+      const estado = escapeHtml(tkt.estado || "Pendiente");
+      return `
+        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
+          <div style="background:#0f172a;color:#fff;padding:18px 24px;">
+            <h2 style="margin:0;font-size:18px;">Soporte IT — Grupo Tormer</h2>
+            <p style="margin:4px 0 0;font-size:13px;color:#cbd5e1;">Ticket #${escapeHtml(tkt.id)}</p>
+          </div>
+          <div style="padding:20px 24px;color:#1e293b;font-size:14px;line-height:1.5;">
+            <p>Hola <strong>${escapeHtml(tkt.usuarioNombre || tkt.usuarioId || "Usuario")}</strong>,</p>
+            <p>El estado de tu ticket de ayuda ha sido actualizado:</p>
+            <table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:13px;">
+              <tr><td style="padding:6px 0;color:#64748b;">Ticket:</td><td><strong>${escapeHtml(tkt.id)}</strong></td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Módulo:</td><td>${escapeHtml(tkt.modulo || "")}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Asunto:</td><td>${escapeHtml(tkt.asunto || "")}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Estado:</td><td><strong style="color:#0369a1;">${estado}</strong></td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Detalle:</td><td>${escapeHtml(tkt.nota || "")}</td></tr>
+            </table>
+            <p style="margin-top:16px;color:#64748b;font-size:12px;">Saludos,<br/>Equipo IT — Grupo Tormer</p>
+          </div>
+        </div>
+      `;
+    }
+
+    async function sendHelpTicketEmail(tkt) {
+      const to = String(tkt?.correoDestino || "").trim();
+      if (!to || !apiConfig.emailWebhookUrl) return { sent: false };
+      return sendAutomatedEmail({
+        fromEmail: apiConfig.emailFromIT || empresaInfo.correo || "",
+        toEmail: to,
+        subject: `Ticket de Ayuda ${tkt.id} — ${tkt.estado || "Pendiente"}`,
+        textBody: `Ticket ${tkt.id}\nMódulo: ${tkt.modulo}\nAsunto: ${tkt.asunto}\nEstado: ${tkt.estado}\nDetalle: ${tkt.nota}`,
+        htmlBody: buildHelpTicketEmailHtml(tkt),
+        category: "it",
+      }).catch(() => ({ sent: false }));
+    }
+
+    async function submitHelpTicket(e) {
+      e.preventDefault();
+      const modulo = document.getElementById("tkt-modulo").value.trim();
+      const correo = document.getElementById("tkt-correo").value.trim();
+      const asunto = document.getElementById("tkt-asunto").value.trim();
+      const desc = document.getElementById("tkt-desc").value.trim();
+      const tkt = {
+        id: `TKT-${Date.now().toString().slice(-6)}`,
+        fecha: nowSqlString(),
+        datoIngresado: correo,
+        tipoSolicitud: "Ticket de Ayuda",
+        modulo,
+        asunto,
+        nota: `[${modulo}] ${asunto}: ${desc}`,
+        usuarioId: session?.user?.UsuarioID || "",
+        usuarioNombre: session?.user?.UsuarioNombre || "",
+        correoDestino: correo,
+        estado: "Pendiente",
+      };
+      db.solicitudesClave.unshift(tkt);
+      saveDb();
+      closeModal();
+      if (isLiveEnabled()) {
+        await syncAdd("SolicitudesClave", [tkt]).catch(() => {});
+      }
+      await sendHelpTicketEmail(tkt);
+      flash(`Ticket ${tkt.id} creado y notificación enviada a ${correo}.`);
+      if (activeModule === "tickets_ayuda") renderCurrentView();
+    }
+
+    function renderTicketsAyudaView(container) {
+      const tickets = (db.solicitudesClave || []).filter(s =>
+        String(s.id || "").startsWith("TKT-") || s.tipoSolicitud === "Ticket de Ayuda"
+      );
+      const rows = tickets.map(t => {
+        const est = t.estado || "Pendiente";
+        const safeId = escapeAttr(t.id);
+        return `
+          <tr>
+            <td><strong>${escapeHtml(t.id)}</strong></td>
+            <td>${escapeHtml(t.fecha || "")}</td>
+            <td>${escapeHtml(t.usuarioNombre || t.usuarioId || "")}</td>
+            <td>${escapeHtml(t.correoDestino || "")}</td>
+            <td>${escapeHtml(t.nota || "")}</td>
+            <td>
+              <select class="sm" style="width:auto;margin:0;padding:4px 8px;font-size:12px;" data-id="${safeId}" onchange="updateHelpTicketEstado(this.dataset.id, this.value)">
+                ${["Pendiente", "En Revisión", "Resuelto"].map(st => `<option value="${st}" ${est === st ? "selected" : ""}>${st}</option>`).join("")}
+              </select>
+            </td>
+          </tr>
+        `;
+      }).join("");
+      container.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Fecha</th><th>Solicitante</th><th>Correo</th><th>Detalle</th><th>Estado</th></tr></thead><tbody>${rows || `<tr><td colspan="6">Sin tickets de ayuda registrados.</td></tr>`}</tbody></table></div></div>`;
+    }
+
+    async function updateHelpTicketEstado(tktId, newEstado) {
+      const tkt = (db.solicitudesClave || []).find(s => String(s.id) === String(tktId));
+      if (!tkt) return;
+      tkt.estado = newEstado;
+      saveDb();
+      if (isLiveEnabled()) {
+        await syncEdit("SolicitudesClave", [{ id: tkt.id, estado: newEstado }]).catch(() => {});
+      }
+      await sendHelpTicketEmail(tkt);
+      renderCurrentView();
+      flash(`Ticket ${tkt.id} actualizado a "${newEstado}" y correo enviado.`);
+    }
+
+    function openQuickClienteFromPreventa() {
+      const overlay = document.createElement("div");
+      overlay.id = "quick-cli-overlay";
+      overlay.className = "modal-backdrop";
+      overlay.style.zIndex = "9999";
+      overlay.innerHTML = `
+        <div class="modal" style="max-width:460px;">
+          <h3>Registrar Nuevo Cliente</h3>
+          <form id="quick-cli-form">
+            <div class="grid-2">
+              <div><label>ID / DUI / NIT</label><input id="qcli-id" required placeholder="Ej: 0614..." /></div>
+              <div><label>Nombre completo</label><input id="qcli-nombre" required placeholder="Nombre del cliente" /></div>
+            </div>
+            <div class="grid-2">
+              <div><label>Teléfono</label><input id="qcli-tel" placeholder="7000-0000" /></div>
+              <div><label>Correo</label><input id="qcli-email" type="email" placeholder="cliente@correo.com" /></div>
+            </div>
+            <div><label>Dirección</label><input id="qcli-dir" placeholder="Dirección" /></div>
+            <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px;">
+              <button type="button" class="secondary" onclick="document.getElementById('quick-cli-overlay')?.remove()">Cancelar</button>
+              <button type="submit" class="success">Guardar Cliente</button>
+            </div>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      document.getElementById("quick-cli-form").onsubmit = async (ev) => {
+        ev.preventDefault();
+        const idVal = document.getElementById("qcli-id").value.trim();
+        const nomVal = document.getElementById("qcli-nombre").value.trim();
+        const cliRec = {
+          IDCliente: idVal,
+          NombreCliente: nomVal,
+          NIT: idVal,
+          Telefono: document.getElementById("qcli-tel").value.trim(),
+          Email: document.getElementById("qcli-email").value.trim(),
+          Direccion: document.getElementById("qcli-dir").value.trim() || "N/A",
+          FormaDePago: "Efectivo",
+        };
+        db.clientes.unshift(cliRec);
+        saveDb();
+        if (isLiveEnabled()) {
+          await syncAdd("CLIENTES", [cliRec]).catch(() => {});
+        }
+        const sel = document.getElementById("pv-cliente-sel");
+        if (sel) {
+          sel.innerHTML = buildClienteOptions(cliRec.IDCliente, cliRec.NombreCliente);
+          sel.value = cliRec.IDCliente;
+          onPreventaClienteChange();
+        }
+        overlay.remove();
+        flash(`Cliente "${nomVal}" registrado y seleccionado.`);
+      };
+    }
+
     function openPreventaModal(editIdx = null, prefillPv = null) {
       const isEdit = editIdx !== null && db.preventas[editIdx];
       const defaultCli = getDefaultCliente();
@@ -2683,7 +2867,10 @@
 
           <div class="grid-3">
             <div>
-              <label>Cliente (Tabla CLIENTES)</label>
+              <div class="row" style="justify-content:space-between;align-items:center;">
+                <label style="margin:0;">Cliente (Tabla CLIENTES)</label>
+                ${!isEdit ? `<button type="button" class="secondary sm" style="padding:2px 8px;font-size:11px;" onclick="openQuickClienteFromPreventa()">+ Nuevo Cliente</button>` : ""}
+              </div>
               <input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar cliente o NIT..." oninput="filterComboSelect(this, 'cliente')" ${isEdit ? "disabled" : ""} />
               <select id="pv-cliente-sel" onchange="onPreventaClienteChange()" ${isEdit ? "disabled" : ""}>
                 ${buildClienteOptions(pv.IDCliente, pv.NombreDelCliente)}

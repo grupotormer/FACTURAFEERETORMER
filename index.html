@@ -2206,10 +2206,42 @@
           precio: Number(it.PRECIO || 0),
         })),
       };
+      const scriptText = `(async () => {
+  const data = ${JSON.stringify(payload)};
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const setVal = (el, val) => {
+    if (!el) return;
+    el.focus();
+    const proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    proto.call(el, val);
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: String(val) }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.dispatchEvent(new Event("blur", { bubbles: true }));
+  };
+  // 1. Llenar Observaciones / #Num. Orden con el ID de Preventa
+  const obs = document.querySelector('textarea, input[name*="observ" i]');
+  if (obs) setVal(obs, "Preventa: " + data.preventaId);
+  const numOrden = Array.from(document.querySelectorAll('input')).find(i => /orden/i.test((i.placeholder || i.name || i.id || "")));
+  if (numOrden) setVal(numOrden, data.preventaId);
+  console.log("Datos de Preventa cargados:", data);
+  window.__tormerGuardarDTE = async (codigoGeneracion) => {
+    const cg = String(codigoGeneracion || "").trim();
+    if (!cg) { console.error("Pasa el Código de Generación"); return; }
+    const rows = ${JSON.stringify(toBill.filter(it => it.IDDETALLE).map(it => ({ IDDETALLE: it.IDDETALLE })))};
+    const editRows = rows.map(r => ({ ...r, NumeroDeFactura: cg }));
+    const res = await fetch("${DEFAULT_PROXY_URL}/api/appsheet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scope: "tormer", table: "DETALLE_PREVENTA", action: "Edit", rows: editRows, properties: { Locale: "en-US" } })
+    });
+    console.log("DTE guardado en AppSheet:", res.status, cg);
+  };
+  console.log("Cuando emitas la factura, ejecuta: window.__tormerGuardarDTE('CODIGO_DE_GENERACION')");
+})();`;
       try {
-        await navigator.clipboard.writeText(JSON.stringify(payload));
+        await navigator.clipboard.writeText(scriptText);
         closeModal();
-        flash(`Datos de ${pv.IDTransacion} (${toBill.length} ítem(s) a facturar) copiados para Acatha.`);
+        flash(`Script de ${pv.IDTransacion} (${toBill.length} ítem(s) a facturar) copiado para Acatha.`);
       } catch {
         flash("No se pudo copiar al portapapeles.", "err");
       }

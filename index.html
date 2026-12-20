@@ -2234,7 +2234,7 @@
     if (inp && inp.tagName === "INPUT") {
       setVal(inp, val);
       inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));
-      await sleep(1000);
+      await sleep(colIdx === 2 ? 2000 : 1000);
     }
   };
   // 1. Cliente (pegar ID/NIT primero y luego seleccionar la coincidencia)
@@ -2276,7 +2276,7 @@
   const saveBtn = document.querySelector("button#Guardar");
   if (saveBtn) {
     saveBtn.click();
-    await sleep(4000);
+    await sleep(10000);
     // Cerrar popup imprimible (.pdf-visualizer-modal) con Escape
     if (document.querySelector(".pdf-visualizer-modal")) {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true }));

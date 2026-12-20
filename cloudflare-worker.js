@@ -61,7 +61,7 @@ export default {
           ok: true,
           configured: {
             tormer: Boolean(env.TOR_APP_ID && env.TOR_API_KEY),
-            users: Boolean(env.USR_APP_ID && env.USR_API_KEY),
+            users: Boolean((env.USR_APP_ID || env.TOR_APP_ID) && (env.USR_API_KEY || env.TOR_API_KEY)),
           },
         });
       }
@@ -122,8 +122,8 @@ export default {
 
         if (!table) return jsonResponse({ error: "Falta table" }, 400);
 
-        const appId = scope === "users" ? env.USR_APP_ID : env.TOR_APP_ID;
-        const apiKey = scope === "users" ? env.USR_API_KEY : env.TOR_API_KEY;
+        const appId = scope === "users" ? (env.USR_APP_ID || env.TOR_APP_ID) : env.TOR_APP_ID;
+        const apiKey = scope === "users" ? (env.USR_API_KEY || env.TOR_API_KEY) : env.TOR_API_KEY;
         if (!appId || !apiKey) {
           return jsonResponse({ error: `Faltan secrets en Cloudflare para scope: ${scope}` }, 500);
         }

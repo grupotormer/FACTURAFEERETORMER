@@ -414,6 +414,7 @@
     const IVA_RATE = 0.13;
     const IDLE_LIMIT_MS = 10 * 60 * 1000;
     const DEFAULT_STORE_URL = "https://ferre-tormer.gtormer.com";
+    const DEFAULT_PROXY_URL = "https://tormer-api-proxy.kevinanttorres.workers.dev";
     const FALLBACK_LOGOS = ["./Logoferre.png", "./LogoGrupo.png", "./logoferre.jpg"];
 
     const MODULES = [
@@ -592,18 +593,22 @@
     let systemControls = loadState("ts_sys_controls_v1", { requireStockOnSale: false });
     let empresaInfo = loadState("ts_empresa_cfg_v1", DEFAULT_EMPRESA_INFO);
     let apiConfig = loadState("ts_api_cfg_v1", {
-      proxyUrl: "",
+      proxyUrl: DEFAULT_PROXY_URL,
       tormerAppId: "",
       tormerApiKey: "",
       usersAppId: "",
       usersApiKey: "",
       logoPath: "./Logoferre.png",
-      useLiveApi: false,
+      useLiveApi: true,
       emailWebhookUrl: "",
       emailFromPreventas: "",
       emailFromIT: "",
       emailFromPublicidad: "",
     });
+    if (!apiConfig.proxyUrl && !apiConfig.tormerAppId) {
+      apiConfig.proxyUrl = DEFAULT_PROXY_URL;
+      apiConfig.useLiveApi = true;
+    }
 
     function saveDb() {
       // Guardar colas locales pequeñas en localStorage sin riesgo de cuota

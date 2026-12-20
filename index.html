@@ -1309,16 +1309,17 @@
           String(u.UsuarioNombre || "").trim().toLowerCase() === q
         );
 
+        const isEmailRequest = identInput.includes("@");
         const reqId = `REC-${Date.now().toString().slice(-6)}`;
-        const verifCode = String(Math.floor(100000 + Math.random() * 900000));
+        const verifCode = isEmailRequest ? "" : String(Math.floor(100000 + Math.random() * 900000));
         const reqObj = {
           id: reqId,
           fecha: nowSqlString(),
           datoIngresado: identInput,
-          nota: noteInput,
+          nota: noteInput || (isEmailRequest ? "Recuperación de usuario" : "Cambio de contraseña"),
           usuarioId: matched ? matched.UsuarioID : "",
           usuarioNombre: matched ? matched.UsuarioNombre : "",
-          correoDestino: matched ? (matched.Correo || "") : (identInput.includes("@") ? identInput : ""),
+          correoDestino: matched ? (matched.Correo || "") : (isEmailRequest ? identInput : ""),
           codigoVerificacion: verifCode,
           estado: "Pendiente",
           enviadoPor: "",
@@ -1326,29 +1327,50 @@
         };
         db.solicitudesClave.unshift(reqObj);
         if (matched && reqObj.correoDestino && apiConfig.emailWebhookUrl) {
-          const subjectText = "Código de verificación para cambio de contraseña — Tormer System";
-          const bodyText =
-            `Hola ${matched.UsuarioNombre || matched.UsuarioID},\n\n` +
-            `Atendiendo tu solicitud (${reqId}) en Tormer System, aquí tienes tus datos y código de verificación para cambiar tu contraseña:\n\n` +
-            `Nombre: ${matched.UsuarioNombre || ""}\n` +
-            `Usuario: ${matched.UsuarioID}\n` +
-            `Correo: ${reqObj.correoDestino}\n` +
-            `Código de verificación: ${verifCode}\n\n` +
-            `Ingresa este código en "Ya tengo mi código" para establecer tu nueva contraseña.\n\n` +
-            `Saludos,\nGrupo Tormer | Departamento de IT`;
-          const bodyHtml = buildItEmailHtml({
-            title: "Cambio de Contraseña",
-            subtitle: `Solicitud #${reqId}`,
-            greeting: `Hola ${matched.UsuarioNombre || matched.UsuarioID},`,
-            message: "Atendiendo tu solicitud en Tormer System, aquí tienes tus datos y tu código de verificación para cambiar tu contraseña:",
-            details: [
-              { label: "Nombre", value: matched.UsuarioNombre || matched.UsuarioID },
-              { label: "Usuario", value: matched.UsuarioID },
-              { label: "Correo", value: reqObj.correoDestino },
-            ],
-            code: verifCode,
-            footerNote: 'Entra a "Recuperar usuario y contraseña" → "Ya tengo mi código" para establecer tu nueva contraseña.',
-          });
+          const subjectText = isEmailRequest
+            ? "Recuperación de usuario — Tormer System"
+            : "Código de verificación para cambio de contraseña — Tormer System";
+          const bodyText = isEmailRequest
+            ? `Hola ${matched.UsuarioNombre || matched.UsuarioID},\n\n` +
+              `Atendiendo tu solicitud (${reqId}) en Tormer System, aquí tienes tu usuario registrado:\n\n` +
+              `Nombre: ${matched.UsuarioNombre || ""}\n` +
+              `Usuario: ${matched.UsuarioID}\n` +
+              `Correo: ${reqObj.correoDestino}\n\n` +
+              `Saludos,\nGrupo Tormer | Departamento de IT`
+            : `Hola ${matched.UsuarioNombre || matched.UsuarioID},\n\n` +
+              `Atendiendo tu solicitud (${reqId}) en Tormer System, aquí tienes tus datos y código de verificación para cambiar tu contraseña:\n\n` +
+              `Nombre: ${matched.UsuarioNombre || ""}\n` +
+              `Usuario: ${matched.UsuarioID}\n` +
+              `Correo: ${reqObj.correoDestino}\n` +
+              `Código de verificación: ${verifCode}\n\n` +
+              `Ingresa este código en "Ya tengo mi código" para establecer tu nueva contraseña.\n\n` +
+              `Saludos,\nGrupo Tormer | Departamento de IT`;
+          const bodyHtml = isEmailRequest
+            ? buildItEmailHtml({
+                title: "Recuperación de Usuario",
+                subtitle: `Solicitud #${reqId}`,
+                greeting: `Hola ${matched.UsuarioNombre || matched.UsuarioID},`,
+                message: "Atendiendo tu solicitud en Tormer System, aquí tienes tu usuario registrado:",
+                details: [
+                  { label: "Nombre", value: matched.UsuarioNombre || matched.UsuarioID },
+                  { label: "Usuario", value: matched.UsuarioID },
+                  { label: "Correo", value: reqObj.correoDestino },
+                ],
+                footerNote: "Ya puedes iniciar sesión con tu usuario.",
+              })
+            : buildItEmailHtml({
+                title: "Cambio de Contraseña",
+                subtitle: `Solicitud #${reqId}`,
+                greeting: `Hola ${matched.UsuarioNombre || matched.UsuarioID},`,
+                message: "Atendiendo tu solicitud en Tormer System, aquí tienes tus datos y tu código de verificación para cambiar tu contraseña:",
+                details: [
+                  { label: "Nombre", value: matched.UsuarioNombre || matched.UsuarioID },
+                  { label: "Usuario", value: matched.UsuarioID },
+                  { label: "Correo", value: reqObj.correoDestino },
+                ],
+                code: verifCode,
+                footerNote: 'Entra a "Recuperar usuario y contraseña" → "Ya tengo mi código" para establecer tu nueva contraseña.',
+              });
           try {
             await sendAutomatedEmail({
               fromEmail: apiConfig.emailFromIT || empresaInfo.correo || "",
@@ -1369,11 +1391,15 @@
         }
         document.getElementById("form-recover").reset();
         if (reqObj.estado === "Enviado") {
-          const resetIdent = document.getElementById("reset-ident");
-          if (resetIdent) resetIdent.value = matched.UsuarioID || reqObj.correoDestino;
-          msgEl.textContent = `Código de verificación enviado automáticamente a ${reqObj.correoDestino}. Haz clic en "Ya tengo mi código" para cambiar tu contraseña.`;
+          if (isEmailRequest) {
+            msgEl.textContent = `Tu usuario fue enviado automáticamente a ${reqObj.correoDestino}.`;
+          } else {
+            const resetIdent = document.getElementById("reset-ident");
+            if (resetIdent) resetIdent.value = matched.UsuarioID || reqObj.correoDestino;
+            msgEl.textContent = `Código de verificación enviado automáticamente a ${reqObj.correoDestino}. Haz clic en "Ya tengo mi código" para cambiar tu contraseña.`;
+          }
         } else {
-          msgEl.textContent = `Solicitud ${reqId} enviada al Administrador. Cuando recibas tu código de verificación por correo, haz clic en "Ya tengo mi código".`;
+          msgEl.textContent = `Solicitud ${reqId} registrada. Cuando recibas respuesta en tu correo, continúa desde "Ya tengo mi código".`;
         }
       } catch (err) {
         errEl.textContent = err.message;

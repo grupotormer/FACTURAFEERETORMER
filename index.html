@@ -2875,32 +2875,70 @@
       } else {
         const w = window.open("", "_blank");
         if (w) {
-          const tfootHtml = totalsRow ? `<tfoot><tr>${exportCols.map(c => `<td style="font-weight:700;background:#e2e8f0;border-top:2px solid #0f172a;${isNumCol(c) ? "text-align:right;" : ""}">${escapeHtml(String(totalsRow[c] ?? ""))}</td>`).join("")}</tr></tfoot>` : "";
+          const tfootHtml = totalsRow ? `<tfoot><tr>${exportCols.map(c => `<td style="font-weight:700;background:#f1f5f9;border-top:2px solid #1e3a5f;${isNumCol(c) ? "text-align:right;" : ""}">${escapeHtml(String(totalsRow[c] ?? ""))}</td>`).join("")}</tr></tfoot>` : "";
+          const summaryBoxHtml = totalsRow ? `
+            <div class="ft-summary-wrap">
+              <div class="ft-summary-box">
+                <div class="ft-sum-row"><span>Gravado ($):</span><strong>$${escapeHtml(totalsRow["Gravado ($)"] || "0.00")}</strong></div>
+                <div class="ft-sum-row"><span>IVA 13% ($):</span><strong>$${escapeHtml(totalsRow["IVA 13% ($)"] || "0.00")}</strong></div>
+                <div class="ft-sum-total"><span>Total General:</span><span>$${escapeHtml(totalsRow["Total ($)"] || "0.00")}</span></div>
+              </div>
+            </div>` : "";
           w.document.write(`<html><head><title>${escapeHtml(reportTitle)}</title><style>
-            body{font-family:'Segoe UI',Arial,sans-serif;padding:24px;color:#0f172a;font-size:12px;}
-            .rep-head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f172a;padding-bottom:14px;margin-bottom:14px;}
-            .rep-meta{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12px;}
-            table{width:100%;border-collapse:collapse;margin-top:8px;}
-            th{background:#0f172a;color:#ffffff;padding:8px 6px;text-align:left;font-size:11px;}
-            td{border-bottom:1px solid #e2e8f0;padding:7px 6px;font-size:11.5px;}
-            tr:nth-child(even) td{background:#f8fafc;}
-            .rep-foot{margin-top:18px;text-align:center;color:#64748b;font-size:11px;border-top:1px solid #e2e8f0;padding-top:10px;}
+            *{box-sizing:border-box;}
+            body{font-family:'Segoe UI',Arial,sans-serif;margin:0;padding:28px;background:#ffffff;color:#1e293b;font-size:12px;}
+            .ft-top{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:16px;border-bottom:1px solid #e2e8f0;margin-bottom:18px;}
+            .ft-company{text-align:right;font-size:11.5px;color:#475569;line-height:1.5;}
+            .ft-company strong{font-size:14px;color:#0f172a;display:block;margin-bottom:2px;}
+            .ft-title{font-size:21px;font-weight:700;color:#1e3a5f;margin:0 0 4px 0;}
+            .ft-subtitle{font-size:12px;color:#64748b;margin:0 0 18px 0;}
+            .ft-cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;}
+            .ft-card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;}
+            .ft-card h4{margin:0 0 10px 0;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#1e3a5f;}
+            .ft-card div{margin-bottom:4px;font-size:11.5px;color:#334155;}
+            table{width:100%;border-collapse:collapse;margin-top:4px;}
+            th{background:#1e3a5f;color:#ffffff;padding:10px 8px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;}
+            td{border-bottom:1px solid #e2e8f0;padding:9px 8px;font-size:11.5px;color:#1e293b;}
+            .ft-summary-wrap{display:flex;justify-content:flex-end;margin-top:16px;}
+            .ft-summary-box{width:280px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;}
+            .ft-sum-row{display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px;color:#475569;}
+            .ft-sum-total{display:flex;justify-content:space-between;padding-top:8px;margin-top:6px;border-top:1px solid #cbd5e1;font-size:15px;font-weight:700;color:#1e3a5f;}
+            .ft-foot{margin-top:28px;padding-top:14px;border-top:1px solid #e2e8f0;text-align:center;color:#64748b;font-size:11px;line-height:1.5;}
+            @media print{body{padding:12px;}}
           </style></head><body>
-            <div class="rep-head">
-              <div><img src="${escapeAttr(logoAbs)}" style="max-height:54px;object-fit:contain;" onerror="this.style.display='none'" /></div>
-              <div style="text-align:right;">
-                <div style="font-size:18px;font-weight:700;">${escapeHtml(empresaInfo.nombre || "Grupo Tormer")}</div>
-                <div style="color:#475569;font-size:13px;">${escapeHtml(reportTitle)}</div>
+            <div class="ft-top">
+              <div><img src="${escapeAttr(logoAbs)}" style="max-height:64px;object-fit:contain;" onerror="this.style.display='none'" /></div>
+              <div class="ft-company">
+                <strong>${escapeHtml(empresaInfo.nombre || "Ferre Tormer")}</strong>
+                ${empresaInfo.nit ? `<div>NIT: ${escapeHtml(empresaInfo.nit)}${empresaInfo.nrc ? ` | NRC: ${escapeHtml(empresaInfo.nrc)}` : ""}</div>` : ""}
+                ${empresaInfo.direccion ? `<div>${escapeHtml(empresaInfo.direccion)}</div>` : ""}
+                ${(empresaInfo.telefono || empresaInfo.correo) ? `<div>${empresaInfo.telefono ? `Tel: ${escapeHtml(empresaInfo.telefono)}` : ""}${empresaInfo.telefono && empresaInfo.correo ? " | " : ""}${empresaInfo.correo ? `Email: ${escapeHtml(empresaInfo.correo)}` : ""}</div>` : ""}
               </div>
             </div>
-            <div class="rep-meta">
-              <div><strong>Generado por:</strong> ${escapeHtml(generatedBy)}</div>
-              <div><strong>Fecha y Hora:</strong> ${escapeHtml(generatedAt)}</div>
-              <div><strong>Total de registros:</strong> ${filtered.length}</div>
-              <div><strong>Filtros:</strong> ${escapeHtml(filterSummary)}</div>
+            <h1 class="ft-title">${escapeHtml(reportTitle)}</h1>
+            <p class="ft-subtitle">Generado por: ${escapeHtml(generatedBy)} &nbsp;|&nbsp; Fecha: ${escapeHtml(generatedAt)}</p>
+            <div class="ft-cards">
+              <div class="ft-card">
+                <h4>Datos del Reporte</h4>
+                <div><strong>Módulo:</strong> ${escapeHtml(ds.title)}</div>
+                <div><strong>Generado por:</strong> ${escapeHtml(generatedBy)}</div>
+                <div><strong>Fecha y Hora:</strong> ${escapeHtml(generatedAt)}</div>
+                <div><strong>Total de registros:</strong> ${filtered.length}</div>
+              </div>
+              <div class="ft-card">
+                <h4>Filtros Aplicados</h4>
+                <div><strong>Desde:</strong> ${escapeHtml(desde || "Todos")}</div>
+                <div><strong>Hasta:</strong> ${escapeHtml(hasta || "Todos")}</div>
+                <div><strong>Usuario:</strong> ${escapeHtml(userF || "Todos")}</div>
+                <div><strong>${escapeHtml(ds.partyLabel || "Tercero")}:</strong> ${escapeHtml(partyF || "Todos")}</div>
+              </div>
             </div>
             <table><thead><tr>${exportCols.map(c => `<th style="${isNumCol(c) ? "text-align:right;" : ""}">${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${exportRows.map(r => `<tr>${exportCols.map(c => `<td style="${isNumCol(c) ? "text-align:right;" : ""}">${escapeHtml(String(r[c] ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody>${tfootHtml}</table>
-            <div class="rep-foot">Documento generado desde Tormer System — Grupo Tormer</div>
+            ${summaryBoxHtml}
+            <div class="ft-foot">
+              <strong>Documento generado desde Tormer System</strong><br/>
+              Emitido con software de Tormer Technologies — Todos los derechos reservados ${new Date().getFullYear()} Grupo Tormer.
+            </div>
           </body></html>`);
           w.document.close();
           w.print();

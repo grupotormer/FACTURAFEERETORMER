@@ -2473,7 +2473,7 @@
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openTicketModalById(this.dataset.id)">Ticket</button>
                 ${estado !== "Anulado" && (session?.permissions || []).includes("FacturarDTE") ? `<button type="button" class="success sm" data-id="${safeId}" ${hasDte || isDteWaiting ? 'disabled' : ''} onclick="openAcathaMigrationModal(this.dataset.id)">${hasDte ? 'DTE ✓' : (isDteWaiting ? 'Esperando DTE...' : 'Generar DTE')}</button>` : ""}
                 ${pv._syncStatus === "error" ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="retryPreventaSyncById(this.dataset.id)">↻ Reintentar</button>` : ""}
-                ${canCancel ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="openAnularTicketModalById(this.dataset.id)">Anular</button>` : ""}
+                ${canCancel && !hasDte ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="openAnularTicketModalById(this.dataset.id)">Anular</button>` : ""}
               </div>
             </td>
           </tr>
@@ -2700,7 +2700,15 @@
       if (modId === "caja") return { title: "Caja", dateKey: "FromDate", userKey: "", partyKey: "", partyLabel: "", rows: db.caja || [] };
       if (modId === "planilla") return { title: "Planilla", dateKey: "Fecha", userKey: "Empleado", partyKey: "", partyLabel: "", rows: db.planilla || [] };
       if (modId === "usuarios") return { title: "Usuarios", dateKey: "", userKey: "UsuarioNombre", partyKey: "", partyLabel: "", rows: db.usuarios || [] };
-      if (modId === "solicitudes") return { title: "Solicitudes Anulación", dateKey: "fecha", userKey: "solicitadoPor", partyKey: "", partyLabel: "", rows: db.solicitudesAnulacion || [] };
+      if (modId === "solicitudes") {
+        const prevDateMap = new Map((db.preventas || []).map(p => [String(p.IDTransacion || ""), p.FECHA || p.Fecha || ""]));
+        const solRows = (db.solicitudesAnulacion || []).map(s => {
+          const txId = String(s.IDTransacion || s.idTransacion || s.IDPreventa || "");
+          const fechaDoc = s.fecha || s.Fecha || prevDateMap.get(txId) || "";
+          return { ...s, fecha: fechaDoc };
+        });
+        return { title: "Solicitudes Anulación", dateKey: "fecha", userKey: "solicitadoPor", partyKey: "", partyLabel: "", rows: solRows };
+      }
       if (modId === "tickets_ayuda") return { title: "Tickets de Ayuda", dateKey: "fecha", userKey: "usuarioNombre", partyKey: "", partyLabel: "", rows: (db.solicitudesClave || []).filter(s => String(s.id || "").startsWith("TKT-")) };
       return { title: modId, dateKey: "", userKey: "", partyKey: "", partyLabel: "", rows: [] };
     }
@@ -3875,6 +3883,11 @@
 
     function openAnularTicketModal(pvIdx) {
       const pv = db.preventas[pvIdx];
+      const hasDte = Boolean(String(pv?.CodigoGeneracion || "").trim() || (db.preventasDetalle || []).some(d => String(d.IDPreventa || "") === String(pv?.IDTransacion || "") && String(d.NumeroDeFactura || "").trim()));
+      if (hasDte) {
+        flash("No se puede anular una preventa que ya tiene DTE emitido.", "err");
+        return;
+      }
       const approvers = getGerenteAndAdminUsers();
       const approverListText = approvers.length
         ? approvers.map(u => `${u.UsuarioNombre} (${u.UsuarioPerfil}${u.Correo ? " — " + u.Correo : ""})`).join(", ")

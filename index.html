@@ -949,8 +949,8 @@
             const notified = loadState("ts_notified_orders_v1", {});
             const hadPrev = prevIds.size > 0;
             db.pedidosWeb = rows.map(r => {
-              const id = String(r.ID || r.IDPedido || "");
-              return { ...r, ID: id, items: detMap.get(id) || [] };
+              const id = String(r.IDPedidos || r.ID || r.IDPedido || "");
+              return { ...r, ID: id, IDPedidos: id, Nombre: r.NombreDelCliente || r.Nombre || "", items: detMap.get(id) || [] };
             }).reverse();
             if (hadPrev) {
               db.pedidosWeb.forEach(ord => {
@@ -1903,7 +1903,7 @@
       renderSidebar();
       renderCurrentView();
       if (isLiveEnabled()) {
-        await syncEdit("Orders", [{ ID: ord.ID, Estado: newEstado }]).catch(() => {});
+        await syncEdit("Orders", [{ IDPedidos: ord.ID, Estado: newEstado }]).catch(() => {});
       }
       sendPedidoWebEmail(ord, newEstado);
       flash(`Pedido web ${ord.ID} actualizado a "${newEstado}" y correo enviado.`);

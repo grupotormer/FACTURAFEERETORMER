@@ -2440,11 +2440,11 @@
       `;
     }
 
-    function sendPreventaOrderEmail(target) {
-      if (!target || !apiConfig.emailWebhookUrl) return;
+    async function sendPreventaOrderEmail(target) {
+      if (!target || !apiConfig.emailWebhookUrl) return { sent: false };
       const cliObj = db.clientes.find(c => String(c.IDCliente) === String(target.IDCliente));
-      const cliEmail = String(cliObj?.Email || "").trim();
-      if (!cliEmail) return;
+      const cliEmail = String(cliObj?.Email || target.Email || target.Correo || "").trim();
+      if (!cliEmail) return { sent: false };
       const storeUrl = getStoreUrl();
       const dteUrl = getPreventaDteUrl(target.IDTransacion);
       const detailLines = (target.items || []).map(it =>
@@ -2461,14 +2461,14 @@
         `Consulta tu DTE aquí: ${dteUrl}\n\n` +
         `Saludos, Ferre Tormer, un miembro de Grupo Tormer.`;
       const isAnulado = String(target.Estado || "").trim().toLowerCase() === "anulado";
-      sendAutomatedEmail({
+      return sendAutomatedEmail({
         fromEmail: apiConfig.emailFromPreventas || empresaInfo.correo || "",
         toEmail: cliEmail,
         subject: isAnulado ? "Ferre Tormer Facturación — ANULADO" : "Ferre Tormer Facturación",
         textBody: (isAnulado ? "*** DOCUMENTO ANULADO ***\n\n" : "") + bodyTxt,
         htmlBody: buildPreventaEmailHtml(target),
         category: "preventa",
-      }).catch(() => {});
+      }).catch(() => ({ sent: false }));
     }
 
     async function sendAutomatedEmail({ fromEmail, toEmail, subject, textBody, htmlBody = "", category = "general" }) {
@@ -2934,15 +2934,18 @@
               await syncAdd("DETALLE_PREVENTA", negDetRows);
             }
 
-            await syncEdit("Preventa", [{
-              IDTransacion: negRecord.IDTransacion,
-              Estado: "Anulado",
-              subtotal: negRecord.subtotal,
-              total: negRecord.total,
-              PrecioSinIva: negRecord.PrecioSinIva,
-              Iva: negRecord.Iva,
-            }]);
-            sendPreventaOrderEmail(pv);
+      if (srcItems.length && (!pv.items || !pv.items.length)) {
+        pv.items = srcItems;
+      }
+      await syncEdit("Preventa", [{
+        IDTransacion: negRecord.IDTransacion,
+        Estado: "Anulado",
+        subtotal: negRecord.subtotal,
+        total: negRecord.total,
+        PrecioSinIva: negRecord.PrecioSinIva,
+        Iva: negRecord.Iva,
+      }]);
+      await sendPreventaOrderEmail(pv);
           }
         } catch (err) {
           syncErr = err.message;

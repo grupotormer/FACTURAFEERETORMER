@@ -1918,6 +1918,7 @@
       );
       const rowsHtml = filtered.map(o => {
         const estado = o.Estado || "Pendiente";
+        const isCompleted = estado.toLowerCase() === "completado";
         const isDone = ["completado", "cancelado", "anulado"].includes(estado.toLowerCase());
         const badgeCls = isDone ? "badge-ok" : "badge-warn";
         const safeId = escapeAttr(o.ID);
@@ -1931,7 +1932,7 @@
             <td><span class="badge ${badgeCls}">${escapeHtml(estado)}</span></td>
             <td>
               <div class="row">
-                <select class="sm" style="width:auto;margin:0;padding:4px 8px;font-size:12px;" data-id="${safeId}" onchange="updatePedidoWebEstado(this.dataset.id, this.value)">
+                <select class="sm" style="width:auto;margin:0;padding:4px 8px;font-size:12px;" data-id="${safeId}" ${isCompleted ? 'disabled title="Pedido completado (no editable)"' : ''} onchange="updatePedidoWebEstado(this.dataset.id, this.value)">
                   ${["Pendiente", "En Proceso", "Listo para Retirar", "En Camino", "Completado", "Cancelado"].map(st => `<option value="${st}" ${estado === st ? "selected" : ""}>${st}</option>`).join("")}
                 </select>
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openOrderDetailModal('pedido_web', this.dataset.id)">Detalle</button>
@@ -1963,6 +1964,11 @@
     async function updatePedidoWebEstado(orderId, newEstado) {
       const ord = (db.pedidosWeb || []).find(o => String(o.ID) === String(orderId));
       if (!ord) return;
+      if (String(ord.Estado || "").trim().toLowerCase() === "completado") {
+        flash(`El pedido web ${ord.ID} ya está completado y no se puede modificar.`, "err");
+        renderCurrentView();
+        return;
+      }
       ord.Estado = newEstado;
       const notified = loadState("ts_notified_orders_v1", {});
       notified[ord.ID] = newEstado;
@@ -3734,6 +3740,7 @@
       );
       const rowsHtml = filtered.map(c => {
         const safeId = escapeAttr(c.IDTransacion);
+        const yaGenerada = hasPreventaForCotizacion(c.IDTransacion);
         return `
           <tr>
             <td><strong>${escapeHtml(c.IDTransacion)}</strong></td>
@@ -3747,7 +3754,7 @@
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="printCotizacionById(this.dataset.id)">Imprimir</button>
                 <button type="button" class="sm" data-id="${safeId}" onclick="downloadCotizacionPdfById(this.dataset.id)">PDF</button>
                 <button type="button" class="success sm" data-id="${safeId}" onclick="sendCotizacionEmailById(this.dataset.id)">Correo</button>
-                <button type="button" class="warning sm" data-id="${safeId}" onclick="askCotizacionToPreventa(this.dataset.id)">Preventa</button>
+                <button type="button" class="warning sm" data-id="${safeId}" ${yaGenerada ? 'disabled title="Preventa ya generada"' : ''} onclick="askCotizacionToPreventa(this.dataset.id)">${yaGenerada ? 'Preventa ✓' : 'Preventa'}</button>
               </div>
             </td>
           </tr>
@@ -4090,9 +4097,19 @@
       });
     }
 
+    function hasPreventaForCotizacion(cotId) {
+      const id = String(cotId || "").trim();
+      if (!id) return false;
+      return (db.preventas || []).some(p => String(p.Notas || "").includes(id));
+    }
+
     function askCotizacionToPreventa(cotId) {
       const cot = db.cotizaciones.find(c => String(c.IDTransacion) === String(cotId));
       if (!cot) return;
+      if (hasPreventaForCotizacion(cot.IDTransacion)) {
+        flash(`La cotización ${cot.IDTransacion} ya tiene una preventa generada.`, "err");
+        return;
+      }
       openModal(`
         <h3>Generar Preventa desde Cotización</h3>
         <p style="font-size:13.5px;color:var(--muted);">

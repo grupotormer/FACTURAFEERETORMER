@@ -6678,16 +6678,38 @@
       }
       renderCurrentView();
       if (isLiveEnabled()) {
-        const row = buildPermisosRow(usuarioId, customUserPerms[usuarioId], systemControls.requireStockOnSale ? "Y" : "N");
+        let row = buildPermisosRow(usuarioId, customUserPerms[usuarioId], systemControls.requireStockOnSale ? "Y" : "N");
+        const trySyncPermRow = async (r) => {
+          try {
+            await syncEdit("PermisosModulos", [r]);
+          } catch (e1) {
+            await syncAdd("PermisosModulos", [r]);
+          }
+        };
         try {
-          await syncEdit("PermisosModulos", [row]);
+          await trySyncPermRow(row);
           flash(`Permiso "${modId}" para ${usuarioId}: ${enabled ? "ON" : "OFF"} (sincronizado).`);
         } catch (err1) {
-          try {
-            await syncAdd("PermisosModulos", [row]);
-            flash(`Permiso "${modId}" para ${usuarioId}: ${enabled ? "ON" : "OFF"} (sincronizado).`);
-          } catch (err2) {
-            flash(`Permiso guardado localmente, pero error en AppSheet PermisosModulos: ${err2?.message || err1?.message || "Error"}`, "err");
+          // Si AppSheet rechaza columnas que no existen en la tabla (ej. pedidos_web), quitarlas y reintentar
+          let retried = false;
+          let lastErr = err1;
+          for (let attempt = 0; attempt < 5; attempt++) {
+            const msg = String(lastErr?.message || "");
+            const m = msg.match(/'([^']+)' is not a valid table column name/i);
+            if (!m || !(m[1] in row)) break;
+            delete row[m[1]];
+            retried = true;
+            try {
+              await trySyncPermRow(row);
+              flash(`Permiso "${modId}" para ${usuarioId}: ${enabled ? "ON" : "OFF"} (sincronizado).`);
+              lastErr = null;
+              break;
+            } catch (eNext) {
+              lastErr = eNext;
+            }
+          }
+          if (lastErr) {
+            flash(`Permiso guardado localmente, pero error en AppSheet PermisosModulos: ${lastErr?.message || "Error"}`, "err");
           }
         }
       } else {

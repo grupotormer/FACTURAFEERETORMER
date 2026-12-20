@@ -361,6 +361,7 @@
     <aside id="sidebar" class="sidebar">
       <div>
         <div class="sidebar-brand">
+          <img src="./LogoGrupo.png" onerror="this.style.display='none'" alt="Grupo Tormer" style="max-width:130px;max-height:46px;object-fit:contain;margin-bottom:6px;display:block;" />
           <h2>TORMER SYSTEM</h2>
           <small id="sb-sucursal">Sucursal: —</small>
         </div>
@@ -389,6 +390,7 @@
       <header class="topbar">
         <div class="row">
           <button type="button" class="secondary mobile-menu-btn" onclick="toggleMobileSidebar()">☰ Menú</button>
+          <button type="button" class="secondary sm" onclick="document.getElementById('sidebar')?.classList.toggle('hidden')" title="Mostrar/Ocultar menú lateral">☰</button>
           <div>
             <h3 id="view-title" style="margin:0;font-size:17px;">Preventas</h3>
             <small id="view-subtitle" style="color:var(--muted);"></small>

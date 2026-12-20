@@ -939,7 +939,7 @@
             const detMap = new Map();
             if (Array.isArray(detRows)) {
               detRows.forEach(d => {
-                const key = String(d.IDPedido || d.PedidoID || "");
+                const key = String(d.IDPedidos || d.IDPedido || d.PedidoID || "");
                 if (!key) return;
                 if (!detMap.has(key)) detMap.set(key, []);
                 detMap.get(key).push(d);
@@ -1989,9 +1989,9 @@
       }
       const logoUrl = getPublicAssetUrl("./logoferre1.png");
       const itemsHtml = (ord.items || []).map(it => {
-        const qty = Number(it.Cantidad || it.CANTIDAD || 0);
-        const price = Number(it.Precio || it.PRECIO || 0);
-        const name = it.Producto || it.Nombre || it.TEXTO || "";
+        const qty = Number(it.CANTIDAD || it.Cantidad || 0);
+        const price = Number(it.PRECIO || it.Precio || 0);
+        const name = it.TextoBreve || it.Producto || it.Nombre || it.TEXTO || "";
         return `
           <tr>
             <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${qty}</td>
@@ -5745,7 +5745,7 @@
         fecha = rec.Fecha || "";
         estado = rec.Estado || "Pendiente";
         total = Number(rec.Total || 0);
-        items = (rec.items || []).map(it => ({ code: it.ID || "", desc: it.Producto || it.Nombre || it.TEXTO || "", qty: Number(it.Cantidad || it.CANTIDAD || 0), price: Number(it.Precio || it.PRECIO || 0) }));
+        items = (rec.items || []).map(it => ({ code: it.IDDETALLE || it.ID || "", desc: it.TextoBreve || it.Producto || it.Nombre || it.TEXTO || "", qty: Number(it.CANTIDAD || it.Cantidad || 0), price: Number(it.PRECIO || it.Precio || 0) }));
       } else if (kind === "compra") {
         rec = db.compras.find(c => String(c.IDCompra) === String(id));
         if (!rec) return;

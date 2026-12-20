@@ -2953,7 +2953,10 @@
     async function submitAnulacionRequest(e, pvIdx) {
       e.preventDefault();
       const pv = db.preventas[pvIdx];
-      if (!pv) return;
+      if (!pv || ["Anulación Pendiente", "Anulado"].includes(pv.Estado)) {
+        flash("Esta preventa ya tiene una anulación en curso o ya fue anulada.", "err");
+        return;
+      }
       const motivo = document.getElementById("anul-motivo").value.trim();
       const approvers = getGerenteAndAdminUsers();
       const emails = approvers.map(u => String(u.Correo || "").trim()).filter(Boolean);
@@ -3048,14 +3051,17 @@
 
     async function decideSolicitud(idx, approved) {
       const s = db.solicitudesAnulacion[idx];
-      if (!s) return;
+      if (!s || s.estado !== "Pendiente" || s._processing) return;
       if (!["admin", "gerente"].includes(session.perfil.toLowerCase())) {
         flash("Solo Gerente o Admin pueden decidir solicitudes.", "err");
         return;
       }
+      s._processing = true;
       s.estado = approved ? "Aprobada" : "Rechazada";
       s.resueltoPor = `${session.user.UsuarioNombre} (${session.perfil})`;
       s.fechaResolucion = nowSqlString();
+      renderSidebar();
+      renderCurrentView();
 
       let syncErr = "";
       let negId = "";
@@ -3535,7 +3541,10 @@
 
     function printTicketFromModal(pvIdx) {
       const pv = db.preventas[pvIdx];
-      if (!pv) return;
+      if (!pv || ["Anulación Pendiente", "Anulado"].includes(pv.Estado)) {
+        flash("Esta preventa ya tiene una anulación en curso o ya fue anulada.", "err");
+        return;
+      }
       printTicketImmediate(pv);
     }
 
@@ -3555,7 +3564,10 @@
 
     function openTicketModal(pvIdx) {
       const pv = db.preventas[pvIdx];
-      if (!pv) return;
+      if (!pv || ["Anulación Pendiente", "Anulado"].includes(pv.Estado)) {
+        flash("Esta preventa ya tiene una anulación en curso o ya fue anulada.", "err");
+        return;
+      }
       const ticketHtml = buildTicketPaperHtml(pv);
       const instantZone = document.getElementById("instant-print-zone");
       if (instantZone) instantZone.innerHTML = ticketHtml;
@@ -4444,7 +4456,10 @@
     async function submitAnulacionCompraRequest(e, cmpIdx) {
       e.preventDefault();
       const cmp = db.compras[cmpIdx];
-      if (!cmp) return;
+      if (!cmp || ["Anulación Pendiente", "Anulado"].includes(cmp.Estado)) {
+        flash("Esta compra ya tiene una anulación en curso o ya fue anulada.", "err");
+        return;
+      }
       const motivo = document.getElementById("anul-cmp-motivo").value.trim();
       const approvers = getGerenteAndAdminUsers();
       const emails = approvers.map(u => String(u.Correo || "").trim()).filter(Boolean);

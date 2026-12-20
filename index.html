@@ -2901,6 +2901,41 @@
       let syncErr = "";
       let negId = "";
 
+      if (s.tipo === "usuario") {
+        if (session.perfil.toLowerCase() !== "admin") {
+          flash("Solo el perfil Admin puede aprobar o rechazar nuevos usuarios.", "err");
+          return;
+        }
+        const userObj = db.usuarios.find(u => String(u.UsuarioID) === String(s.ticketId));
+        if (userObj) {
+          userObj.UsuarioStatus = approved ? "Y" : "N";
+          if (isUsersApiEnabled()) {
+            try {
+              await appSheetAction(apiConfig.usersAppId, apiConfig.usersApiKey, "Usuarios", "Edit", [userObj]);
+            } catch (err) {
+              syncErr = err.message;
+            }
+          }
+          if (approved) {
+            await sendNewUserWelcomeEmail(userObj);
+          }
+        }
+        saveDb();
+        if (isLiveEnabled()) {
+          await syncEdit("SolicitudesAnulacion", [{
+            id: s.id,
+            estado: s.estado,
+            resueltoPor: s.resueltoPor,
+            fechaResolucion: s.fechaResolucion,
+          }]).catch(() => {});
+        }
+        renderSidebar();
+        renderCurrentView();
+        if (syncErr) flash(`Actualizado localmente; error de sincronización: ${syncErr}`, "err");
+        else flash(approved ? `Usuario ${s.ticketId} APROBADO y correo de bienvenida enviado.` : `Solicitud ${s.id} rechazada; usuario ${s.ticketId} permanece inactivo.`);
+        return;
+      }
+
       if (s.tipo === "compra") {
         const cmp = db.compras.find(c => String(c.IDCompra) === String(s.ticketId));
         if (cmp) {
@@ -4778,6 +4813,64 @@
       `);
     }
 
+    async function sendNewUserWelcomeEmail(u) {
+      if (!u) return;
+      const verifCode = String(Math.floor(100000 + Math.random() * 900000));
+      const reqObj = {
+        id: `BIENV-${Date.now().toString().slice(-6)}`,
+        fecha: nowSqlString(),
+        datoIngresado: u.Correo || u.UsuarioID,
+        nota: "Nuevo usuario registrado",
+        usuarioId: u.UsuarioID,
+        usuarioNombre: u.UsuarioNombre,
+        correoDestino: u.Correo,
+        codigoVerificacion: verifCode,
+        codigoExpiraEn: Date.now() + 3 * 60 * 1000,
+        estado: "Enviado",
+        enviadoPor: "Sistema (Bienvenida)",
+        fechaEnvio: nowSqlString(),
+      };
+      db.solicitudesClave.unshift(reqObj);
+      saveDb();
+      if (isLiveEnabled()) {
+        await syncAdd("SolicitudesClave", [reqObj]).catch(() => {});
+      }
+      if (u.Correo && apiConfig.emailWebhookUrl) {
+        sendAutomatedEmail({
+          fromEmail: apiConfig.emailFromIT || empresaInfo.correo || "",
+          toEmail: u.Correo,
+          subject: "Bienvenido a Grupo Tormer — Datos de acceso",
+          textBody:
+            `¡Bienvenido a Grupo Tormer, ${u.UsuarioNombre || u.UsuarioID}!\n\n` +
+            `Tu cuenta en Tormer System ha sido creada con éxito.\n\n` +
+            `Nombre: ${u.UsuarioNombre || ""}\n` +
+            `Usuario: ${u.UsuarioID}\n` +
+            `Correo: ${u.Correo}\n` +
+            `Perfil: ${u.UsuarioPerfil}\n` +
+            `Sucursal: ${u.Sucursal || "Principal"}\n` +
+            `Código de verificación para cambio de contraseña: ${verifCode}\n\n` +
+            `Para establecer tu contraseña personal, entra al sistema, haz clic en "Recuperar usuario y contraseña" -> "Ya tengo mi código" e ingresa tu usuario y el código ${verifCode}.\n\n` +
+            `Saludos,\nGrupo Tormer | Departamento de IT`,
+          htmlBody: buildItEmailHtml({
+            title: "¡Bienvenido a Grupo Tormer!",
+            subtitle: "Tormer System — Nuevo Colaborador",
+            greeting: `Hola ${u.UsuarioNombre || u.UsuarioID},`,
+            message: "Tu cuenta en Tormer System ha sido creada con éxito. Aquí tienes tus datos de acceso y tu código para configurar tu contraseña personal:",
+            details: [
+              { label: "Nombre", value: u.UsuarioNombre || u.UsuarioID },
+              { label: "Usuario", value: u.UsuarioID },
+              { label: "Correo", value: u.Correo },
+              { label: "Perfil", value: u.UsuarioPerfil },
+              { label: "Sucursal", value: u.Sucursal || "Principal" },
+            ],
+            code: verifCode,
+            footerNote: 'Este código tiene una validez de 3 minutos. Entra al sistema y haz clic en "Recuperar usuario y contraseña" → "Ya tengo mi código" para establecer tu contraseña.',
+          }),
+          category: "it",
+        }).catch(() => {});
+      }
+    }
+
     async function saveUsuario(e, editIdx = null) {
       e.preventDefault();
       if (!canCurrentUserManageUsers()) return;
@@ -4806,6 +4899,7 @@
       const finalPass = passInput || prevUser?.["UsuarioContraseña"] || `Tormer${Math.floor(1000 + Math.random() * 9000)}#`;
       if (!finalPass) { errEl.textContent = "La contraseña es obligatoria."; return; }
 
+      const isCreatorAdmin = session.perfil.toLowerCase() === "admin";
       const u = {
         UsuarioID: uid,
         UsuarioNombre: fullName,
@@ -4816,7 +4910,7 @@
         Sucursal: document.getElementById("usr-suc").value.trim(),
         Correo: document.getElementById("usr-mail").value.trim(),
         UsuarioTelefono: document.getElementById("usr-tel").value.trim(),
-        UsuarioStatus: prevUser ? (isUserActive(prevUser.UsuarioStatus) ? "Y" : "N") : "Y",
+        UsuarioStatus: prevUser ? (isUserActive(prevUser.UsuarioStatus) ? "Y" : "N") : (isCreatorAdmin ? "Y" : "N"),
       };
 
       if (editIdx !== null) {
@@ -4842,66 +4936,50 @@
       }
 
       if (editIdx === null) {
-        const verifCode = String(Math.floor(100000 + Math.random() * 900000));
-        const reqObj = {
-          id: `BIENV-${Date.now().toString().slice(-6)}`,
-          fecha: nowSqlString(),
-          datoIngresado: u.Correo || u.UsuarioID,
-          nota: "Nuevo usuario registrado",
-          usuarioId: u.UsuarioID,
-          usuarioNombre: u.UsuarioNombre,
-          correoDestino: u.Correo,
-          codigoVerificacion: verifCode,
-          codigoExpiraEn: Date.now() + 3 * 60 * 1000,
-          estado: "Enviado",
-          enviadoPor: "Sistema (Bienvenida)",
-          fechaEnvio: nowSqlString(),
-        };
-        db.solicitudesClave.unshift(reqObj);
-        saveDb();
-        if (isLiveEnabled()) {
-          await syncAdd("SolicitudesClave", [reqObj]).catch(() => {});
-        }
-        if (u.Correo && apiConfig.emailWebhookUrl) {
-          sendAutomatedEmail({
-            fromEmail: apiConfig.emailFromIT || empresaInfo.correo || "",
-            toEmail: u.Correo,
-            subject: "Bienvenido a Grupo Tormer — Datos de acceso",
-            textBody:
-              `¡Bienvenido a Grupo Tormer, ${u.UsuarioNombre || u.UsuarioID}!\n\n` +
-              `Tu cuenta en Tormer System ha sido creada con éxito.\n\n` +
-              `Nombre: ${u.UsuarioNombre || ""}\n` +
-              `Usuario: ${u.UsuarioID}\n` +
-              `Correo: ${u.Correo}\n` +
-              `Perfil: ${u.UsuarioPerfil}\n` +
-              `Sucursal: ${u.Sucursal || "Principal"}\n` +
-              `Código de verificación para cambio de contraseña: ${verifCode}\n\n` +
-              `Para establecer tu contraseña personal, entra al sistema, haz clic en "Recuperar usuario y contraseña" -> "Ya tengo mi código" e ingresa tu usuario y el código ${verifCode}.\n\n` +
-              `Saludos,\nGrupo Tormer | Departamento de IT`,
-            htmlBody: buildItEmailHtml({
-              title: "¡Bienvenido a Grupo Tormer!",
-              subtitle: "Tormer System — Nuevo Colaborador",
-              greeting: `Hola ${u.UsuarioNombre || u.UsuarioID},`,
-              message: "Tu cuenta en Tormer System ha sido creada con éxito. Aquí tienes tus datos de acceso y tu código para configurar tu contraseña personal:",
-              details: [
-                { label: "Nombre", value: u.UsuarioNombre || u.UsuarioID },
-                { label: "Usuario", value: u.UsuarioID },
-                { label: "Correo", value: u.Correo },
-                { label: "Perfil", value: u.UsuarioPerfil },
-                { label: "Sucursal", value: u.Sucursal || "Principal" },
-              ],
-              code: verifCode,
-              footerNote: 'Entra al sistema y haz clic en "Recuperar usuario y contraseña" → "Ya tengo mi código" para establecer tu contraseña.',
-            }),
-            category: "it",
-          }).catch(() => {});
+        if (isCreatorAdmin) {
+          await sendNewUserWelcomeEmail(u);
+        } else {
+          const reqObj = {
+            id: `USR-${Date.now().toString().slice(-6)}`,
+            tipo: "usuario",
+            ticketId: u.UsuarioID,
+            cliente: `${u.UsuarioNombre} (${u.UsuarioPerfil})`,
+            total: 0,
+            motivo: "Solicitud de aprobación de nuevo usuario",
+            solicitadoPor: `${session.user.UsuarioNombre} (${session.user.UsuarioID})`,
+            destinatarios: db.usuarios.filter(adm => isUserActive(adm.UsuarioStatus) && String(adm.UsuarioPerfil || "").toLowerCase() === "admin").map(adm => ({ usuarioId: adm.UsuarioID, nombre: adm.UsuarioNombre, perfil: adm.UsuarioPerfil, correo: adm.Correo })),
+            fechaSolicitud: nowSqlString(),
+            estado: "Pendiente",
+            resueltoPor: "",
+            fechaResolucion: "",
+          };
+          db.solicitudesAnulacion.unshift(reqObj);
+          saveDb();
+          if (isLiveEnabled()) {
+            await syncAdd("SolicitudesAnulacion", [{
+              id: reqObj.id,
+              tipo: "usuario",
+              ticketId: reqObj.ticketId,
+              cliente: reqObj.cliente,
+              total: 0,
+              motivo: reqObj.motivo,
+              solicitadoPor: reqObj.solicitadoPor,
+              fechaSolicitud: reqObj.fechaSolicitud,
+              estado: reqObj.estado,
+              resueltoPor: "",
+              fechaResolucion: "",
+            }]).catch(() => {});
+          }
         }
       }
 
       closeModal();
+      renderSidebar();
       renderCurrentView();
       if (syncErr) flash(`Usuario guardado localmente; error AppSheet: ${syncErr}`, "err");
-      else flash(editIdx !== null ? `Usuario ${u.UsuarioID} actualizado en AppSheet.` : `Usuario ${u.UsuarioID} registrado.`);
+      else if (editIdx !== null) flash(`Usuario ${u.UsuarioID} actualizado.`);
+      else if (isCreatorAdmin) flash(`Usuario ${u.UsuarioID} registrado y correo de bienvenida enviado.`);
+      else flash(`Usuario ${u.UsuarioID} enviado a aprobación del Admin.`);
     }
 
     function renderCajaView(container) {

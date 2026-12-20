@@ -2684,16 +2684,13 @@
         id: `TKT-${Date.now().toString().slice(-6)}`,
         fecha: nowSqlString(),
         datoIngresado: correo,
-        tipoSolicitud: "Ticket de Ayuda",
-        modulo,
-        asunto,
         nota: `[${modulo}] ${asunto}: ${desc}`,
         usuarioId: session?.user?.UsuarioID || "",
         usuarioNombre: session?.user?.UsuarioNombre || "",
         correoDestino: correo,
         estado: "Pendiente",
       };
-      db.solicitudesClave.unshift(tkt);
+      db.solicitudesClave.unshift({ ...tkt, modulo, asunto });
       saveDb();
       closeModal();
       if (isLiveEnabled()) {

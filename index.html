@@ -2046,10 +2046,19 @@
       db.preventas.unshift(pvRecord);
       saveDb();
       if (isLiveEnabled()) {
-        await syncPreventaToAppSheet(pvRecord, items, false);
+        try {
+          await syncPreventaToAppSheet(pvRecord, items, false);
+        } catch (err) {
+          console.error("Error sincronizando preventa de pedido web:", err);
+        }
         await new Promise(r => setTimeout(r, 10000));
       }
-      await sendPreventaOrderEmail(pvRecord);
+      const mailRes = await sendPreventaOrderEmail(pvRecord);
+      if (mailRes?.sent) {
+        flash(`Preventa ${txId} generada y correo enviado al cliente.`);
+      } else {
+        flash(`Preventa ${txId} generada, pero no se pudo enviar el correo (${mailRes?.reason || "sin correo o webhook"}).`, "err");
+      }
     }
 
     async function sendPedidoWebEmail(ord, estadoLabel, showErr = false) {
@@ -2897,8 +2906,8 @@
     async function sendPreventaOrderEmail(target) {
       if (!target || !apiConfig.emailWebhookUrl) return { sent: false };
       const cliObj = db.clientes.find(c => String(c.IDCliente) === String(target.IDCliente));
-      const cliEmail = String(cliObj?.Email || target.Email || target.Correo || "").trim();
-      if (!cliEmail) return { sent: false };
+      const cliEmail = String(target.Email || target.Correo || cliObj?.Email || "").trim();
+      if (!cliEmail) return { sent: false, reason: "Cliente sin correo" };
       const storeUrl = getStoreUrl();
       const dteUrl = getPreventaDteUrl(target.IDTransacion);
       const detailLines = (target.items || []).map(it =>

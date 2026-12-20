@@ -128,7 +128,7 @@
     .search-input { max-width: 340px; margin-bottom: 12px; }
 
     .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
-    .table-wrap th { resize: horizontal; overflow: auto; min-width: 70px; max-width: 520px; }
+    .table-wrap th { resize: horizontal; overflow: hidden; min-width: 70px; white-space: nowrap; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
     th { background: #f8fafc; font-weight: 700; color: #334155; }
@@ -1788,7 +1788,8 @@
     function renderSidebar() {
       const nav = document.getElementById("sidebar-nav");
       const pendingAnul = db.solicitudesAnulacion.filter(s => s.estado === "Pendiente").length;
-      const pendingClave = db.solicitudesClave.filter(s => s.estado === "Pendiente").length;
+      const pendingClave = db.solicitudesClave.filter(s => s.estado === "Pendiente" && !String(s.id || "").startsWith("TKT-")).length;
+      const pendingTickets = db.solicitudesClave.filter(s => s.estado === "Pendiente" && String(s.id || "").startsWith("TKT-")).length;
       const pendingWeb = (db.pedidosWeb || []).filter(o => !["completado", "cancelado", "anulado"].includes(String(o.Estado || "Pendiente").trim().toLowerCase())).length;
       nav.innerHTML = MODULES
         .filter(m => session.permissions.includes(m.id))
@@ -1797,6 +1798,7 @@
           let badgeHtml = "";
           if (m.id === "solicitudes" && pendingAnul > 0) badgeHtml = `<span class="badge badge-warn">${pendingAnul}</span>`;
           if (m.id === "solicitudes_clave" && pendingClave > 0) badgeHtml = `<span class="badge badge-warn">${pendingClave}</span>`;
+          if (m.id === "tickets_ayuda" && pendingTickets > 0) badgeHtml = `<span class="badge badge-warn">${pendingTickets}</span>`;
           if (m.id === "pedidos_web" && pendingWeb > 0) badgeHtml = `<span class="badge badge-warn">${pendingWeb}</span>`;
           return `<button type="button" class="nav-btn ${isActive ? "active" : ""}" data-mod="${escapeAttr(m.id)}" onclick="selectModule(this.dataset.mod)"><span>${escapeHtml(m.label)}</span>${badgeHtml}</button>`;
         }).join("");
@@ -2662,6 +2664,7 @@
               <tr><td style="padding:6px 0;color:#64748b;">Asunto:</td><td>${escapeHtml(tkt.asunto || "")}</td></tr>
               <tr><td style="padding:6px 0;color:#64748b;">Estado:</td><td><strong style="color:#0369a1;">${estado}</strong></td></tr>
               <tr><td style="padding:6px 0;color:#64748b;">Detalle:</td><td>${escapeHtml(tkt.nota || "")}</td></tr>
+              ${tkt.solucion ? `<tr><td style="padding:6px 0;color:#64748b;">Solución / Respuesta IT:</td><td><strong>${escapeHtml(tkt.solucion)}</strong></td></tr>` : ""}
             </table>
             <p style="margin-top:16px;color:#64748b;font-size:12px;">Saludos,<br/>Equipo IT — Grupo Tormer</p>
           </div>
@@ -2712,6 +2715,17 @@
         flash(`Ticket ${tkt.id} creado y notificación enviada a ${correo}.`);
       }
       await sendHelpTicketEmail(tkt);
+      if (apiConfig.emailFromIT) {
+        await sendAutomatedEmail({
+          fromEmail: apiConfig.emailFromIT,
+          toEmail: apiConfig.emailFromIT,
+          subject: `[IT Pendiente] Ticket ${tkt.id} — ${asunto}`,
+          textBody: `Nuevo ticket pendiente de revisión:\nTicket: ${tkt.id}\nSolicitante: ${tkt.usuarioNombre || tkt.usuarioId} (${correo})\nMódulo: ${modulo}\nDetalle: ${desc}`,
+          htmlBody: buildHelpTicketEmailHtml(tkt),
+          category: "it",
+        }).catch(() => {});
+      }
+      renderSidebar();
       if (activeModule === "tickets_ayuda") renderCurrentView();
     }
 
@@ -2740,15 +2754,36 @@
       container.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Fecha</th><th>Solicitante</th><th>Correo</th><th>Detalle</th><th>Estado</th></tr></thead><tbody>${rows || `<tr><td colspan="6">Sin tickets de ayuda registrados.</td></tr>`}</tbody></table></div></div>`;
     }
 
-    async function updateHelpTicketEstado(tktId, newEstado) {
+    function updateHelpTicketEstado(tktId, newEstado) {
       const tkt = (db.solicitudesClave || []).find(s => String(s.id) === String(tktId));
       if (!tkt) return;
+      openModal(`
+        <h3>Actualizar Ticket ${escapeHtml(tkt.id)}</h3>
+        <p style="font-size:13px;color:var(--muted);">Nuevo estado: <strong>${escapeHtml(newEstado)}</strong></p>
+        <form onsubmit="confirmHelpTicketEstado(event, '${escapeAttr(tkt.id)}', '${escapeAttr(newEstado)}')">
+          <div><label>Cómo se solucionó / Comentario para el usuario</label><textarea id="tkt-solucion-txt" rows="3" required placeholder="Describe la solución o actualización..."></textarea></div>
+          <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px;">
+            <button type="button" class="secondary" onclick="closeModal();renderCurrentView();">Cancelar</button>
+            <button type="submit" class="success">Guardar y Enviar Correo</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function confirmHelpTicketEstado(e, tktId, newEstado) {
+      e.preventDefault();
+      const tkt = (db.solicitudesClave || []).find(s => String(s.id) === String(tktId));
+      if (!tkt) return;
+      const solucion = document.getElementById("tkt-solucion-txt").value.trim();
       tkt.estado = newEstado;
+      tkt.solucion = solucion;
       saveDb();
+      closeModal();
       if (isLiveEnabled()) {
         await syncEdit("SolicitudesClave", [{ id: tkt.id, estado: newEstado }]).catch(() => {});
       }
       await sendHelpTicketEmail(tkt);
+      renderSidebar();
       renderCurrentView();
       flash(`Ticket ${tkt.id} actualizado a "${newEstado}" y correo enviado.`);
     }

@@ -1312,6 +1312,7 @@
         const isEmailRequest = identInput.includes("@");
         const reqId = `REC-${Date.now().toString().slice(-6)}`;
         const verifCode = isEmailRequest ? "" : String(Math.floor(100000 + Math.random() * 900000));
+        const expMs = isEmailRequest ? 0 : (Date.now() + 3 * 60 * 1000);
         const reqObj = {
           id: reqId,
           fecha: nowSqlString(),
@@ -1321,6 +1322,7 @@
           usuarioNombre: matched ? matched.UsuarioNombre : "",
           correoDestino: matched ? (matched.Correo || "") : (isEmailRequest ? identInput : ""),
           codigoVerificacion: verifCode,
+          codigoExpiraEn: expMs,
           estado: "Pendiente",
           enviadoPor: "",
           fechaEnvio: "",
@@ -1369,7 +1371,7 @@
                   { label: "Correo", value: reqObj.correoDestino },
                 ],
                 code: verifCode,
-                footerNote: 'Entra a "Recuperar usuario y contraseña" → "Ya tengo mi código" para establecer tu nueva contraseña.',
+                footerNote: 'Este código tiene una validez de 3 minutos. Entra a "Recuperar usuario y contraseña" → "Ya tengo mi código" para establecer tu nueva contraseña.',
               });
           try {
             await sendAutomatedEmail({
@@ -1434,7 +1436,7 @@
 
         const req = db.solicitudesClave.find(r =>
           r.codigoVerificacion === code &&
-          !["Rechazado", "Usado"].includes(r.estado) &&
+          !["Rechazado", "Usado", "Expirado"].includes(r.estado) &&
           (
             String(r.usuarioId || "").trim().toLowerCase() === String(userObj.UsuarioID || "").trim().toLowerCase() ||
             String(r.correoDestino || "").trim().toLowerCase() === String(userObj.Correo || "").trim().toLowerCase() ||
@@ -1443,6 +1445,13 @@
         );
         if (!req) {
           errEl.textContent = "Código de verificación inválido o ya utilizado.";
+          return;
+        }
+        const expMs = Number(req.codigoExpiraEn || 0) || (req.fecha ? (Date.parse(req.fecha) + 3 * 60 * 1000) : 0);
+        if (expMs && Date.now() > expMs) {
+          req.estado = "Expirado";
+          saveDb();
+          errEl.textContent = "El código de verificación ha expirado (validez de 3 minutos). Solicita uno nuevo.";
           return;
         }
 
@@ -4795,6 +4804,7 @@
           usuarioNombre: u.UsuarioNombre,
           correoDestino: u.Correo,
           codigoVerificacion: verifCode,
+          codigoExpiraEn: Date.now() + 3 * 60 * 1000,
           estado: "Enviado",
           enviadoPor: "Sistema (Bienvenida)",
           fechaEnvio: nowSqlString(),

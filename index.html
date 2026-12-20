@@ -953,13 +953,38 @@
               return { ...r, ID: id, IDPedidos: id, Nombre: r.NombreDelCliente || r.Nombre || "", items: detMap.get(id) || [] };
             }).reverse();
             if (hadPrev) {
+              let changedNotified = false;
               db.pedidosWeb.forEach(ord => {
-                if (ord.ID && !prevIds.has(ord.ID) && !notified[ord.ID]) {
-                  notified[ord.ID] = true;
-                  safeStorageSet("ts_notified_orders_v1", JSON.stringify(notified));
+                if (!ord.ID) return;
+                const curEstado = String(ord.Estado || "Pendiente").trim();
+                const prevEstado = notified[ord.ID];
+                if (!prevIds.has(ord.ID) && !prevEstado) {
+                  notified[ord.ID] = curEstado;
+                  changedNotified = true;
                   sendPedidoWebEmail(ord, "Pedido Recibido");
+                } else if (prevEstado && prevEstado !== curEstado) {
+                  notified[ord.ID] = curEstado;
+                  changedNotified = true;
+                  sendPedidoWebEmail(ord, curEstado);
+                } else if (!prevEstado) {
+                  notified[ord.ID] = curEstado;
+                  changedNotified = true;
                 }
               });
+              if (changedNotified) {
+                safeStorageSet("ts_notified_orders_v1", JSON.stringify(notified));
+              }
+            } else {
+              let initNotified = false;
+              db.pedidosWeb.forEach(ord => {
+                if (ord.ID && !notified[ord.ID]) {
+                  notified[ord.ID] = String(ord.Estado || "Pendiente").trim();
+                  initNotified = true;
+                }
+              });
+              if (initNotified) {
+                safeStorageSet("ts_notified_orders_v1", JSON.stringify(notified));
+              }
             }
           }).catch(() => {})
         );
@@ -1899,6 +1924,9 @@
       const ord = (db.pedidosWeb || []).find(o => String(o.ID) === String(orderId));
       if (!ord) return;
       ord.Estado = newEstado;
+      const notified = loadState("ts_notified_orders_v1", {});
+      notified[ord.ID] = newEstado;
+      safeStorageSet("ts_notified_orders_v1", JSON.stringify(notified));
       saveDb();
       renderSidebar();
       renderCurrentView();

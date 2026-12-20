@@ -1921,8 +1921,10 @@
     }
 
     function renderPedidosWebView(container) {
+      const hasSearch = Boolean(String(searchFilter || "").trim());
       const filtered = (db.pedidosWeb || []).filter(o =>
-        matchesSearch([o.ID, o.Nombre, o.Estado, o.Fecha, o.Telefono])
+        matchesSearch([o.ID, o.Nombre, o.Estado, o.Fecha, o.Telefono]) &&
+        (hasSearch || !preventaDateFilter || matchesDateIso(o.Fecha, preventaDateFilter))
       );
       const rowsHtml = filtered.map(o => {
         const estado = o.Estado || "Pendiente";
@@ -1953,7 +1955,13 @@
 
       container.innerHTML = `
         <div class="card">
-          ${renderSearchBar("Buscar pedido web por ID, cliente, fecha o estado...")}
+          <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="flex:1;min-width:240px;">${renderSearchBar("Buscar pedido web por ID, cliente, fecha o estado...")}</div>
+            <div class="row" style="gap:6px;align-items:center;">
+              <input type="date" class="sm" style="width:auto;margin:0;" value="${escapeAttr(preventaDateFilter)}" onchange="setPreventaDateFilter(this.value)" title="Filtrar por fecha" />
+              ${preventaDateFilter ? `<button type="button" class="secondary sm" onclick="setPreventaDateFilter('')">Ver todas</button>` : ""}
+            </div>
+          </div>
           <div class="table-wrap"><table>
             <thead><tr><th>ID Pedido</th><th>Fecha</th><th>Cliente</th><th>Teléfono</th><th>Total</th><th>Estado</th><th>Acción</th></tr></thead>
             <tbody>${rowsHtml || `<tr><td colspan="7">Sin pedidos web registrados.</td></tr>`}</tbody>
@@ -4174,8 +4182,10 @@
     }
 
     function renderCotizacionesView(container) {
+      const hasSearch = Boolean(String(searchFilter || "").trim());
       const filtered = db.cotizaciones.filter(c =>
-        matchesSearch([c.IDTransacion, c.NombreDelCliente, c.FECHA])
+        matchesSearch([c.IDTransacion, c.NombreDelCliente, c.FECHA]) &&
+        (hasSearch || !preventaDateFilter || matchesDateIso(c.FECHA, preventaDateFilter))
       );
       const rowsHtml = filtered.map(c => {
         const safeId = escapeAttr(c.IDTransacion);
@@ -4202,7 +4212,13 @@
 
       container.innerHTML = `
         <div class="card">
-          ${renderSearchBar("Buscar cotización por ID, cliente o fecha...")}
+          <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="flex:1;min-width:240px;">${renderSearchBar("Buscar cotización por ID, cliente o fecha...")}</div>
+            <div class="row" style="gap:6px;align-items:center;">
+              <input type="date" class="sm" style="width:auto;margin:0;" value="${escapeAttr(preventaDateFilter)}" onchange="setPreventaDateFilter(this.value)" title="Filtrar por fecha" />
+              ${preventaDateFilter ? `<button type="button" class="secondary sm" onclick="setPreventaDateFilter('')">Ver todas</button>` : ""}
+            </div>
+          </div>
           <div class="table-wrap"><table>
             <thead><tr><th>IDTransacion</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Acciones</th></tr></thead>
             <tbody>${rowsHtml || `<tr><td colspan="5">Sin cotizaciones registradas.</td></tr>`}</tbody>
@@ -5069,8 +5085,10 @@
     }
 
     function renderComprasView(container) {
+      const hasSearch = Boolean(String(searchFilter || "").trim());
       const filtered = db.compras.filter(c =>
-        matchesSearch([c.IDCompra, c.NombreDelProveedor, c.Fecha, c.DTENo, c.Estado])
+        matchesSearch([c.IDCompra, c.NombreDelProveedor, c.Fecha, c.DTENo, c.Estado]) &&
+        (hasSearch || !preventaDateFilter || matchesDateIso(c.Fecha, preventaDateFilter))
       );
       const rows = filtered.map(c => {
         const estado = c.Estado || "Completado";
@@ -5098,7 +5116,13 @@
       }).join("");
       container.innerHTML = `
         <div class="card">
-          ${renderSearchBar("Buscar compra por ID, proveedor, fecha, DTE o estado...")}
+          <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="flex:1;min-width:240px;">${renderSearchBar("Buscar compra por ID, proveedor, fecha, DTE o estado...")}</div>
+            <div class="row" style="gap:6px;align-items:center;">
+              <input type="date" class="sm" style="width:auto;margin:0;" value="${escapeAttr(preventaDateFilter)}" onchange="setPreventaDateFilter(this.value)" title="Filtrar por fecha" />
+              ${preventaDateFilter ? `<button type="button" class="secondary sm" onclick="setPreventaDateFilter('')">Ver todas</button>` : ""}
+            </div>
+          </div>
           <div class="table-wrap"><table>
             <thead><tr><th>IDCompra</th><th>Fecha</th><th>Proveedor</th><th>DTE</th><th>SubTotal</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody>${rows || `<tr><td colspan="8">Sin compras registradas.</td></tr>`}</tbody>

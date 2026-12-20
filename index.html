@@ -2225,12 +2225,44 @@
     el.dispatchEvent(new Event("change", { bubbles: true }));
     el.dispatchEvent(new Event("blur", { bubbles: true }));
   };
-  // 1. Llenar Observaciones / #Num. Orden con el ID de Preventa
-  const obs = document.querySelector('textarea, input[name*="observ" i]');
-  if (obs) setVal(obs, "Preventa: " + data.preventaId);
-  const numOrden = Array.from(document.querySelectorAll('input')).find(i => /orden/i.test((i.placeholder || i.name || i.id || "")));
+  const setCell = async (tr, colIdx, val) => {
+    const td = tr?.querySelectorAll("td")[colIdx];
+    if (!td) return;
+    td.click();
+    await sleep(150);
+    const inp = td.querySelector("input") || document.activeElement;
+    if (inp && inp.tagName === "INPUT") {
+      setVal(inp, val);
+      inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));
+      await sleep(250);
+    }
+  };
+  // 1. #Num. Orden (IDPreventa)
+  const ordenLbl = Array.from(document.querySelectorAll("label, div, span")).find(el => /#?num\.?\s*orden/i.test((el.innerText || "").trim()));
+  const numOrden = ordenLbl?.parentElement?.querySelector("input") || Array.from(document.querySelectorAll("input")).find(i => /orden/i.test((i.placeholder || i.name || i.id || "")));
   if (numOrden) setVal(numOrden, data.preventaId);
-  console.log("Datos de Preventa cargados:", data);
+  // 2. Cliente (por ID / NIT)
+  if (data.cliente?.nit) {
+    const cliBox = Array.from(document.querySelectorAll(".dx-selectbox, [role='combobox']")).find(el => /CLIENTES|9999/i.test(el.innerText || ""));
+    if (cliBox) {
+      cliBox.click();
+      await sleep(400);
+      const opt = Array.from(document.querySelectorAll(".dx-item, [role='option']")).find(o => (o.innerText || "").includes(data.cliente.nit));
+      if (opt) { opt.click(); await sleep(400); }
+    }
+  }
+  // 3. Detalle de venta: Código (SKU), Cant., Unit. IVA
+  for (let i = 0; i < data.items.length; i++) {
+    const it = data.items[i];
+    const rows = Array.from(document.querySelectorAll("table tbody tr")).filter(r => r.querySelectorAll("td").length >= 9);
+    const tr = rows[i];
+    if (!tr) break;
+    await setCell(tr, 2, it.sku);
+    await sleep(600);
+    await setCell(tr, 5, String(it.cantidad));
+    await setCell(tr, 8, String(it.precio));
+  }
+  console.log("Preventa cargada en Acatha:", data.preventaId);
   window.__tormerGuardarDTE = async (codigoGeneracion) => {
     const cg = String(codigoGeneracion || "").trim();
     if (!cg) { console.error("Pasa el Código de Generación"); return; }

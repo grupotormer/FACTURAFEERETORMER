@@ -128,6 +128,7 @@
     .search-input { max-width: 340px; margin-bottom: 12px; }
 
     .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    .table-wrap th { resize: horizontal; overflow: hidden; min-width: 60px; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
     th { background: #f8fafc; font-weight: 700; color: #334155; }
@@ -2328,17 +2329,34 @@
 })();`;
       try {
         await navigator.clipboard.writeText(scriptText);
+        pv._dtePending = true;
+        saveDb();
         closeModal();
-        flash(`Script de ${pv.IDTransacion} (${toBill.length} ítem(s) a facturar) copiado para Acatha.`);
+        renderCurrentView();
+        flash(`Script de ${pv.IDTransacion} (${toBill.length} ítem(s) a facturar) copiado para Acatha. Esperando DTE...`);
       } catch {
         flash("No se pudo copiar al portapapeles.", "err");
       }
     }
 
+    let preventaQuickFilter = "all";
+
+    function setPreventaQuickFilter(val) {
+      preventaQuickFilter = val || "all";
+      renderCurrentView();
+    }
+
     function renderPreventasView(container) {
-      const filtered = db.preventas.filter(pv =>
-        matchesSearch([pv.IDTransacion, pv.NombreDelCliente, pv.FECHA, pv.Estado, pv.FormaDePago])
-      );
+      const filtered = db.preventas.filter(pv => {
+        if (!matchesSearch([pv.IDTransacion, pv.NombreDelCliente, pv.FECHA, pv.Estado, pv.FormaDePago])) return false;
+        const est = String(pv.Estado || "Completado").toLowerCase();
+        const hasDte = Boolean(String(pv.NumeroDeFactura || "").trim() || (pv.items || []).some(it => String(it.NumeroDeFactura || "").trim()));
+        if (preventaQuickFilter === "sin_dte") return est !== "anulado" && !hasDte;
+        if (preventaQuickFilter === "con_dte") return hasDte;
+        if (preventaQuickFilter === "completado") return est === "completado";
+        if (preventaQuickFilter === "anulado") return est === "anulado";
+        return true;
+      });
       const rowsHtml = filtered.map(pv => {
         const estado = pv.Estado || "Completado";
         const badgeCls = estado === "Anulado" ? "badge-off" : (estado === "Anulación Pendiente" ? "badge-warn" : "badge-ok");
@@ -2350,6 +2368,8 @@
         const canEdit = estado !== "Anulado";
         const canCancel = estado !== "Anulado" && estado !== "Anulación Pendiente";
         const hasDte = Boolean(String(pv.NumeroDeFactura || "").trim() || (pv.items || []).some(it => String(it.NumeroDeFactura || "").trim()));
+        if (hasDte && pv._dtePending) pv._dtePending = false;
+        const isDteWaiting = Boolean(pv._dtePending && !hasDte);
         const safeId = escapeAttr(pv.IDTransacion);
         return `
           <tr>
@@ -2363,7 +2383,7 @@
               <div class="row">
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openOrderDetailModal('preventa', this.dataset.id)">Detalle</button>
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openTicketModalById(this.dataset.id)">Ticket</button>
-                ${estado !== "Anulado" && (session?.permissions || []).includes("FacturarDTE") ? `<button type="button" class="success sm" data-id="${safeId}" ${hasDte ? 'disabled title="DTE ya generado"' : ''} onclick="openAcathaMigrationModal(this.dataset.id)">${hasDte ? 'DTE ✓' : 'Generar DTE'}</button>` : ""}
+                ${estado !== "Anulado" && (session?.permissions || []).includes("FacturarDTE") ? `<button type="button" class="success sm" data-id="${safeId}" ${hasDte || isDteWaiting ? 'disabled' : ''} onclick="openAcathaMigrationModal(this.dataset.id)">${hasDte ? 'DTE ✓' : (isDteWaiting ? 'Esperando DTE...' : 'Generar DTE')}</button>` : ""}
                 ${pv._syncStatus === "error" ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="retryPreventaSyncById(this.dataset.id)">↻ Reintentar</button>` : ""}
                 ${canCancel ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="openAnularTicketModalById(this.dataset.id)">Anular</button>` : ""}
               </div>
@@ -2374,7 +2394,18 @@
 
       container.innerHTML = `
         <div class="card">
-          ${renderSearchBar("Buscar preventa por ID, cliente, fecha o estado...")}
+          <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="flex:1;min-width:240px;">${renderSearchBar("Buscar preventa por ID, cliente, fecha o estado...")}</div>
+            <div class="row" style="gap:6px;flex-wrap:wrap;">
+              <select class="sm" style="width:auto;margin:0;" onchange="setPreventaQuickFilter(this.value)">
+                <option value="all" ${preventaQuickFilter === "all" ? "selected" : ""}>Filtro: Todas</option>
+                <option value="sin_dte" ${preventaQuickFilter === "sin_dte" ? "selected" : ""}>Sin DTE</option>
+                <option value="con_dte" ${preventaQuickFilter === "con_dte" ? "selected" : ""}>Con DTE ✓</option>
+                <option value="completado" ${preventaQuickFilter === "completado" ? "selected" : ""}>Completadas</option>
+                <option value="anulado" ${preventaQuickFilter === "anulado" ? "selected" : ""}>Anuladas</option>
+              </select>
+            </div>
+          </div>
           <div class="table-wrap"><table>
             <thead><tr><th>IDTransacion</th><th>Fecha</th><th>Cliente</th><th>Pago</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody>${rowsHtml || `<tr><td colspan="7">Sin preventas registradas.</td></tr>`}</tbody>
@@ -5677,6 +5708,33 @@
     }
 
     function renderCajaView(container) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const isToday = (f) => {
+        const s = String(f || "");
+        if (!s) return false;
+        if (s.includes(todayIso)) return true;
+        const [y, m, d] = todayIso.split("-");
+        return s.includes(`${Number(m)}/${Number(d)}/${y}`) || s.includes(`${m}/${d}/${y}`);
+      };
+      const ventasHoy = (db.preventas || []).filter(p => String(p.Estado || "").toLowerCase() !== "anulado" && isToday(p.FECHA));
+      const porVendedor = {};
+      ventasHoy.forEach(p => {
+        const vend = String(p.UsuarioNombre || p.UsuarioID || "Sin asignar").trim();
+        if (!porVendedor[vend]) porVendedor[vend] = { count: 0, total: 0 };
+        porVendedor[vend].count += 1;
+        porVendedor[vend].total += Number(p.total ?? p.subtotal ?? 0);
+      });
+      const totalVentasHoy = ventasHoy.reduce((acc, p) => acc + Number(p.total ?? p.subtotal ?? 0), 0);
+      const comprasHoy = (db.compras || []).filter(c => String(c.Estado || "").toLowerCase() !== "anulado" && isToday(c.Fecha || c.FECHA));
+      const totalComprasHoy = comprasHoy.reduce((acc, c) => acc + Number(c.total ?? c.Total ?? c.subtotal ?? 0), 0);
+
+      const vendRows = Object.entries(porVendedor).map(([v, info]) =>
+        `<tr><td><strong>${escapeHtml(v)}</strong></td><td>${info.count}</td><td>$${info.total.toFixed(2)}</td></tr>`
+      ).join("");
+      const compRows = comprasHoy.map(c =>
+        `<tr><td>${escapeHtml(c.IDCompra || "")}</td><td>${escapeHtml(c.Proveedor || c.NombreProveedor || "")}</td><td>$${Number(c.total ?? c.Total ?? c.subtotal ?? 0).toFixed(2)}</td></tr>`
+      ).join("");
+
       const rows = db.caja.map(c => `
         <tr>
           <td><strong>${escapeHtml(c.ReportID)}</strong></td>
@@ -5689,7 +5747,44 @@
           <td><button type="button" class="secondary sm" data-id="${escapeAttr(c.ReportID)}" onclick="openCajaModal(this.dataset.id)">Editar</button></td>
         </tr>
       `).join("");
-      container.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>ReportID</th><th>Desde</th><th>Hasta</th><th>Sucursal</th><th>Inicial</th><th>Efectivo</th><th>Diferencia</th><th>Acción</th></tr></thead><tbody>${rows || `<tr><td colspan="8">Sin registros de caja.</td></tr>`}</tbody></table></div></div>`;
+      container.innerHTML = `
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div class="card">
+            <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <h3 style="margin:0;">Ventas del Día por Vendedor (${todayIso})</h3>
+              <button type="button" class="success sm" onclick="generarReporteCajaHoy(${totalVentasHoy.toFixed(2)}, ${totalComprasHoy.toFixed(2)})">Generar Reporte en Caja</button>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>Vendedor</th><th>Ventas</th><th>Total</th></tr></thead><tbody>${vendRows || `<tr><td colspan="3">Sin ventas hoy.</td></tr>`}</tbody></table></div>
+            <div style="margin-top:8px;font-weight:700;">Total Ventas Hoy: $${totalVentasHoy.toFixed(2)} (${ventasHoy.length} orden/es)</div>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Compras del Día (${todayIso})</h3>
+            <div class="table-wrap"><table><thead><tr><th>IDCompra</th><th>Proveedor</th><th>Total</th></tr></thead><tbody>${compRows || `<tr><td colspan="3">Sin compras hoy.</td></tr>`}</tbody></table></div>
+            <div style="margin-top:8px;font-weight:700;">Total Compras Hoy: $${totalComprasHoy.toFixed(2)} (${comprasHoy.length} compra/s)</div>
+          </div>
+        </div>
+        <div class="card"><div class="table-wrap"><table><thead><tr><th>ReportID</th><th>Desde</th><th>Hasta</th><th>Sucursal</th><th>Inicial</th><th>Efectivo</th><th>Diferencia</th><th>Acción</th></tr></thead><tbody>${rows || `<tr><td colspan="8">Sin registros de caja.</td></tr>`}</tbody></table></div></div>
+      `;
+    }
+
+    async function generarReporteCajaHoy(totalVentas, totalCompras) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const rec = {
+        ReportID: `REP-${Date.now().toString().slice(-6)}`,
+        FromDate: todayIso,
+        ToDate: todayIso,
+        FilterSucursal: session?.user?.Sucursal || "Principal",
+        EfectivoInicial: 0,
+        TotalEfectivo: Number(totalVentas || 0),
+        Diferencia: Number((Number(totalVentas || 0) - Number(totalCompras || 0)).toFixed(2)),
+      };
+      db.caja.unshift(rec);
+      saveDb();
+      if (isLiveEnabled()) {
+        await syncAdd("Caja", [rec]).catch(() => {});
+      }
+      renderCurrentView();
+      flash(`Reporte ${rec.ReportID} generado en Caja (Ventas: $${Number(totalVentas).toFixed(2)} | Compras: $${Number(totalCompras).toFixed(2)}).`);
     }
 
     function openCajaModal(editId = null) {

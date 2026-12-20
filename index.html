@@ -2323,6 +2323,7 @@
       const dteUrl = getPreventaDteUrl(target.IDTransacion);
       const logoUrl = getPublicAssetUrl(getRepoLogoSrc());
       const qrUrl = getQrImageUrl(dteUrl);
+      const isAnulado = String(target.Estado || "").trim().toLowerCase() === "anulado";
       const cliObj = db.clientes.find(c => String(c.IDCliente) === String(target.IDCliente)) || {};
       const cliNit = cliObj.NIT || target.IDCliente || "";
       const cliDir = target.Direccion || cliObj.Direccion || "N/A";
@@ -2357,8 +2358,8 @@
                   <img src="${escapeAttr(qrUrl)}" alt="QR" style="width:68px;height:68px;display:block;" />
                 </td>
                 <td style="padding:0 0 12px 0;vertical-align:top;">
-                  <div style="background:#facc15;color:#0f172a;font-weight:700;font-size:14px;padding:7px 14px;margin-bottom:8px;">
-                    Preventa: ${escapeHtml(target.IDTransacion)}
+                  <div style="background:${isAnulado ? "#dc2626" : "#facc15"};color:${isAnulado ? "#ffffff" : "#0f172a"};font-weight:700;font-size:14px;padding:7px 14px;margin-bottom:8px;">
+                    Preventa: ${escapeHtml(target.IDTransacion)}${isAnulado ? " — ANULADO" : ""}
                   </div>
                   <table style="width:100%;border-collapse:collapse;font-size:11.5px;color:#0f172a;line-height:1.45;">
                     <tr>
@@ -2376,6 +2377,7 @@
                 </td>
               </tr>
             </table>
+            ${isAnulado ? `<div style="background:#fee2e2;color:#b91c1c;border:2px solid #dc2626;font-size:28px;font-weight:900;letter-spacing:4px;text-align:center;padding:12px;margin:14px 0 4px;">ANULADO</div>` : ""}
 
             <table style="width:100%;border-collapse:collapse;margin:12px 0 14px;font-size:11.5px;color:#0f172a;line-height:1.5;">
               <tr>
@@ -2458,11 +2460,12 @@
         `Total: $${Number(target.total || 0).toFixed(2)}\n\n` +
         `Consulta tu DTE aquí: ${dteUrl}\n\n` +
         `Saludos, Ferre Tormer, un miembro de Grupo Tormer.`;
+      const isAnulado = String(target.Estado || "").trim().toLowerCase() === "anulado";
       sendAutomatedEmail({
         fromEmail: apiConfig.emailFromPreventas || empresaInfo.correo || "",
         toEmail: cliEmail,
-        subject: "Ferre Tormer Facturación",
-        textBody: bodyTxt,
+        subject: isAnulado ? "Ferre Tormer Facturación — ANULADO" : "Ferre Tormer Facturación",
+        textBody: (isAnulado ? "*** DOCUMENTO ANULADO ***\n\n" : "") + bodyTxt,
         htmlBody: buildPreventaEmailHtml(target),
         category: "preventa",
       }).catch(() => {});
@@ -2939,6 +2942,7 @@
               PrecioSinIva: negRecord.PrecioSinIva,
               Iva: negRecord.Iva,
             }]);
+            sendPreventaOrderEmail(pv);
           }
         } catch (err) {
           syncErr = err.message;

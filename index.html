@@ -128,7 +128,10 @@
     .search-input { max-width: 340px; margin-bottom: 12px; }
 
     .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
-    .table-wrap th { resize: horizontal; overflow: hidden; min-width: 70px; white-space: nowrap; }
+    .table-wrap th { resize: horizontal; overflow: hidden; min-width: 70px; white-space: nowrap; transition: width 0.2s ease; }
+    .sidebar, .card, button, .modal { transition: all 0.22s ease; }
+    @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    #main-content > * { animation: fadeSlideIn 0.22s ease; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
     th { background: #f8fafc; font-weight: 700; color: #334155; }
@@ -1849,7 +1852,7 @@
       const modMeta = MODULES.find(m => m.id === activeModule);
       titleEl.textContent = modMeta ? modMeta.label : activeModule;
       const canExport = ["admin", "gerente", "administrativo"].includes(String(session?.perfil || "").toLowerCase());
-      const syncBtnHtml = `<button type="button" class="secondary" onclick="openHelpTicketModal()">? Ayuda</button> ${canExport ? `<button type="button" class="secondary" onclick="openExportReportModal()">⬇ Exportar</button> ` : ""}`;
+      const syncBtnHtml = `<button type="button" class="secondary" onclick="openHelpTicketModal()">? Ayuda</button> <button type="button" class="secondary" onclick="openColumnLayoutModal()">⚙ Columnas</button> ${canExport ? `<button type="button" class="secondary" onclick="openExportReportModal()">⬇ Exportar</button> ` : ""}`;
 
       if (activeModule === "preventas") {
         subEl.textContent = "";
@@ -1917,6 +1920,56 @@
         actEl.innerHTML = syncBtnHtml;
         renderConfigApisView(contentEl);
       }
+      applyModuleColumnLayout();
+    }
+
+    let colLayoutPrefs = loadState("ts_col_layout_v1", {});
+
+    function applyModuleColumnLayout() {
+      const hiddenCols = colLayoutPrefs[activeModule] || [];
+      if (!hiddenCols.length) return;
+      document.querySelectorAll("#main-content table").forEach(tbl => {
+        const ths = Array.from(tbl.querySelectorAll("thead th"));
+        ths.forEach((th, idx) => {
+          const title = (th.innerText || "").trim();
+          const hide = hiddenCols.includes(title);
+          th.style.display = hide ? "none" : "";
+          tbl.querySelectorAll("tbody tr").forEach(tr => {
+            const td = tr.children[idx];
+            if (td) td.style.display = hide ? "none" : "";
+          });
+        });
+      });
+    }
+
+    function openColumnLayoutModal() {
+      const ths = Array.from(document.querySelectorAll("#main-content table thead th")).map(th => (th.innerText || "").trim()).filter(Boolean);
+      if (!ths.length) { flash("Este módulo no tiene tabla visible para configurar.", "err"); return; }
+      const hiddenCols = colLayoutPrefs[activeModule] || [];
+      const checks = ths.map(col => `
+        <label class="row" style="gap:8px;margin:6px 0;cursor:pointer;">
+          <input type="checkbox" class="col-layout-chk" value="${escapeAttr(col)}" ${!hiddenCols.includes(col) ? "checked" : ""} style="width:auto;margin:0;" />
+          <span>${escapeHtml(col)}</span>
+        </label>
+      `).join("");
+      openModal(`
+        <h3>Configurar Columnas — ${escapeHtml(activeModule)}</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:0;">Elige qué columnas mostrar u ocultar en este módulo:</p>
+        <div style="max-height:280px;overflow:auto;margin-bottom:12px;">${checks}</div>
+        <div class="row" style="justify-content:flex-end;gap:8px;">
+          <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
+          <button type="button" class="success" onclick="saveColumnLayoutModal()">Guardar Layout</button>
+        </div>
+      `);
+    }
+
+    function saveColumnLayoutModal() {
+      const hidden = Array.from(document.querySelectorAll(".col-layout-chk")).filter(c => !c.checked).map(c => c.value);
+      colLayoutPrefs[activeModule] = hidden;
+      safeStorageSet("ts_col_layout_v1", JSON.stringify(colLayoutPrefs));
+      closeModal();
+      renderCurrentView();
+      flash("Layout de columnas guardado.");
     }
 
     async function handleManualSync() {

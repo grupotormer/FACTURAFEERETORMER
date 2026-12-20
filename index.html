@@ -128,7 +128,7 @@
     .search-input { max-width: 340px; margin-bottom: 12px; }
 
     .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
-    .table-wrap th { resize: horizontal; overflow: hidden; min-width: 60px; }
+    .table-wrap th { resize: horizontal; overflow: auto; min-width: 70px; max-width: 520px; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
     th { background: #f8fafc; font-weight: 700; color: #334155; }
@@ -2345,15 +2345,32 @@
     }
 
     let preventaQuickFilter = "all";
+    let preventaDateFilter = new Date().toISOString().slice(0, 10);
 
     function setPreventaQuickFilter(val) {
       preventaQuickFilter = val || "all";
       renderCurrentView();
     }
 
+    function setPreventaDateFilter(val) {
+      preventaDateFilter = val || "";
+      renderCurrentView();
+    }
+
+    function matchesDateIso(dateStr, isoDate) {
+      if (!isoDate) return true;
+      const s = String(dateStr || "");
+      if (!s) return false;
+      if (s.includes(isoDate)) return true;
+      const [y, m, d] = isoDate.split("-");
+      return s.includes(`${Number(m)}/${Number(d)}/${y}`) || s.includes(`${m}/${d}/${y}`);
+    }
+
     function renderPreventasView(container) {
+      const hasSearch = Boolean(String(searchFilter || "").trim());
       const filtered = db.preventas.filter(pv => {
         if (!matchesSearch([pv.IDTransacion, pv.NombreDelCliente, pv.FECHA, pv.Estado, pv.FormaDePago])) return false;
+        if (!hasSearch && preventaDateFilter && !matchesDateIso(pv.FECHA, preventaDateFilter)) return false;
         const est = String(pv.Estado || "Completado").toLowerCase();
         const hasDte = Boolean(String(pv.NumeroDeFactura || "").trim() || (pv.items || []).some(it => String(it.NumeroDeFactura || "").trim()));
         if (preventaQuickFilter === "sin_dte") return est !== "anulado" && !hasDte;
@@ -2401,7 +2418,9 @@
         <div class="card">
           <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
             <div style="flex:1;min-width:240px;">${renderSearchBar("Buscar preventa por ID, cliente, fecha o estado...")}</div>
-            <div class="row" style="gap:6px;flex-wrap:wrap;">
+            <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;">
+              <input type="date" class="sm" style="width:auto;margin:0;" value="${escapeAttr(preventaDateFilter)}" onchange="setPreventaDateFilter(this.value)" title="Filtrar por fecha" />
+              ${preventaDateFilter ? `<button type="button" class="secondary sm" onclick="setPreventaDateFilter('')">Ver todas</button>` : ""}
               <select class="sm" style="width:auto;margin:0;" onchange="setPreventaQuickFilter(this.value)">
                 <option value="all" ${preventaQuickFilter === "all" ? "selected" : ""}>Filtro: Todas</option>
                 <option value="sin_dte" ${preventaQuickFilter === "sin_dte" ? "selected" : ""}>Sin DTE</option>

@@ -2678,10 +2678,16 @@
       saveDb();
       closeModal();
       if (isLiveEnabled()) {
-        await syncAdd("SolicitudesClave", [tkt]).catch(() => {});
+        try {
+          await syncAdd("SolicitudesClave", [tkt]);
+          flash(`Ticket ${tkt.id} creado, guardado en AppSheet y notificación enviada a ${correo}.`);
+        } catch (err) {
+          flash(`Ticket ${tkt.id} guardado localmente, pero error en AppSheet SolicitudesClave: ${err?.message || "Error"}`, "err");
+        }
+      } else {
+        flash(`Ticket ${tkt.id} creado y notificación enviada a ${correo}.`);
       }
       await sendHelpTicketEmail(tkt);
-      flash(`Ticket ${tkt.id} creado y notificación enviada a ${correo}.`);
       if (activeModule === "tickets_ayuda") renderCurrentView();
     }
 
@@ -2727,9 +2733,9 @@
       const overlay = document.createElement("div");
       overlay.id = "quick-cli-overlay";
       overlay.className = "modal-backdrop";
-      overlay.style.zIndex = "9999";
+      overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
       overlay.innerHTML = `
-        <div class="modal" style="max-width:460px;">
+        <div class="modal" style="max-width:460px;width:100%;background:#ffffff;color:#0f172a;padding:20px;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
           <h3>Registrar Nuevo Cliente</h3>
           <form id="quick-cli-form">
             <div class="grid-2">
@@ -5171,9 +5177,9 @@
       const overlay = document.createElement("div");
       overlay.id = "quick-prov-overlay";
       overlay.className = "modal-backdrop";
-      overlay.style.zIndex = "9999";
+      overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
       overlay.innerHTML = `
-        <div class="modal" style="max-width:460px;">
+        <div class="modal" style="max-width:460px;width:100%;background:#ffffff;color:#0f172a;padding:20px;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
           <h3>Registrar Nuevo Proveedor</h3>
           <form id="quick-prov-form">
             <div class="grid-2">

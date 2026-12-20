@@ -2239,7 +2239,7 @@
   };
   // 1. Cliente (pegar ID/NIT primero y luego seleccionar la coincidencia)
   if (data.cliente?.nit) {
-    const cliBox = Array.from(document.querySelectorAll("div.labeledContainer")).find(el => /Nombre \/ Razón Social del cliente/i.test(el.innerText || ""))?.querySelector(".dx-selectbox")
+    const cliBox = Array.from(document.querySelectorAll("div.labeledContainer")).find(el => /Nombre.*Razón Social del cliente/i.test(el.innerText || ""))?.querySelector(".dx-selectbox")
       || Array.from(document.querySelectorAll(".dx-selectbox")).find(el => /CLIENTES|9999/i.test(el.innerText || ""));
     if (cliBox) {
       const cliInp = cliBox.querySelector("input.dx-texteditor-input");

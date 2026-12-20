@@ -944,6 +944,10 @@
                   } else if (r.Modulos !== undefined) {
                     customUserPerms[uid] = String(r.Modulos || "").split(",").map(s => s.trim()).filter(Boolean);
                   }
+                  if (session?.user && String(session.user.UsuarioID).toLowerCase() === uid.toLowerCase() && r.ControlStock !== undefined && r.ControlStock !== "") {
+                    systemControls.requireStockOnSale = isUserActive(r.ControlStock);
+                    saveSystemControls();
+                  }
                 }
               });
               saveCustomPerms();
@@ -5203,8 +5207,15 @@
       systemControls.requireStockOnSale = Boolean(enabled);
       saveSystemControls();
       if (isLiveEnabled()) {
-        const row = buildPermisosRow("__SYSTEM__", [], systemControls.requireStockOnSale ? "Y" : "N");
-        syncEdit("PermisosModulos", [row]).catch(() => syncAdd("PermisosModulos", [row]).catch(() => {}));
+        const val = systemControls.requireStockOnSale ? "Y" : "N";
+        const sysRow = buildPermisosRow("__SYSTEM__", [], val);
+        syncEdit("PermisosModulos", [sysRow]).catch(() => syncAdd("PermisosModulos", [sysRow]).catch(() => {}));
+        if (session?.user?.UsuarioID) {
+          const curUid = session.user.UsuarioID;
+          const curMods = customUserPerms[curUid] || DEFAULT_ROLE_PERMS[session.perfil] || DEFAULT_ROLE_PERMS.Facturador;
+          const usrRow = buildPermisosRow(curUid, curMods, val);
+          syncEdit("PermisosModulos", [usrRow]).catch(() => syncAdd("PermisosModulos", [usrRow]).catch(() => {}));
+        }
       }
       flash(enabled
         ? "Control de stock activado: solo se podrán facturar productos con stock disponible."
@@ -5224,7 +5235,7 @@
         : baseList.filter(id => id !== modId);
       saveCustomPerms();
       if (isLiveEnabled()) {
-        const row = buildPermisosRow(usuarioId, customUserPerms[usuarioId], "N");
+        const row = buildPermisosRow(usuarioId, customUserPerms[usuarioId], systemControls.requireStockOnSale ? "Y" : "N");
         syncEdit("PermisosModulos", [row]).catch(() => syncAdd("PermisosModulos", [row]).catch(() => {}));
       }
       if (session && String(session.user.UsuarioID) === String(usuarioId)) {

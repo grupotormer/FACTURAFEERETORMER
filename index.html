@@ -367,8 +367,7 @@
           <strong id="session-countdown">10:00</strong>
         </div>
         <div id="appsheet-conn-pill" class="session-pill" style="margin-top:6px;gap:6px;">
-          <span id="appsheet-conn-label">AppSheet: —</span>
-          <button type="button" class="secondary sm" style="padding:2px 7px;font-size:11px;" onclick="handleManualSync()" title="Sincronizar ahora">↻</button>
+          <span id="appsheet-conn-label">Sincronización: Activa</span>
         </div>
 
         <nav id="sidebar-nav" class="nav-list"></nav>
@@ -478,6 +477,7 @@
     let keepAliveInterval = null;
     let lastActivityAt = Date.now();
     let lastSyncAt = 0;
+    let isSyncingNow = false;
     let inactivityAttached = false;
     let searchFilter = "";
     let flashTimer = null;
@@ -879,6 +879,9 @@
 
     async function syncAllFromAppSheet(silent = false) {
       if (!isLiveEnabled() && !isUsersApiEnabled()) return;
+      if (isSyncingNow) return;
+      isSyncingNow = true;
+      try {
       const tasks = [];
 
       if (isUsersApiEnabled()) {
@@ -1111,8 +1114,11 @@
         if (failed.length) {
           flash(`Sincronización parcial (${failed.length} tabla(s) con error): ${failed[0].reason?.message || "Error"}`, "err");
         } else {
-          flash("Datos sincronizados desde AppSheet.");
+          flash("Datos sincronizados.");
         }
+      }
+      } finally {
+        isSyncingNow = false;
       }
     }
 
@@ -1634,7 +1640,7 @@
             if (session) renderSidebar();
           }).catch(() => {});
         }
-      }, 4 * 60 * 1000);
+      }, 2000);
     }
 
     window.addEventListener("online", () => {
@@ -1732,9 +1738,7 @@
 
       const modMeta = MODULES.find(m => m.id === activeModule);
       titleEl.textContent = modMeta ? modMeta.label : activeModule;
-      const syncBtnHtml = isLiveEnabled()
-        ? `<button type="button" class="secondary" onclick="handleManualSync()">↻ Sincronizar AppSheet</button>`
-        : "";
+      const syncBtnHtml = "";
 
       if (activeModule === "preventas") {
         subEl.textContent = "";
@@ -5142,21 +5146,12 @@
       }
       container.innerHTML = `
         <div class="card">
-          <h3 style="margin-top:0;">Conexión AppSheet API v2 y Ruta del Logo</h3>
+          <h3 style="margin-top:0;">Configuración de Logo, Correo y Empresa</h3>
           <form onsubmit="saveAdminConfig(event)">
-            <div><label>URL del Proxy Seguro (Cloudflare Worker — Recomendado)</label><input id="cfg-proxy-url" type="url" value="${escapeAttr(apiConfig.proxyUrl || "")}" placeholder="https://tormer-api-proxy.tuusuario.workers.dev" /></div>
-            <div class="grid-2">
-              <div><label>Tormer System App ID</label><input id="cfg-tormer-id" value="${escapeAttr(apiConfig.tormerAppId)}" placeholder="ID de aplicación AppSheet" /></div>
-              <div><label>Tormer System API Key (ApplicationAccessKey)</label><input id="cfg-tormer-key" type="password" value="${escapeAttr(apiConfig.tormerApiKey)}" placeholder="Clave de acceso" /></div>
-            </div>
-            <div class="grid-2">
-              <div><label>Usuarios App ID</label><input id="cfg-users-id" value="${escapeAttr(apiConfig.usersAppId)}" placeholder="ID de aplicación Usuarios" /></div>
-              <div><label>Usuarios API Key (ApplicationAccessKey)</label><input id="cfg-users-key" type="password" value="${escapeAttr(apiConfig.usersApiKey)}" placeholder="Clave de acceso" /></div>
-            </div>
             <div class="grid-2">
               <div><label>Ruta del Logo en el Repositorio</label><input id="cfg-logo-path" value="${escapeAttr(apiConfig.logoPath || "./Logoferre.png")}" required placeholder="./Logoferre.png" /></div>
               <div style="display:flex;align-items:flex-end;padding-bottom:12px;">
-                <label class="row" style="gap:8px;margin:0;cursor:pointer;"><input id="cfg-live-api" type="checkbox" ${apiConfig.useLiveApi ? "checked" : ""} style="width:auto;margin:0;" /><span>Usar API en vivo de AppSheet</span></label>
+                <label class="row" style="gap:8px;margin:0;cursor:pointer;"><input id="cfg-live-api" type="checkbox" ${apiConfig.useLiveApi ? "checked" : ""} style="width:auto;margin:0;" /><span>Sincronización automática activa (cada 2s)</span></label>
               </div>
             </div>
 
@@ -5193,7 +5188,6 @@
 
             <div class="row">
               <button type="submit">Guardar Configuración</button>
-              <button type="button" class="secondary" onclick="handleManualSync()">Sincronizar ahora</button>
             </div>
           </form>
         </div>
@@ -5203,11 +5197,7 @@
     async function saveAdminConfig(e) {
       e.preventDefault();
       apiConfig = {
-        proxyUrl: (document.getElementById("cfg-proxy-url")?.value || "").trim().replace(/\/+$/, ""),
-        tormerAppId: document.getElementById("cfg-tormer-id").value.trim(),
-        tormerApiKey: document.getElementById("cfg-tormer-key").value.trim(),
-        usersAppId: document.getElementById("cfg-users-id").value.trim(),
-        usersApiKey: document.getElementById("cfg-users-key").value.trim(),
+        ...apiConfig,
         logoPath: document.getElementById("cfg-logo-path").value.trim() || "./LogoGrupo.png",
         useLiveApi: document.getElementById("cfg-live-api").checked,
         emailWebhookUrl: document.getElementById("cfg-email-webhook")?.value?.trim() || "",

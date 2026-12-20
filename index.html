@@ -418,6 +418,7 @@
 
     const MODULES = [
       { id: "preventas", label: "Preventas" },
+      { id: "pedidos_web", label: "Pedidos Web" },
       { id: "cotizaciones", label: "Cotizaciones" },
       { id: "solicitudes", label: "Solicitudes Anulación" },
       { id: "solicitudes_clave", label: "Recuperación Claves", adminOnly: true },
@@ -436,9 +437,9 @@
     const DEFAULT_ROLE_PERMS = {
       Admin: MODULES.map(m => m.id),
       Gerente: MODULES.filter(m => !["config_apis", "solicitudes_clave"].includes(m.id)).map(m => m.id),
-      Administrativo: ["preventas", "cotizaciones", "costos", "stock", "compras", "clientes", "proveedores", "caja", "planilla"],
+      Administrativo: ["preventas", "pedidos_web", "cotizaciones", "costos", "stock", "compras", "clientes", "proveedores", "caja", "planilla"],
       Contabilidad: ["compras", "clientes", "proveedores", "caja", "planilla"],
-      Facturador: ["preventas", "cotizaciones", "costos", "stock", "clientes"],
+      Facturador: ["preventas", "pedidos_web", "cotizaciones", "costos", "stock", "clientes"],
     };
 
     const DEFAULT_EMPRESA_INFO = {
@@ -462,6 +463,7 @@
       costos: [],
       stock: [],
       preventas: [],
+      pedidosWeb: [],
       cotizaciones: [],
       solicitudesAnulacion: [],
       solicitudesClave: [],
@@ -925,6 +927,27 @@
           appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "SolicitudesClave", "Find", [])
             .then(rows => { if (Array.isArray(rows)) db.solicitudesClave = rows.slice().reverse(); })
             .catch(() => {})
+        );
+        tasks.push(
+          Promise.all([
+            appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "Orders", "Find", []),
+            appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "Detalle_Pedidos", "Find", []).catch(() => []),
+          ]).then(([rows, detRows]) => {
+            if (!Array.isArray(rows)) return;
+            const detMap = new Map();
+            if (Array.isArray(detRows)) {
+              detRows.forEach(d => {
+                const key = String(d.IDPedido || d.PedidoID || "");
+                if (!key) return;
+                if (!detMap.has(key)) detMap.set(key, []);
+                detMap.get(key).push(d);
+              });
+            }
+            db.pedidosWeb = rows.map(r => {
+              const id = String(r.ID || r.IDPedido || "");
+              return { ...r, ID: id, items: detMap.get(id) || [] };
+            }).reverse();
+          }).catch(() => {})
         );
         tasks.push(
           appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "PermisosModulos", "Find", [])
@@ -1694,6 +1717,7 @@
       const nav = document.getElementById("sidebar-nav");
       const pendingAnul = db.solicitudesAnulacion.filter(s => s.estado === "Pendiente").length;
       const pendingClave = db.solicitudesClave.filter(s => s.estado === "Pendiente").length;
+      const pendingWeb = (db.pedidosWeb || []).filter(o => !["completado", "cancelado", "anulado"].includes(String(o.Estado || "Pendiente").trim().toLowerCase())).length;
       nav.innerHTML = MODULES
         .filter(m => session.permissions.includes(m.id))
         .map(m => {
@@ -1701,6 +1725,7 @@
           let badgeHtml = "";
           if (m.id === "solicitudes" && pendingAnul > 0) badgeHtml = `<span class="badge badge-warn">${pendingAnul}</span>`;
           if (m.id === "solicitudes_clave" && pendingClave > 0) badgeHtml = `<span class="badge badge-warn">${pendingClave}</span>`;
+          if (m.id === "pedidos_web" && pendingWeb > 0) badgeHtml = `<span class="badge badge-warn">${pendingWeb}</span>`;
           return `<button type="button" class="nav-btn ${isActive ? "active" : ""}" data-mod="${escapeAttr(m.id)}" onclick="selectModule(this.dataset.mod)"><span>${escapeHtml(m.label)}</span>${badgeHtml}</button>`;
         }).join("");
     }
@@ -1753,6 +1778,10 @@
         subEl.textContent = "";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openPreventaModal()">+ Nueva Preventa</button>`;
         renderPreventasView(contentEl);
+      } else if (activeModule === "pedidos_web") {
+        subEl.textContent = "Pedidos recibidos desde la tienda web";
+        actEl.innerHTML = "";
+        renderPedidosWebView(contentEl);
       } else if (activeModule === "cotizaciones") {
         subEl.textContent = "Genera y edita cotizaciones y descarga el PDF";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openCotizacionModal()">+ Nueva Cotización</button>`;
@@ -1813,6 +1842,54 @@
       await syncAllFromAppSheet(false);
       renderSidebar();
       renderCurrentView();
+    }
+
+    function renderPedidosWebView(container) {
+      const filtered = (db.pedidosWeb || []).filter(o =>
+        matchesSearch([o.ID, o.Nombre, o.Estado, o.Fecha, o.Telefono])
+      );
+      const rowsHtml = filtered.map(o => {
+        const estado = o.Estado || "Pendiente";
+        const isDone = ["completado", "cancelado", "anulado"].includes(estado.toLowerCase());
+        const badgeCls = isDone ? "badge-ok" : "badge-warn";
+        const safeId = escapeAttr(o.ID);
+        return `
+          <tr>
+            <td><strong>${escapeHtml(o.ID)}</strong></td>
+            <td>${escapeHtml(o.Fecha || "")}</td>
+            <td>${escapeHtml(o.Nombre || "")}</td>
+            <td>${escapeHtml(o.Telefono || "")}</td>
+            <td>$${Number(o.Total || 0).toFixed(2)}</td>
+            <td><span class="badge ${badgeCls}">${escapeHtml(estado)}</span></td>
+            <td>
+              ${!isDone ? `<button type="button" class="success sm" data-id="${safeId}" onclick="completePedidoWeb(this.dataset.id)">Completar</button>` : `<small style="color:var(--muted);">Listo</small>`}
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="card">
+          ${renderSearchBar("Buscar pedido web por ID, cliente, fecha o estado...")}
+          <div class="table-wrap"><table>
+            <thead><tr><th>ID Pedido</th><th>Fecha</th><th>Cliente</th><th>Teléfono</th><th>Total</th><th>Estado</th><th>Acción</th></tr></thead>
+            <tbody>${rowsHtml || `<tr><td colspan="7">Sin pedidos web registrados.</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      `;
+    }
+
+    async function completePedidoWeb(orderId) {
+      const ord = (db.pedidosWeb || []).find(o => String(o.ID) === String(orderId));
+      if (!ord) return;
+      ord.Estado = "Completado";
+      saveDb();
+      renderSidebar();
+      renderCurrentView();
+      if (isLiveEnabled()) {
+        await syncEdit("Orders", [{ ID: ord.ID, Estado: "Completado" }]).catch(() => {});
+      }
+      flash(`Pedido web ${ord.ID} marcado como Completado.`);
     }
 
     function renderPreventasView(container) {
@@ -2433,7 +2510,7 @@
 
     function buildItEmailHtml({ title, subtitle = "", greeting = "", message = "", details = [], code = "", footerNote = "" }) {
       const storeUrl = getStoreUrl();
-      const logoUrl = getPublicAssetUrl(getRepoLogoSrc());
+      const logoUrl = getPublicAssetUrl("./logoferre1.png");
       const rowsHtml = (details || []).map(d => `
         <tr>
           <td style="padding:7px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#334155;width:36%;font-size:12.5px;">${escapeHtml(d.label)}</td>
@@ -2492,7 +2569,7 @@
     function buildPreventaEmailHtml(target) {
       const storeUrl = getStoreUrl();
       const dteUrl = getPreventaDteUrl(target.IDTransacion);
-      const logoUrl = getPublicAssetUrl(getRepoLogoSrc());
+      const logoUrl = getPublicAssetUrl("./logoferre1.png");
       const qrUrl = getQrImageUrl(dteUrl);
       const isAnulado = String(target.Estado || "").trim().toLowerCase() === "anulado";
       const cliObj = db.clientes.find(c => String(c.IDCliente) === String(target.IDCliente)) || {};
@@ -5450,7 +5527,7 @@
       return escapeHtml(val).replace(/'/g, "&#39;");
     }
 
-    document.getElementById("login-repo-logo").src = getRepoLogoSrc();
+    document.getElementById("login-repo-logo").src = "./LogoGrupo.png";
     updateInitialSetupVisibility();
     hydrateCacheFromIdb();
     preloadTicketAssets();

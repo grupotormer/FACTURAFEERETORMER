@@ -2252,10 +2252,7 @@
     }
   }
   // 2. Detalle: primero todos los SKUs, luego todas las Cantidades, luego todos los Precios (Unit. IVA)
-  const getDetailRows = () => {
-    const t = Array.from(document.querySelectorAll("table")).find(tb => /código/i.test(tb.innerText || "") && /unit\.?\s*iva/i.test(tb.innerText || ""));
-    return t ? Array.from(t.querySelectorAll("tbody tr")).filter(r => r.querySelectorAll("td").length >= 9) : [];
-  };
+  const getDetailRows = () => Array.from(document.querySelectorAll(".dx-datagrid-rowsview tr.dx-data-row")).filter(r => r.querySelectorAll("td").length >= 9);
   for (let i = 0; i < data.items.length; i++) {
     const tr = getDetailRows()[i];
     if (!tr) break;

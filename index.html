@@ -5167,6 +5167,59 @@
       flash(emails.length ? `Solicitud ${reqObj.id} enviada a Gerente y Admin.` : `Solicitud ${reqObj.id} registrada como Pendiente.`);
     }
 
+    function openQuickProveedorFromCompra() {
+      const overlay = document.createElement("div");
+      overlay.id = "quick-prov-overlay";
+      overlay.className = "modal-backdrop";
+      overlay.style.zIndex = "9999";
+      overlay.innerHTML = `
+        <div class="modal" style="max-width:460px;">
+          <h3>Registrar Nuevo Proveedor</h3>
+          <form id="quick-prov-form">
+            <div class="grid-2">
+              <div><label>ID / NIT</label><input id="qprov-id" required placeholder="Ej: 0614..." /></div>
+              <div><label>Nombre del Proveedor</label><input id="qprov-nombre" required placeholder="Nombre o razón social" /></div>
+            </div>
+            <div class="grid-2">
+              <div><label>Teléfono</label><input id="qprov-tel" placeholder="2000-0000" /></div>
+              <div><label>Correo</label><input id="qprov-email" type="email" placeholder="proveedor@correo.com" /></div>
+            </div>
+            <div><label>Dirección</label><input id="qprov-dir" placeholder="Dirección" /></div>
+            <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px;">
+              <button type="button" class="secondary" onclick="document.getElementById('quick-prov-overlay')?.remove()">Cancelar</button>
+              <button type="submit" class="success">Guardar Proveedor</button>
+            </div>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      document.getElementById("quick-prov-form").onsubmit = async (ev) => {
+        ev.preventDefault();
+        const idVal = document.getElementById("qprov-id").value.trim();
+        const nomVal = document.getElementById("qprov-nombre").value.trim();
+        const provRec = {
+          IDProveedor: idVal,
+          NombreProveedor: nomVal,
+          NIT: idVal,
+          Telefono: document.getElementById("qprov-tel").value.trim(),
+          Email: document.getElementById("qprov-email").value.trim(),
+          Direccion: document.getElementById("qprov-dir").value.trim() || "N/A",
+        };
+        db.proveedores.unshift(provRec);
+        saveDb();
+        if (isLiveEnabled()) {
+          await syncAdd("Proveedores", [provRec]).catch(() => {});
+        }
+        const sel = document.getElementById("cmp-prov-sel");
+        if (sel) {
+          sel.innerHTML = buildProveedorOptions(provRec.IDProveedor, provRec.NombreProveedor);
+          sel.value = provRec.IDProveedor;
+        }
+        overlay.remove();
+        flash(`Proveedor "${nomVal}" registrado y seleccionado.`);
+      };
+    }
+
     function openCompraModal(editId = null) {
       const editIdx = editId ? db.compras.findIndex(c => String(c.IDCompra) === String(editId)) : -1;
       const isEdit = editIdx >= 0;
@@ -5200,7 +5253,7 @@
           <div class="grid-3">
             <div><label>IDCompra (Correlativo automático)</label><input id="cmp-id" value="${escapeAttr(cmp.IDCompra)}" readonly required /></div>
             <div><label>Fecha</label><input id="cmp-fecha" value="${escapeAttr(cmp.Fecha)}" required /></div>
-            <div><label>Proveedor (Tabla Proveedores)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar proveedor..." oninput="filterComboSelect(this, 'proveedor')" /><select id="cmp-prov-sel">${buildProveedorOptions(cmp.IDProveedor, cmp.NombreDelProveedor)}</select></div>
+            <div><div class="row" style="justify-content:space-between;align-items:center;"><label style="margin:0;">Proveedor (Tabla Proveedores)</label><button type="button" class="secondary sm" style="padding:2px 8px;font-size:11px;" onclick="openQuickProveedorFromCompra()">+ Nuevo Proveedor</button></div><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar proveedor..." oninput="filterComboSelect(this, 'proveedor')" /><select id="cmp-prov-sel">${buildProveedorOptions(cmp.IDProveedor, cmp.NombreDelProveedor)}</select></div>
           </div>
           <div class="grid-2">
             <div><label>No. DTE *</label><input id="cmp-dte" value="${escapeAttr(cmp.DTENo || "")}" required placeholder="Número de DTE obligatorio" /></div>

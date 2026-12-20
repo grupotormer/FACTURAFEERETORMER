@@ -747,7 +747,13 @@
     }
 
     function getStoreUrl() {
-      return (empresaInfo.storeUrl || DEFAULT_STORE_URL).trim();
+      return (empresaInfo.storeUrl || DEFAULT_STORE_URL).trim().replace(/\/+$/, "");
+    }
+
+    function getPreventaDteUrl(txId) {
+      const base = getStoreUrl();
+      const id = String(txId || "").trim();
+      return id ? `${base}/?dte=${encodeURIComponent(id)}` : base;
     }
 
     function getQrImageUrl(url = getStoreUrl()) {
@@ -2314,8 +2320,9 @@
 
     function buildPreventaEmailHtml(target) {
       const storeUrl = getStoreUrl();
+      const dteUrl = getPreventaDteUrl(target.IDTransacion);
       const logoUrl = getPublicAssetUrl(getRepoLogoSrc());
-      const qrUrl = getQrImageUrl(storeUrl);
+      const qrUrl = getQrImageUrl(dteUrl);
       const cliObj = db.clientes.find(c => String(c.IDCliente) === String(target.IDCliente)) || {};
       const cliNit = cliObj.NIT || target.IDCliente || "";
       const cliDir = target.Direccion || cliObj.Direccion || "N/A";
@@ -2423,7 +2430,7 @@
             </table>
 
             <div style="margin-top:20px;padding-top:12px;border-top:1px solid #e2e8f0;text-align:center;font-size:12px;color:#475569;">
-              <p style="margin:0 0 6px;">Visita nuestra tienda en línea: <a href="${escapeAttr(storeUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:none;">${escapeHtml(storeUrl)}</a></p>
+              <p style="margin:0 0 6px;">Consulta tu DTE o visita nuestra tienda en línea: <a href="${escapeAttr(dteUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:none;">${escapeHtml(dteUrl)}</a></p>
               <p style="margin:6px 0 0;font-weight:700;color:#0f172a;">Saludos, Ferre Tormer, un miembro de Grupo Tormer.</p>
             </div>
           </div>
@@ -2437,6 +2444,7 @@
       const cliEmail = String(cliObj?.Email || "").trim();
       if (!cliEmail) return;
       const storeUrl = getStoreUrl();
+      const dteUrl = getPreventaDteUrl(target.IDTransacion);
       const detailLines = (target.items || []).map(it =>
         `- ${it.TextoBreve || it.ARTICULO}: ${it.CANTIDAD} ${it.UNMED || "PZA"} x $${Number(it.PRECIO || 0).toFixed(2)} = $${(Number(it.CANTIDAD || 0) * Number(it.PRECIO || 0)).toFixed(2)}`
       ).join("\n");
@@ -2448,7 +2456,7 @@
         `Forma de pago: ${target.FormaDePago || "Efectivo"}\n\n` +
         `Detalle:\n${detailLines}\n\n` +
         `Total: $${Number(target.total || 0).toFixed(2)}\n\n` +
-        `Visita nuestra página web: ${storeUrl}\n\n` +
+        `Consulta tu DTE aquí: ${dteUrl}\n\n` +
         `Saludos, Ferre Tormer, un miembro de Grupo Tormer.`;
       sendAutomatedEmail({
         fromEmail: apiConfig.emailFromPreventas || empresaInfo.correo || "",
@@ -3129,7 +3137,7 @@
           <div class="ticket-hr"></div>
           <div class="ticket-center" style="font-weight:700;margin-top:5px;">${escapeHtml(empresaInfo.pie1 || "¡GRACIAS POR SU PREFERENCIA!")}</div>
           <div class="ticket-center ticket-footer-note" style="font-size:9px;color:#374151;margin-top:2px;">${escapeHtml(empresaInfo.pie2 || "")}</div>
-          <img class="ticket-qr" src="${escapeAttr(getQrImageUrl(getStoreUrl()))}" alt="QR Tienda" onerror="this.classList.add('hidden')" />
+          <img class="ticket-qr" src="${escapeAttr(getQrImageUrl(getPreventaDteUrl(pv.IDTransacion)))}" alt="QR Consultar DTE" onerror="this.classList.add('hidden')" />
           <div class="ticket-center" style="font-size:10px;font-weight:700;margin-bottom:4px;">${escapeHtml(getStoreUrl().replace(/^https?:\/\//, ""))}</div>
           <div class="ticket-feed-end" aria-hidden="true">&nbsp;</div>
         </div>

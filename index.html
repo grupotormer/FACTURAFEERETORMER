@@ -2238,15 +2238,15 @@
       await sleep(1000);
     }
   };
-  // 1. Cliente (desplegar selector y pegar/seleccionar por ID / NIT)
+  // 1. Cliente (pegar ID/NIT primero y luego seleccionar la coincidencia)
   if (data.cliente?.nit) {
     const cliBox = Array.from(document.querySelectorAll(".dx-selectbox, [role='combobox'], select")).find(el => /CLIENTES|9999/i.test(el.innerText || el.value || ""));
     if (cliBox) {
       cliBox.click();
-      await sleep(1000);
+      await sleep(500);
       const cliInp = cliBox.querySelector("input");
-      if (cliInp) setVal(cliInp, data.cliente.nit);
-      const opt = Array.from(document.querySelectorAll(".dx-item, [role='option'], option")).find(o => (o.innerText || "").includes(data.cliente.nit));
+      if (cliInp) { setVal(cliInp, data.cliente.nit); await sleep(1000); }
+      const opt = Array.from(document.querySelectorAll(".dx-list-item, .dx-item, [role='option'], option")).find(o => (o.innerText || "").includes(data.cliente.nit));
       if (opt) opt.click();
       await sleep(1000);
     }
@@ -2281,6 +2281,10 @@
   if (saveBtn) {
     saveBtn.click();
     await sleep(4000);
+    // Cerrar popup del archivo imprimible si aparece antes de copiar el Código de Generación
+    const closePrintBtn = document.querySelector('.dx-popup-title .dx-closebutton, .modal .btn-close, .modal .close, [aria-label="Close"]')
+      || Array.from(document.querySelectorAll('button')).find(b => /^(cerrar|close|×|✕)$/i.test((b.innerText || "").trim()));
+    if (closePrintBtn) { closePrintBtn.click(); await sleep(1000); }
   }
   window.__tormerGuardarDTE = async (codigoGeneracion) => {
     const cg = String(codigoGeneracion || "").trim();

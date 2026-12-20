@@ -930,15 +930,20 @@
           appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "PermisosModulos", "Find", [])
             .then(rows => {
               if (!Array.isArray(rows)) return;
+              const permModIds = MODULES.filter(m => !["config_apis", "solicitudes_clave"].includes(m.id)).map(m => m.id);
               rows.forEach(r => {
                 const uid = String(r.UsuarioID || "").trim();
                 if (!uid) return;
                 if (uid === "__SYSTEM__") {
-                  systemControls.requireStockOnSale = ["si", "sí", "true", "1", "yes"].includes(String(r.ControlStock || "").trim().toLowerCase());
+                  systemControls.requireStockOnSale = isUserActive(r.ControlStock);
                   saveSystemControls();
                 } else {
-                  const mods = String(r.Modulos || "").split(",").map(s => s.trim()).filter(Boolean);
-                  customUserPerms[uid] = mods;
+                  const hasYesNoCols = permModIds.some(id => r[id] !== undefined && r[id] !== "");
+                  if (hasYesNoCols) {
+                    customUserPerms[uid] = permModIds.filter(id => isUserActive(r[id]));
+                  } else if (r.Modulos !== undefined) {
+                    customUserPerms[uid] = String(r.Modulos || "").split(",").map(s => s.trim()).filter(Boolean);
+                  }
                 }
               });
               saveCustomPerms();
@@ -5181,12 +5186,24 @@
       `;
     }
 
+    function buildPermisosRow(usuarioId, activeMods, controlStockVal = "") {
+      const permModIds = MODULES.filter(m => !["config_apis", "solicitudes_clave"].includes(m.id)).map(m => m.id);
+      const row = {
+        UsuarioID: usuarioId,
+        ControlStock: controlStockVal || "N",
+      };
+      permModIds.forEach(id => {
+        row[id] = activeMods.includes(id) ? "Y" : "N";
+      });
+      return row;
+    }
+
     function toggleRequireStockOnSale(enabled) {
       if (!canCurrentUserManageUsers()) return;
       systemControls.requireStockOnSale = Boolean(enabled);
       saveSystemControls();
       if (isLiveEnabled()) {
-        const row = { UsuarioID: "__SYSTEM__", Modulos: "", ControlStock: systemControls.requireStockOnSale ? "SI" : "NO" };
+        const row = buildPermisosRow("__SYSTEM__", [], systemControls.requireStockOnSale ? "Y" : "N");
         syncEdit("PermisosModulos", [row]).catch(() => syncAdd("PermisosModulos", [row]).catch(() => {}));
       }
       flash(enabled
@@ -5207,7 +5224,7 @@
         : baseList.filter(id => id !== modId);
       saveCustomPerms();
       if (isLiveEnabled()) {
-        const row = { UsuarioID: usuarioId, Modulos: customUserPerms[usuarioId].join(","), ControlStock: "" };
+        const row = buildPermisosRow(usuarioId, customUserPerms[usuarioId], "N");
         syncEdit("PermisosModulos", [row]).catch(() => syncAdd("PermisosModulos", [row]).catch(() => {}));
       }
       if (session && String(session.user.UsuarioID) === String(usuarioId)) {

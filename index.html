@@ -2348,12 +2348,12 @@
       return 0;
     }
 
-    function openPreventaModal(editIdx = null) {
+    function openPreventaModal(editIdx = null, prefillPv = null) {
       const isEdit = editIdx !== null && db.preventas[editIdx];
       const defaultCli = getDefaultCliente();
       const defaultProd = db.costos[0] || {};
 
-      const pv = isEdit ? cloneValue(db.preventas[editIdx]) : {
+      const pv = isEdit ? cloneValue(db.preventas[editIdx]) : (prefillPv ? cloneValue(prefillPv) : {
         IDTransacion: getNextPreventaId(),
         FECHA: nowSqlString(),
         IDCliente: defaultCli.IDCliente || "",
@@ -2373,7 +2373,7 @@
           IMPUESTO: IVA_RATE,
           RequiereFactura: "NO",
         }],
-      };
+      });
 
       const safeItems = (pv.items && pv.items.length) ? pv.items : [{
         ARTICULO: defaultProd.IDProducto || "",
@@ -3738,6 +3738,7 @@
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="printCotizacionById(this.dataset.id)">Imprimir</button>
                 <button type="button" class="sm" data-id="${safeId}" onclick="downloadCotizacionPdfById(this.dataset.id)">PDF</button>
                 <button type="button" class="success sm" data-id="${safeId}" onclick="sendCotizacionEmailById(this.dataset.id)">Correo</button>
+                <button type="button" class="warning sm" data-id="${safeId}" onclick="askCotizacionToPreventa(this.dataset.id)">Preventa</button>
               </div>
             </td>
           </tr>
@@ -4078,6 +4079,89 @@
         if (showMissingErr) flash(`Error al enviar correo: ${err.message}`, "err");
         return { sent: false };
       });
+    }
+
+    function askCotizacionToPreventa(cotId) {
+      const cot = db.cotizaciones.find(c => String(c.IDTransacion) === String(cotId));
+      if (!cot) return;
+      openModal(`
+        <h3>Generar Preventa desde Cotización</h3>
+        <p style="font-size:13.5px;color:var(--muted);">
+          Cotización: <strong>${escapeHtml(cot.IDTransacion)}</strong> — ${escapeHtml(cot.NombreDelCliente || "")}
+        </p>
+        <p style="font-size:13.5px;">¿Deseas modificar los productos o datos antes de generar la Preventa?</p>
+        <div class="row" style="justify-content:flex-end;gap:10px;margin-top:16px;">
+          <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
+          <button type="button" class="secondary" onclick="openPreventaFromCotizacion('${escapeAttr(cot.IDTransacion)}')">Sí, modificar antes</button>
+          <button type="button" class="success" onclick="createPreventaFromCotizacionDirect('${escapeAttr(cot.IDTransacion)}')">No, generar directo</button>
+        </div>
+      `);
+    }
+
+    function buildPrefillPreventaFromCotizacion(cot) {
+      return {
+        IDTransacion: getNextPreventaId(),
+        FECHA: nowSqlString(),
+        IDCliente: cot.IDcliente || cot.IDCliente || getDefaultCliente().IDCliente || "",
+        NombreDelCliente: cot.NombreDelCliente || "",
+        Telefono: cot.Telefono || "",
+        Email: cot.Email || "",
+        Direccion: cot.Direccion || "",
+        FormaDePago: cot.FormaDePago || "Efectivo",
+        Sucursal: cot.Sucursal || session?.user?.Sucursal || "Principal",
+        Estado: "Completado",
+        Notas: `Cotización: ${cot.IDTransacion}`,
+        items: (cot.items || []).map(it => ({
+          ARTICULO: it.ARTICULO,
+          TextoBreve: it.TextoBreve,
+          CANTIDAD: Number(it.CANTIDAD || 1),
+          PRECIO: Number(it.PRECIO || 0),
+          UNMED: it.UNMED || "PZA",
+          IMPUESTO: Number(it.IMPUESTO ?? IVA_RATE),
+          RequiereFactura: "NO",
+        })),
+      };
+    }
+
+    function openPreventaFromCotizacion(cotId) {
+      const cot = db.cotizaciones.find(c => String(c.IDTransacion) === String(cotId));
+      if (!cot) return;
+      closeModal();
+      openPreventaModal(null, buildPrefillPreventaFromCotizacion(cot));
+    }
+
+    async function createPreventaFromCotizacionDirect(cotId) {
+      const cot = db.cotizaciones.find(c => String(c.IDTransacion) === String(cotId));
+      if (!cot) return;
+      closeModal();
+      const prefill = buildPrefillPreventaFromCotizacion(cot);
+      const items = prefill.items.map((it, idx) => ({
+        ...it,
+        IDDETALLE: `${prefill.IDTransacion}-D${Date.now().toString(36).slice(-4)}${idx + 1}`,
+        _isNew: true,
+      }));
+      const total = items.reduce((acc, it) => acc + it.CANTIDAD * it.PRECIO, 0);
+      const iva = total - (total / (1 + IVA_RATE));
+      const pvRecord = {
+        ...prefill,
+        UsuarioID: session?.user?.UsuarioID || "",
+        UsuarioNombre: session?.user?.UsuarioNombre || "",
+        subtotal: total,
+        PrecioSinIva: total - iva,
+        Iva: iva,
+        total,
+        items: items.map(({ _isNew, ...rest }) => rest),
+        _syncStatus: isLiveEnabled() ? "syncing" : "synced",
+        _syncError: "",
+        _headerSynced: false,
+      };
+      db.preventas.unshift(pvRecord);
+      saveDb();
+      if (isLiveEnabled()) {
+        await syncPreventaToAppSheet(pvRecord, items, false);
+      }
+      await sendPreventaOrderEmail(pvRecord);
+      flash(`Preventa ${pvRecord.IDTransacion} generada desde cotización ${cot.IDTransacion} y correo enviado.`);
     }
 
     async function downloadCotizacionPdfById(cotId) {

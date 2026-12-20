@@ -1974,7 +1974,75 @@
         await syncEdit("Orders", [{ IDPedidos: ord.ID, Estado: newEstado }]).catch(() => {});
       }
       await sendPedidoWebEmail(ord, newEstado, true);
+      if (newEstado === "Completado") {
+        await createPreventaFromPedidoWeb(ord);
+      }
       flash(`Pedido web ${ord.ID} actualizado a "${newEstado}".`);
+    }
+
+    async function createPreventaFromPedidoWeb(ord) {
+      if (!ord || !ord.ID) return;
+      const alreadyExists = db.preventas.some(p => String(p.Notas || "").includes(ord.ID));
+      if (alreadyExists) return;
+
+      const txId = getNextPreventaId();
+      const fecha = nowSqlString();
+      const cliMatch =
+        db.clientes.find(c => String(c.NIT || c.IDCliente || "").trim() === String(ord.Identificacion || "").trim() && String(ord.Identificacion || "").trim() !== "") ||
+        db.clientes.find(c => String(c.NombreCliente || "").trim().toLowerCase() === String(ord.Nombre || ord.NombreDelCliente || "").trim().toLowerCase()) ||
+        getDefaultCliente();
+
+      const rawItems = Array.isArray(ord.items) ? ord.items : [];
+      const items = rawItems.map((it, idx) => {
+        const desc = String(it.TextoBreve || it.Producto || it.Nombre || "").trim();
+        const prodMatch = db.costos.find(p => String(p.TextoBreve || "").trim().toLowerCase() === desc.toLowerCase());
+        return {
+          IDDETALLE: `${txId}-D${Date.now().toString(36).slice(-4)}${idx + 1}`,
+          _isNew: true,
+          ARTICULO: prodMatch?.IDProducto || String(it.IDDETALLE || `WEB-${idx + 1}`),
+          TextoBreve: desc || prodMatch?.TextoBreve || "Producto Web",
+          CANTIDAD: Number(it.CANTIDAD || it.Cantidad || 1),
+          PRECIO: Number(it.PRECIO || it.Precio || 0),
+          UNMED: prodMatch?.UnidadMD || "PZA",
+          IMPUESTO: IVA_RATE,
+          RequiereFactura: "NO",
+        };
+      });
+
+      const subtotal = items.length
+        ? items.reduce((acc, it) => acc + it.CANTIDAD * it.PRECIO, 0)
+        : Number(ord.Total || 0);
+      const total = Number(ord.Total || subtotal);
+      const iva = total - (total / (1 + IVA_RATE));
+      const precioSinIva = total - iva;
+
+      const pvRecord = {
+        IDTransacion: txId,
+        FECHA: fecha,
+        IDCliente: cliMatch.IDCliente || "9999999999999",
+        NombreDelCliente: ord.Nombre || ord.NombreDelCliente || cliMatch.NombreCliente || "CLIENTES VARIOS",
+        Telefono: ord.Telefono || cliMatch.Telefono || "",
+        FormaDePago: "Efectivo",
+        Sucursal: session?.user?.Sucursal || "Principal",
+        Notas: `Pedido Web: ${ord.ID}`,
+        Estado: "Completado",
+        UsuarioID: session?.user?.UsuarioID || "",
+        UsuarioNombre: session?.user?.UsuarioNombre || "",
+        subtotal: total,
+        PrecioSinIva: precioSinIva,
+        Iva: iva,
+        total,
+        items: items.map(({ _isNew, ...rest }) => rest),
+        _syncStatus: isLiveEnabled() ? "syncing" : "synced",
+        _syncError: "",
+        _headerSynced: false,
+      };
+
+      db.preventas.unshift(pvRecord);
+      saveDb();
+      if (isLiveEnabled()) {
+        await syncPreventaToAppSheet(pvRecord, items, false);
+      }
     }
 
     async function sendPedidoWebEmail(ord, estadoLabel, showErr = false) {

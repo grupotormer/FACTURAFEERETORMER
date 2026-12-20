@@ -3439,7 +3439,9 @@
             <td>
               <div class="row">
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openCotizacionModal(this.dataset.id)">Editar</button>
-                <button type="button" class="sm" data-id="${safeId}" onclick="downloadCotizacionPdfById(this.dataset.id)">Descargar PDF</button>
+                <button type="button" class="secondary sm" data-id="${safeId}" onclick="printCotizacionById(this.dataset.id)">Imprimir</button>
+                <button type="button" class="sm" data-id="${safeId}" onclick="downloadCotizacionPdfById(this.dataset.id)">PDF</button>
+                <button type="button" class="success sm" data-id="${safeId}" onclick="sendCotizacionEmailById(this.dataset.id)">Correo</button>
               </div>
             </td>
           </tr>
@@ -3704,9 +3706,76 @@
       renderCurrentView();
       if (editIdx === null) {
         await downloadCotizacionPdfById(cotRecord.IDTransacion);
+        sendCotizacionEmail(cotRecord);
       }
-      if (syncErr) flash(`Cotización guardada localmente; error al sincronizar con AppSheet: ${syncErr}`, "err");
-      else if (editIdx !== null) flash(`Cotización ${cotRecord.IDTransacion} actualizada en AppSheet.`);
+      if (syncErr) flash(`Cotización guardada localmente; error al sincronizar: ${syncErr}`, "err");
+      else if (editIdx !== null) flash(`Cotización ${cotRecord.IDTransacion} actualizada.`);
+    }
+
+    function printCotizacionById(cotId) {
+      const cot = db.cotizaciones.find(c => String(c.IDTransacion) === String(cotId));
+      if (!cot) return;
+      const zone = document.getElementById("instant-print-zone");
+      if (!zone) return;
+      const html = buildPreventaEmailHtml({
+        ...cot,
+        IDCliente: cot.IDcliente || cot.IDCliente || "",
+        FormaDePago: cot.FormaDePago || "Efectivo",
+        Estado: "Cotización",
+      }).replace(`Preventa: ${escapeHtml(cot.IDTransacion)}`, `Cotización: ${escapeHtml(cot.IDTransacion)}`);
+      zone.innerHTML = html;
+      if (typeof window.print === "function") window.print();
+    }
+
+    async function sendCotizacionEmailById(cotId) {
+      const cot = db.cotizaciones.find(c => String(c.IDTransacion) === String(cotId));
+      if (!cot) return;
+      const res = await sendCotizacionEmail(cot, true);
+      if (res?.sent) flash(`Cotización ${cot.IDTransacion} enviada por correo.`);
+    }
+
+    async function sendCotizacionEmail(cot, showMissingErr = false) {
+      if (!cot || !apiConfig.emailWebhookUrl) {
+        if (showMissingErr) flash("El servicio de correo automático aún no está configurado.", "err");
+        return { sent: false };
+      }
+      const cliObj = db.clientes.find(c => String(c.IDCliente) === String(cot.IDcliente || cot.IDCliente));
+      const toEmail = String(cot.Email || cliObj?.Email || "").trim();
+      if (!toEmail) {
+        if (showMissingErr) flash("El cliente de esta cotización no tiene correo registrado.", "err");
+        return { sent: false };
+      }
+      const storeUrl = getStoreUrl();
+      const htmlBody = buildPreventaEmailHtml({
+        ...cot,
+        IDCliente: cot.IDcliente || cot.IDCliente || "",
+        FormaDePago: cot.FormaDePago || "Efectivo",
+        Estado: "Cotización",
+      }).replace(`Preventa: ${escapeHtml(cot.IDTransacion)}`, `Cotización: ${escapeHtml(cot.IDTransacion)}`);
+      const detailLines = (cot.items || []).map(it =>
+        `- ${it.TextoBreve || it.ARTICULO}: ${it.CANTIDAD} ${it.UNMED || "PZA"} x $${Number(it.PRECIO || 0).toFixed(2)} = $${(Number(it.CANTIDAD || 0) * Number(it.PRECIO || 0)).toFixed(2)}`
+      ).join("\n");
+      const textBody =
+        `Hola ${cot.NombreDelCliente},\n\n` +
+        `Aquí tienes tu cotización #${cot.IDTransacion}:\n\n` +
+        `Fecha: ${cot.FECHA}\n` +
+        `Sucursal: ${cot.Sucursal || "Principal"}\n\n` +
+        `Detalle:\n${detailLines}\n\n` +
+        `Total: $${Number(cot.total || 0).toFixed(2)}\n\n` +
+        `Visita nuestra tienda: ${storeUrl}\n\n` +
+        `Saludos, Ferre Tormer, un miembro de Grupo Tormer.`;
+
+      return sendAutomatedEmail({
+        fromEmail: apiConfig.emailFromPreventas || empresaInfo.correo || "noreply@gtormer.com",
+        toEmail,
+        subject: `Ferre Tormer Cotización — #${cot.IDTransacion}`,
+        textBody,
+        htmlBody,
+        category: "preventa",
+      }).catch(err => {
+        if (showMissingErr) flash(`Error al enviar correo: ${err.message}`, "err");
+        return { sent: false };
+      });
     }
 
     async function downloadCotizacionPdfById(cotId) {

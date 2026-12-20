@@ -2021,6 +2021,9 @@
               Total del Pedido: $${Number(ord.Total || 0).toFixed(2)}
             </div>
             <div style="margin-top:18px;padding-top:12px;border-top:1px solid #e2e8f0;text-align:center;font-size:12px;color:#475569;">
+              <div style="margin-bottom:14px;">
+                <a href="${escapeAttr(getStoreUrl() + "/?pedido=" + encodeURIComponent(ord.ID))}" style="display:inline-block;background:#1d4ed8;color:#ffffff;font-weight:700;font-size:13px;padding:10px 20px;border-radius:8px;text-decoration:none;">Rastrear mi Pedido</a>
+              </div>
               <strong>Saludos, Ferre Tormer, un miembro de Grupo Tormer.</strong><br/>
               <a href="${escapeAttr(getStoreUrl())}" style="color:#1d4ed8;text-decoration:none;">${escapeHtml(getStoreUrl())}</a>
             </div>

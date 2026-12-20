@@ -2245,7 +2245,7 @@
       cliBox.click();
       await sleep(500);
       const cliInp = cliBox.querySelector("input");
-      if (cliInp) { setVal(cliInp, data.cliente.nit); await sleep(1000); }
+      if (cliInp) { setVal(cliInp, data.cliente.nit); await sleep(4000); }
       const opt = Array.from(document.querySelectorAll(".dx-list-item, .dx-item, [role='option'], option")).find(o => (o.innerText || "").includes(data.cliente.nit));
       if (opt) opt.click();
       await sleep(1000);

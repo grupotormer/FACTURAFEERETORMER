@@ -2603,7 +2603,7 @@
             </table>
 
             <div style="margin-top:20px;padding-top:12px;border-top:1px solid #e2e8f0;text-align:center;font-size:12px;color:#475569;">
-              <p style="margin:0 0 6px;">Consulta tu DTE o visita nuestra tienda en línea: <a href="${escapeAttr(dteUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:none;">${escapeHtml(dteUrl)}</a></p>
+              <p style="margin:0 0 6px;">${target.Estado === "Cotización" ? "Visita nuestra tienda en línea:" : "Consulta tu DTE o visita nuestra tienda en línea:"} <a href="${escapeAttr(target.Estado === "Cotización" ? storeUrl : dteUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:none;">${escapeHtml(target.Estado === "Cotización" ? storeUrl : dteUrl)}</a></p>
               <p style="margin:6px 0 0;font-weight:700;color:#0f172a;">Saludos, Ferre Tormer, un miembro de Grupo Tormer.</p>
             </div>
           </div>

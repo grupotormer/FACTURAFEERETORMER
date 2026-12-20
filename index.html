@@ -2153,17 +2153,19 @@
       const notToBill = items.filter(it => String(it.RequiereFactura || "").trim().toUpperCase() !== "SI");
       const totalFacturar = toBill.reduce((acc, it) => acc + (Number(it.CANTIDAD || 0) * Number(it.PRECIO || 0)), 0);
 
-      const renderList = (arr, emptyMsg) => arr.length
+      const renderList = (arr, emptyMsg, isSi) => arr.length
         ? `<div class="table-wrap" style="max-height:170px;overflow:auto;"><table>
-            <thead><tr><th>SKU</th><th>Descripción</th><th>Cant</th><th>Precio</th><th>Subtotal</th></tr></thead>
+            <thead><tr><th>SKU</th><th>Descripción</th><th>Cant</th><th>Precio</th><th>Subtotal</th><th>Facturar</th></tr></thead>
             <tbody>${arr.map(it => {
               const sub = Number(it.CANTIDAD || 0) * Number(it.PRECIO || 0);
+              const idx = items.indexOf(it);
               return `<tr>
                 <td><strong>${escapeHtml(it.ARTICULO || "")}</strong></td>
                 <td>${escapeHtml(it.TextoBreve || it.ARTICULO || "")}</td>
                 <td>${Number(it.CANTIDAD || 0)}</td>
                 <td>$${Number(it.PRECIO || 0).toFixed(2)}</td>
                 <td>$${sub.toFixed(2)}</td>
+                <td><button type="button" class="${isSi ? "success" : "secondary"} sm" onclick="toggleAcathaItemFactura('${escapeAttr(pv.IDTransacion)}', ${idx})">${isSi ? "SI" : "NO"}</button></td>
               </tr>`;
             }).join("")}</tbody>
           </table></div>`
@@ -2177,17 +2179,30 @@
         </div>
         <div style="margin-bottom:10px;">
           <div style="font-weight:700;font-size:13px;color:#15803d;margin-bottom:4px;">✔ Materiales a Facturar (Casilla = SI) — ${toBill.length} ítem(s) | Total: $${totalFacturar.toFixed(2)}</div>
-          ${renderList(toBill, "Ningún material marcado con SI para facturar.")}
+          ${renderList(toBill, "Ningún material marcado con SI para facturar.", true)}
         </div>
         <div style="margin-bottom:12px;">
           <div style="font-weight:700;font-size:13px;color:#64748b;margin-bottom:4px;">✖ Materiales que NO se facturan (Casilla = NO) — ${notToBill.length} ítem(s)</div>
-          ${renderList(notToBill, "Todos los materiales están marcados para facturar.")}
+          ${renderList(notToBill, "Todos los materiales están marcados para facturar.", false)}
         </div>
         <div class="row" style="justify-content:flex-end;gap:10px;">
           <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
           <button type="button" class="success" ${toBill.length ? "" : "disabled"} onclick="copyAcathaMigrationPayload('${escapeAttr(pv.IDTransacion)}')">Copiar para Acatha</button>
         </div>
       `);
+    }
+
+    function toggleAcathaItemFactura(txId, itemIdx) {
+      const pv = db.preventas.find(p => String(p.IDTransacion) === String(txId));
+      if (!pv || !Array.isArray(pv.items) || !pv.items[itemIdx]) return;
+      const cur = String(pv.items[itemIdx].RequiereFactura || "NO").trim().toUpperCase();
+      const next = cur === "SI" ? "NO" : "SI";
+      pv.items[itemIdx].RequiereFactura = next;
+      saveDb();
+      if (isLiveEnabled() && pv.items[itemIdx].IDDETALLE) {
+        syncEdit("DETALLE_PREVENTA", [{ IDDETALLE: pv.items[itemIdx].IDDETALLE, RequiereFactura: next }]).catch(() => {});
+      }
+      openAcathaMigrationModal(txId);
     }
 
     async function copyAcathaMigrationPayload(txId) {
@@ -2286,8 +2301,12 @@
   window.__tormerGuardarDTE = async (codigoGeneracion) => {
     const cg = String(codigoGeneracion || "").trim();
     if (!cg) { console.error("Pasa el Código de Generación"); return; }
-    const rows = ${JSON.stringify(toBill.filter(it => it.IDDETALLE).map(it => ({ IDDETALLE: it.IDDETALLE })))};
-    const editRows = rows.map(r => ({ ...r, NumeroDeFactura: cg }));
+    const rowsSi = ${JSON.stringify(toBill.filter(it => it.IDDETALLE).map(it => ({ IDDETALLE: it.IDDETALLE })))};
+    const rowsNo = ${JSON.stringify((pv.items || []).filter(it => it.IDDETALLE && String(it.RequiereFactura || "").trim().toUpperCase() !== "SI").map(it => ({ IDDETALLE: it.IDDETALLE })))};
+    const editRows = [
+      ...rowsSi.map(r => ({ ...r, NumeroDeFactura: cg })),
+      ...rowsNo.map(r => ({ ...r, NumeroDeFactura: "N/A" }))
+    ];
     const res = await fetch("${DEFAULT_PROXY_URL}/api/appsheet", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

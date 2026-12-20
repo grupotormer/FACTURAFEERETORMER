@@ -2228,10 +2228,9 @@
   const setCell = async (tr, colIdx, val) => {
     const td = tr?.querySelectorAll("td")[colIdx];
     if (!td) return;
-    td.click();
     td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
     await sleep(300);
-    const inp = td.querySelector("input") || document.activeElement;
+    const inp = td.querySelector("input.form-control, input") || document.activeElement;
     if (inp && inp.tagName === "INPUT") {
       setVal(inp, val);
       inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));
@@ -2240,19 +2239,20 @@
   };
   // 1. Cliente (pegar ID/NIT primero y luego seleccionar la coincidencia)
   if (data.cliente?.nit) {
-    const cliBox = Array.from(document.querySelectorAll(".dx-selectbox, [role='combobox'], select")).find(el => /CLIENTES|9999/i.test(el.innerText || el.value || ""));
+    const cliBox = Array.from(document.querySelectorAll("div.labeledContainer")).find(el => /Nombre \/ Razón Social del cliente/i.test(el.innerText || ""))?.querySelector(".dx-selectbox")
+      || Array.from(document.querySelectorAll(".dx-selectbox")).find(el => /CLIENTES|9999/i.test(el.innerText || ""));
     if (cliBox) {
+      const cliInp = cliBox.querySelector("input.dx-texteditor-input");
       cliBox.click();
       await sleep(500);
-      const cliInp = cliBox.querySelector("input");
       if (cliInp) { setVal(cliInp, data.cliente.nit); await sleep(4000); }
-      const opt = Array.from(document.querySelectorAll(".dx-list-item, .dx-item, [role='option'], option")).find(o => (o.innerText || "").includes(data.cliente.nit));
+      const opt = Array.from(document.querySelectorAll("div.dx-item.dx-list-item[role='option']")).find(o => (o.innerText || "").includes(data.cliente.nit));
       if (opt) opt.click();
       await sleep(1000);
     }
   }
-  // 2. Detalle: primero todos los SKUs, luego todas las Cantidades, luego todos los Precios (Unit. IVA)
-  const getDetailRows = () => Array.from(document.querySelectorAll(".dx-datagrid-rowsview tr.dx-data-row")).filter(r => r.querySelectorAll("td").length >= 9);
+  // 2. Detalle (table.data-grid tbody tr): primero SKUs, luego Cantidades, luego Precios (Unit. IVA)
+  const getDetailRows = () => Array.from(document.querySelectorAll("table.data-grid tbody tr")).filter(r => r.querySelectorAll("td").length >= 9);
   for (let i = 0; i < data.items.length; i++) {
     const tr = getDetailRows()[i];
     if (!tr) break;
@@ -2269,19 +2269,19 @@
     await setCell(tr, 8, String(data.items[i].precio));
   }
   // 3. #Num. Orden (solo el ID, sin #)
-  const ordenLbl = Array.from(document.querySelectorAll("label, div, span, p")).find(el => /^#?num\.?\s*orden$/i.test((el.innerText || "").trim()));
-  const numOrden = ordenLbl?.parentElement?.querySelector("input") || ordenLbl?.parentElement?.parentElement?.querySelector("input") || Array.from(document.querySelectorAll("input")).find(i => /orden/i.test((i.placeholder || i.name || i.id || "")));
+  const ordenBox = Array.from(document.querySelectorAll("div.labeledContainer")).find(el => /#Num\. Orden/i.test(el.innerText || ""));
+  const numOrden = ordenBox?.querySelector("input.dx-texteditor-input") || Array.from(document.querySelectorAll("input")).find(i => /orden/i.test((i.placeholder || i.name || i.id || "")));
   if (numOrden) { numOrden.click(); setVal(numOrden, data.preventaId); await sleep(1000); }
   // 4. Guardar y esperar 4 segundos a que valide con Hacienda (MH)
-  const saveBtn = document.querySelector('#Guardar, [id*="Guardar"], [title*="Guardar"], [aria-label*="Guardar"]')
-    || Array.from(document.querySelectorAll('button, a, [role="button"]')).find(b => /guardar|save/i.test((b.innerText || b.title || b.id || "").trim()) && !b.disabled);
+  const saveBtn = document.querySelector("button#Guardar");
   if (saveBtn) {
     saveBtn.click();
     await sleep(4000);
-    // Cerrar popup del archivo imprimible si aparece antes de copiar el Código de Generación
-    const closePrintBtn = document.querySelector('.dx-popup-title .dx-closebutton, .modal .btn-close, .modal .close, [aria-label="Close"]')
-      || Array.from(document.querySelectorAll('button')).find(b => /^(cerrar|close|×|✕)$/i.test((b.innerText || "").trim()));
-    if (closePrintBtn) { closePrintBtn.click(); await sleep(1000); }
+    // Cerrar popup imprimible (.pdf-visualizer-modal) con Escape
+    if (document.querySelector(".pdf-visualizer-modal")) {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true }));
+      await sleep(1000);
+    }
   }
   window.__tormerGuardarDTE = async (codigoGeneracion) => {
     const cg = String(codigoGeneracion || "").trim();
@@ -2295,7 +2295,11 @@
     });
     console.log("DTE guardado en AppSheet:", res.status, cg);
   };
-  const uuidMatch = (document.body.innerText || "").match(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/i);
+  const codGenEl = Array.from(document.querySelectorAll("div.labeledContainer")).find(el => /Cod\. Generación/i.test(el.innerText || ""))?.querySelector("#labelCodGeneracion")
+    || document.querySelector("#labelCodGeneracion");
+  const codGenVal = (codGenEl?.innerText || "").trim();
+  const uuidMatch = codGenVal.match(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/i)
+    || (document.body.innerText || "").match(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/i);
   if (uuidMatch) {
     console.log("Código de Generación detectado:", uuidMatch[0]);
     await window.__tormerGuardarDTE(uuidMatch[0]);

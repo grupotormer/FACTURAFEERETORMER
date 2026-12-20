@@ -3040,15 +3040,14 @@
       const errEl = document.getElementById("pv-form-err");
       errEl.textContent = "";
 
-      const txId = editIdx !== null
+      let txId = editIdx !== null
         ? String(db.preventas[editIdx]?.IDTransacion || document.getElementById("pv-id").value).trim()
         : (document.getElementById("pv-id").value.trim() || getNextPreventaId());
       const cliSel = document.getElementById("pv-cliente-sel");
       if (!txId) { errEl.textContent = "El IDTransacion es obligatorio."; return; }
       if (!cliSel.value) { errEl.textContent = "Selecciona un cliente válido."; return; }
       if (editIdx === null && db.preventas.some(p => String(p.IDTransacion) === txId)) {
-        errEl.textContent = `Ya existe una preventa con el ID ${txId}.`;
-        return;
+        txId = getNextPreventaId();
       }
 
       const items = Array.from(document.querySelectorAll("#pv-lines .line-row")).map((row, idx) => {
@@ -4331,13 +4330,12 @@
       const errEl = document.getElementById("cot-form-err");
       errEl.textContent = "";
 
-      const cotId = document.getElementById("cot-id").value.trim();
+      let cotId = document.getElementById("cot-id").value.trim();
       const sel = document.getElementById("cot-cliente-sel");
       if (!cotId) { errEl.textContent = "El IDTransacion es obligatorio."; return; }
       if (!sel.value) { errEl.textContent = "Selecciona un cliente válido."; return; }
       if (editIdx === null && db.cotizaciones.some(c => String(c.IDTransacion) === cotId)) {
-        errEl.textContent = `Ya existe una cotización con ID ${cotId}.`;
-        return;
+        cotId = getNextCotizacionId();
       }
 
       const cli = db.clientes.find(c => String(c.IDCliente) === String(sel.value)) || {};
@@ -5374,15 +5372,14 @@
       const errEl = document.getElementById("cmp-form-err");
       errEl.textContent = "";
 
-      const cmpId = document.getElementById("cmp-id").value.trim();
+      let cmpId = document.getElementById("cmp-id").value.trim();
       const provSel = document.getElementById("cmp-prov-sel");
       const dteNo = document.getElementById("cmp-dte").value.trim();
       if (!cmpId) { errEl.textContent = "IDCompra es obligatorio."; return; }
       if (!provSel.value) { errEl.textContent = "Selecciona un proveedor válido."; return; }
       if (!dteNo) { errEl.textContent = "El No. DTE es obligatorio."; return; }
       if (editIdx === null && db.compras.some(c => String(c.IDCompra) === cmpId)) {
-        errEl.textContent = `Ya existe una compra con ID ${cmpId}.`;
-        return;
+        cmpId = getNextCompraId();
       }
 
       const provOpt = provSel.options[provSel.selectedIndex];

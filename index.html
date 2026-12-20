@@ -1071,6 +1071,7 @@
                   UNMED: d.UNMED || "PZA",
                   IMPUESTO: parseFloat(d.IMPUESTO) || IVA_RATE,
                   RequiereFactura: d.RequiereFactura || "NO",
+                  NumeroDeFactura: d.NumeroDeFactura || "",
                 });
               });
             }
@@ -2141,6 +2142,11 @@
     function openAcathaMigrationModal(txId) {
       const pv = db.preventas.find(p => String(p.IDTransacion) === String(txId));
       if (!pv) return;
+      const hasDte = Boolean(String(pv.NumeroDeFactura || "").trim() || (pv.items || []).some(it => String(it.NumeroDeFactura || "").trim()));
+      if (hasDte) {
+        flash(`La preventa ${pv.IDTransacion} ya tiene un Código de Generación (DTE) registrado.`, "err");
+        return;
+      }
       const cliObj = db.clientes.find(c => String(c.IDCliente) === String(pv.IDCliente)) || {};
       const items = Array.isArray(pv.items) ? pv.items : [];
       const toBill = items.filter(it => String(it.RequiereFactura || "").trim().toUpperCase() === "SI");
@@ -2262,6 +2268,7 @@
               : "");
         const canEdit = estado !== "Anulado";
         const canCancel = estado !== "Anulado" && estado !== "Anulación Pendiente";
+        const hasDte = Boolean(String(pv.NumeroDeFactura || "").trim() || (pv.items || []).some(it => String(it.NumeroDeFactura || "").trim()));
         const safeId = escapeAttr(pv.IDTransacion);
         return `
           <tr>
@@ -2275,7 +2282,7 @@
               <div class="row">
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openOrderDetailModal('preventa', this.dataset.id)">Detalle</button>
                 <button type="button" class="secondary sm" data-id="${safeId}" onclick="openTicketModalById(this.dataset.id)">Ticket</button>
-                ${estado !== "Anulado" && (session?.permissions || []).includes("FacturarDTE") ? `<button type="button" class="success sm" data-id="${safeId}" onclick="openAcathaMigrationModal(this.dataset.id)">Generar DTE</button>` : ""}
+                ${estado !== "Anulado" && (session?.permissions || []).includes("FacturarDTE") ? `<button type="button" class="success sm" data-id="${safeId}" ${hasDte ? 'disabled title="DTE ya generado"' : ''} onclick="openAcathaMigrationModal(this.dataset.id)">${hasDte ? 'DTE ✓' : 'Generar DTE'}</button>` : ""}
                 ${pv._syncStatus === "error" ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="retryPreventaSyncById(this.dataset.id)">↻ Reintentar</button>` : ""}
                 ${canCancel ? `<button type="button" class="warning sm" data-id="${safeId}" onclick="openAnularTicketModalById(this.dataset.id)">Anular</button>` : ""}
               </div>
@@ -5821,7 +5828,7 @@
         : "Control de stock desactivado para todos los usuarios.");
     }
 
-    function toggleUserModulePerm(usuarioId, modId, enabled) {
+    async function toggleUserModulePerm(usuarioId, modId, enabled) {
       if (!canCurrentUserManageUsers()) return;
       if (["config_apis", "solicitudes_clave"].includes(modId)) return;
       const userObj = db.usuarios.find(u => String(u.UsuarioID) === String(usuarioId));
@@ -5833,15 +5840,27 @@
         ? Array.from(new Set([...baseList, modId]))
         : baseList.filter(id => id !== modId);
       saveCustomPerms();
-      if (isLiveEnabled()) {
-        const row = buildPermisosRow(usuarioId, customUserPerms[usuarioId], systemControls.requireStockOnSale ? "Y" : "N");
-        syncEdit("PermisosModulos", [row]).catch(() => syncAdd("PermisosModulos", [row]).catch(() => {}));
-      }
       if (session && String(session.user.UsuarioID) === String(usuarioId)) {
         session.permissions = getUserPermissions(session.user);
         renderSidebar();
       }
-      flash(`Permiso "${modId}" para ${usuarioId}: ${enabled ? "ON" : "OFF"}.`);
+      renderCurrentView();
+      if (isLiveEnabled()) {
+        const row = buildPermisosRow(usuarioId, customUserPerms[usuarioId], systemControls.requireStockOnSale ? "Y" : "N");
+        try {
+          await syncEdit("PermisosModulos", [row]);
+          flash(`Permiso "${modId}" para ${usuarioId}: ${enabled ? "ON" : "OFF"} (sincronizado).`);
+        } catch (err1) {
+          try {
+            await syncAdd("PermisosModulos", [row]);
+            flash(`Permiso "${modId}" para ${usuarioId}: ${enabled ? "ON" : "OFF"} (sincronizado).`);
+          } catch (err2) {
+            flash(`Permiso guardado localmente, pero error en AppSheet PermisosModulos: ${err2?.message || err1?.message || "Error"}`, "err");
+          }
+        }
+      } else {
+        flash(`Permiso "${modId}" para ${usuarioId}: ${enabled ? "ON" : "OFF"}.`);
+      }
     }
 
     function renderConfigApisView(container) {

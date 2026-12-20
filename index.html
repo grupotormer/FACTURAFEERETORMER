@@ -3533,7 +3533,8 @@
           <div id="cot-form-err" class="err"></div>
           <div class="row" style="justify-content:flex-end;margin-top:14px;">
             <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
-            <button type="submit">${isEdit ? "Guardar cambios" : "Guardar y Descargar PDF"}</button>
+            <button type="submit" class="secondary" onclick="window._cotPostAction='print'">${isEdit ? "Guardar e Imprimir" : "Guardar e Imprimir"}</button>
+            <button type="submit" onclick="window._cotPostAction='download'">${isEdit ? "Guardar y Descargar" : "Guardar y Descargar"}</button>
           </div>
         </form>
       `);
@@ -3669,6 +3670,7 @@
         IDTransacion: cotRecord.IDTransacion, FECHA: cotRecord.FECHA, IDcliente: cotRecord.IDcliente,
         NombreDelCliente: cotRecord.NombreDelCliente, Telefono: cotRecord.Telefono, Email: cotRecord.Email,
         NIT: cotRecord.NIT, Direccion: cotRecord.Direccion, Sucursal: cotRecord.Sucursal,
+        ActividadEconomica: cotRecord.ActividadEconomica || "Venta al por menor",
         UsuarioID: cotRecord.UsuarioID, UsuarioNombre: cotRecord.UsuarioNombre,
         subtotal: cotRecord.subtotal, total: cotRecord.total,
       };
@@ -3702,12 +3704,16 @@
         syncErr = err.message;
       }
 
+      const postAction = window._cotPostAction || "download";
+      window._cotPostAction = "";
       closeModal();
       renderCurrentView();
-      if (editIdx === null) {
+      if (postAction === "print") {
+        printCotizacionById(cotRecord.IDTransacion);
+      } else {
         await downloadCotizacionPdfById(cotRecord.IDTransacion);
-        sendCotizacionEmail(cotRecord);
       }
+      sendCotizacionEmail(cotRecord);
       if (syncErr) flash(`Cotización guardada localmente; error al sincronizar: ${syncErr}`, "err");
       else if (editIdx !== null) flash(`Cotización ${cotRecord.IDTransacion} actualizada.`);
     }

@@ -2357,16 +2357,15 @@
   const setCell = async (tr, colIdx, val) => {
     const td = tr?.querySelectorAll("td")[colIdx];
     if (!td) return;
-    td.click();
-    td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
-    await sleep(400);
-    let inp = td.querySelector("input.form-control, input");
-    if (!inp) {
-      td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
-      await sleep(400);
-      inp = td.querySelector("input.form-control, input");
+    if (document.activeElement && document.activeElement.tagName === "INPUT") {
+      document.activeElement.blur();
+      await sleep(150);
     }
-    if (inp && inp.tagName === "INPUT") {
+    td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+    await sleep(350);
+    const inp = td.querySelector("input.form-control, input")
+      || (document.activeElement && document.activeElement.tagName === "INPUT" ? document.activeElement : null);
+    if (inp) {
       setVal(inp, val);
       inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));
       await sleep(colIdx === 2 ? 2000 : 1000);

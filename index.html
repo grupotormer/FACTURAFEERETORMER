@@ -2357,9 +2357,15 @@
   const setCell = async (tr, colIdx, val) => {
     const td = tr?.querySelectorAll("td")[colIdx];
     if (!td) return;
+    td.click();
     td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
-    await sleep(300);
-    const inp = td.querySelector("input.form-control, input") || document.activeElement;
+    await sleep(400);
+    let inp = td.querySelector("input.form-control, input");
+    if (!inp) {
+      td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+      await sleep(400);
+      inp = td.querySelector("input.form-control, input");
+    }
     if (inp && inp.tagName === "INPUT") {
       setVal(inp, val);
       inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));

@@ -6204,8 +6204,6 @@
         Cuenta: sampleCosto.Cuenta || "GR",
         UnidadMD: "UNIDAD",
         CantidadInicial: 0,
-        Ingresos: 0,
-        Salidas: 0,
         PrecioRecomendado: Number((Math.abs(Number(m.PRECIO || 0)) * 1.25).toFixed(2)),
       }));
       newRows.forEach(r => db.costos.push(r));

@@ -6134,6 +6134,8 @@
         return null;
       };
 
+      const baseFtMatch = String(getNextProductId() || "FT-000001").match(/FT-(\d+)/i);
+      const baseFtNum = baseFtMatch ? Number(baseFtMatch[1]) : 1;
       const matched = [];
       const missing = [];
       rawItems.forEach((it, idx) => {
@@ -6146,7 +6148,8 @@
         if (found) {
           matched.push({ SKU: found.IDProducto, TEXTO: found.TextoBreve || desc, CANTIDAD: cant, PRECIO: precio || Number(found.CostoDeCompra || 0), CATEGORIA: "compra" });
         } else {
-          missing.push({ SKU: code || `NEW-${Date.now().toString().slice(-4)}-${idx + 1}`, TEXTO: desc, CANTIDAD: cant, PRECIO: precio, CATEGORIA: "compra" });
+          const nextSku = `FT-${String(baseFtNum + missing.length).padStart(6, "0")}`;
+          missing.push({ SKU: nextSku, TEXTO: desc, CANTIDAD: cant, PRECIO: precio, CATEGORIA: "compra" });
         }
       });
 

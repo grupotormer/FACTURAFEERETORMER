@@ -6047,15 +6047,26 @@
       if (data.resumen?.ivaPerci != null && document.getElementById("cmp-iva-percibido")) document.getElementById("cmp-iva-percibido").value = Number(data.resumen.ivaPerci || 0).toFixed(2);
       if (data.resumen?.ivaRete != null && document.getElementById("cmp-retenciones")) document.getElementById("cmp-retenciones").value = Number(data.resumen.ivaRete || 0).toFixed(2);
 
-      const provNit = String(data.emisor?.nit || data.emisor?.nrc || data.nit || data.NIT || "").trim();
-      const provName = String(data.emisor?.nombre || data.emisor?.nombreComercial || data.proveedor || data.NombreDelProveedor || "").trim();
+      const provNit = String(data.emisor?.nit || data.nit || data.NIT || "").replace(/[-\s]/g, "").trim();
+      const provNrc = String(data.emisor?.nrc || data.nrc || data.NRC || "").replace(/[-\s]/g, "").trim();
+      const provName = String(data.emisor?.nombre || data.proveedor || data.NombreDelProveedor || "").trim();
+      const provComercial = String(data.emisor?.nombreComercial || "").trim();
       const provSel = document.getElementById("cmp-prov-sel");
-      if (provSel && (provNit || provName)) {
-        const matchProv = (db.proveedores || []).find(p =>
-          (provNit && (String(p.NIT || "").includes(provNit) || String(p.NRC || "").includes(provNit))) ||
-          (provName && String(p.NombreProveedor || "").toLowerCase().includes(provName.toLowerCase()))
-        );
-        if (matchProv) provSel.value = matchProv.IDProveedro;
+      if (provSel && (provNit || provNrc || provName || provComercial)) {
+        const matchProv = (db.proveedores || []).find(p => {
+          const pNit = String(p.NIT || "").replace(/[-\s]/g, "").trim();
+          const pNrc = String(p.NRC || "").replace(/[-\s]/g, "").trim();
+          const pNom = String(p.NombreProveedor || "").toLowerCase();
+          if (provNit && pNit && (pNit === provNit || pNit.includes(provNit) || provNit.includes(pNit))) return true;
+          if (provNrc && pNrc && (pNrc === provNrc || pNrc.includes(provNrc) || provNrc.includes(pNrc))) return true;
+          if (provName && pNom && (pNom.includes(provName.toLowerCase()) || provName.toLowerCase().includes(pNom))) return true;
+          if (provComercial && pNom && (pNom.includes(provComercial.toLowerCase()) || provComercial.toLowerCase().includes(pNom))) return true;
+          return false;
+        });
+        if (matchProv) {
+          provSel.value = matchProv.IDProveedro;
+          provSel.dispatchEvent(new Event("change", { bubbles: true }));
+        }
       }
 
       const rawItems = Array.isArray(data.cuerpoDocumento) ? data.cuerpoDocumento
@@ -6349,8 +6360,35 @@
       document.getElementById("cmp-sum-tot").textContent = `$${total.toFixed(2)}`;
     }
 
+    function setSavingOverlay(show, text = "Registrando, por favor espera...") {
+      let el = document.getElementById("saving-overlay");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "saving-overlay";
+        el.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(2px);z-index:99999;display:flex;align-items:center;justify-content:center;";
+        el.innerHTML = `<div style="background:#ffffff;padding:22px 28px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;align-items:center;gap:14px;font-weight:600;color:#0f172a;font-size:14px;">
+          <div style="width:24px;height:24px;border:3px solid #cbd5e1;border-top-color:#1e3a8a;border-radius:50%;animation:spin .8s linear infinite;"></div>
+          <span id="saving-overlay-text"></span>
+        </div>`;
+        if (!document.getElementById("saving-overlay-style")) {
+          const st = document.createElement("style");
+          st.id = "saving-overlay-style";
+          st.textContent = "@keyframes spin{to{transform:rotate(360deg);}}";
+          document.head.appendChild(st);
+        }
+        document.body.appendChild(el);
+      }
+      const txtEl = document.getElementById("saving-overlay-text");
+      if (txtEl) txtEl.textContent = text;
+      el.style.display = show ? "flex" : "none";
+    }
+
     async function saveCompra(e, editIdx = null) {
       e.preventDefault();
+      if (window.__savingCompraLock) return;
+      window.__savingCompraLock = true;
+      setSavingOverlay(true, "Registrando compra, por favor espera...");
+      try {
       const errEl = document.getElementById("cmp-form-err");
       errEl.textContent = "";
 
@@ -6461,6 +6499,10 @@
       renderCurrentView();
       if (syncErr) flash(`Compra guardada localmente; error AppSheet: ${syncErr}`, "err");
       else flash(editIdx !== null ? `Compra ${cmp.IDCompra} actualizada en AppSheet.` : `Compra ${cmp.IDCompra} registrada.`);
+      } finally {
+        window.__savingCompraLock = false;
+        setSavingOverlay(false);
+      }
     }
 
     function renderClientesView(container) {

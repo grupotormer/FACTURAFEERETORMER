@@ -6008,6 +6008,117 @@
       };
     }
 
+    let pendingCompraAiState = null;
+
+    function parseCompraJsonWithAI() {
+      const raw = (document.getElementById("cmp-ai-json")?.value || "").trim();
+      if (!raw) { flash("Pega un JSON válido para analizar.", "err"); return; }
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch (e) {
+        flash("El texto ingresado no es un JSON válido.", "err");
+        return;
+      }
+
+      // Soporta DTE El Salvador (emisor, identificacion, cuerpoDocumento) o JSON genérico
+      const dteNo = data.identificacion?.codigoGeneracion || data.identificacion?.numeroControl || data.dte || data.DTENo || data.numeroFactura || "";
+      const fechaRaw = data.identificacion?.fecEmi || data.fecha || data.Fecha || "";
+      if (dteNo && document.getElementById("cmp-dte")) document.getElementById("cmp-dte").value = String(dteNo);
+      if (fechaRaw && document.getElementById("cmp-fecha")) document.getElementById("cmp-fecha").value = String(fechaRaw).slice(0, 10);
+
+      const provNit = String(data.emisor?.nit || data.emisor?.nrc || data.nit || data.NIT || "").trim();
+      const provName = String(data.emisor?.nombre || data.emisor?.nombreComercial || data.proveedor || data.NombreDelProveedor || "").trim();
+      const provSel = document.getElementById("cmp-prov-sel");
+      if (provSel && (provNit || provName)) {
+        const matchProv = (db.proveedores || []).find(p =>
+          (provNit && (String(p.NIT || "").includes(provNit) || String(p.NRC || "").includes(provNit))) ||
+          (provName && String(p.NombreProveedor || "").toLowerCase().includes(provName.toLowerCase()))
+        );
+        if (matchProv) provSel.value = matchProv.IDProveedro;
+      }
+
+      const rawItems = Array.isArray(data.cuerpoDocumento) ? data.cuerpoDocumento
+        : (Array.isArray(data.items) ? data.items : (Array.isArray(data.productos) ? data.productos : []));
+      if (!rawItems.length) { flash("No se encontraron productos/ítems en el JSON.", "err"); return; }
+
+      const matched = [];
+      const missing = [];
+      rawItems.forEach((it, idx) => {
+        const code = String(it.codigo || it.sku || it.SKU || it.IDProducto || "").trim();
+        const desc = String(it.descripcion || it.TextoBreve || it.nombre || it.TEXTO || `Producto ${idx + 1}`).trim();
+        const cant = Number(it.cantidad ?? it.CANTIDAD ?? 1) || 1;
+        const precio = Number(it.precioUni ?? it.precio ?? it.PRECIO ?? it.costo ?? 0) || 0;
+
+        const found = (db.costos || []).find(c =>
+          (code && String(c.IDProducto || "").trim().toUpperCase() === code.toUpperCase()) ||
+          String(c.TextoBreve || "").trim().toLowerCase() === desc.toLowerCase()
+        );
+        if (found) {
+          matched.push({ SKU: found.IDProducto, TEXTO: found.TextoBreve || desc, CANTIDAD: cant, PRECIO: precio || Number(found.CostoDeCompra || 0), CATEGORIA: "compra" });
+        } else {
+          missing.push({ SKU: code || `NEW-${Date.now().toString().slice(-4)}-${idx + 1}`, TEXTO: desc, CANTIDAD: cant, PRECIO: precio, CATEGORIA: "compra" });
+        }
+      });
+
+      if (missing.length) {
+        pendingCompraAiState = { matched, missing };
+        const box = document.getElementById("cmp-ai-approval");
+        box.classList.remove("hidden");
+        box.innerHTML = `
+          <div style="font-weight:700;color:#92400e;margin-bottom:6px;">⚠ Se encontraron ${missing.length} producto(s) que no existen en Costos:</div>
+          <ul style="margin:0 0 8px 18px;padding:0;">
+            ${missing.map(m => `<li><strong>${escapeHtml(m.SKU)}</strong> — ${escapeHtml(m.TEXTO)} (Cant: ${m.CANTIDAD}, Costo: $${m.PRECIO.toFixed(2)})</li>`).join("")}
+          </ul>
+          <div class="row" style="gap:8px;flex-wrap:wrap;">
+            <button type="button" class="success sm" onclick="approveAndCreateMissingCompraProducts()">Aprobar y Crear Productos + Cargar</button>
+            ${matched.length ? `<button type="button" class="secondary sm" onclick="applyCompraAiItems(pendingCompraAiState.matched)">Cargar solo encontrados (${matched.length})</button>` : ""}
+            <button type="button" class="secondary sm" onclick="document.getElementById('cmp-ai-approval').classList.add('hidden')">Cancelar</button>
+          </div>
+        `;
+        return;
+      }
+
+      applyCompraAiItems(matched);
+    }
+
+    async function approveAndCreateMissingCompraProducts() {
+      if (!pendingCompraAiState) return;
+      const { matched, missing } = pendingCompraAiState;
+      const newRows = missing.map(m => ({
+        IDProducto: m.SKU,
+        TextoBreve: m.TEXTO,
+        CostoDeCompra: Number(m.PRECIO || 0),
+        PrecioVenta: Number((m.PRECIO * 1.25).toFixed(2)),
+      }));
+      newRows.forEach(r => db.costos.push(r));
+      saveDb();
+      if (isLiveEnabled()) {
+        await syncAdd("Costos", newRows).catch(() => {});
+      }
+      applyCompraAiItems([...matched, ...missing]);
+      flash(`${newRows.length} producto(s) creado(s) en Costos y compra cargada.`);
+    }
+
+    function applyCompraAiItems(items) {
+      const wrap = document.getElementById("cmp-lines");
+      if (!wrap) return;
+      wrap.innerHTML = items.map(it => `
+        <div class="line-row" data-det-id="">
+          <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="cmp-prod" onchange="onCompraProdChange(this)">${buildProductoOptions(it.SKU || "", it.TEXTO, it.PRECIO)}</select></div>
+          <div><label>Descripción</label><input class="cmp-desc" value="${escapeAttr(it.TEXTO || "")}" placeholder="Descripción" /></div>
+          <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cmp-cant" value="${Number(it.CANTIDAD || 1)}" oninput="recalcCompraModal()" /></div>
+          <div><label>Costo Unitario</label><input type="number" step="0.01" min="0" required class="cmp-precio" value="${Number(it.PRECIO || 0).toFixed(2)}" oninput="recalcCompraModal()" /></div>
+          <div><label>Categoría</label><select class="cmp-cat"><option value="compra" selected>compra</option><option value="gasto">gasto</option></select></div>
+          <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'cmp-lines', recalcCompraModal)">✕</button></div>
+        </div>
+      `).join("");
+      document.getElementById("cmp-ai-approval")?.classList.add("hidden");
+      document.getElementById("cmp-ai-box")?.classList.add("hidden");
+      recalcCompraModal();
+      flash(`Compra cargada con ${items.length} línea(s). Revisa y guarda.`);
+    }
+
     function openCompraModal(editId = null) {
       const editIdx = editId ? db.compras.findIndex(c => String(c.IDCompra) === String(editId)) : -1;
       const isEdit = editIdx >= 0;
@@ -6036,7 +6147,19 @@
       `).join("");
 
       openModal(`
-        <h3>${isEdit ? `Editar Compra: ${escapeHtml(cmp.IDCompra)}` : "Nuevo Registro de Compra"}</h3>
+        <div class="row between" style="align-items:center;margin-bottom:8px;">
+          <h3 style="margin:0;">${isEdit ? `Editar Compra: ${escapeHtml(cmp.IDCompra)}` : "Nuevo Registro de Compra"}</h3>
+          <button type="button" class="secondary sm" onclick="document.getElementById('cmp-ai-box').classList.toggle('hidden')">🤖 Importar JSON (AI)</button>
+        </div>
+        <div id="cmp-ai-box" class="card hidden" style="background:#f8fafc;border:1px solid #cbd5e1;padding:12px;margin-bottom:12px;">
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px;">Asistente AI — Cargar Compra desde JSON</div>
+          <textarea id="cmp-ai-json" rows="4" style="width:100%;font-family:monospace;font-size:12px;margin-bottom:8px;" placeholder='Pega aquí el JSON de la compra (DTE o JSON con proveedor, dte, items)...'></textarea>
+          <div class="row" style="justify-content:flex-end;gap:8px;">
+            <button type="button" class="secondary sm" onclick="document.getElementById('cmp-ai-box').classList.add('hidden')">Cerrar</button>
+            <button type="button" class="success sm" onclick="parseCompraJsonWithAI()">Analizar y Cargar</button>
+          </div>
+          <div id="cmp-ai-approval" class="hidden" style="margin-top:10px;padding:10px;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;font-size:12.5px;"></div>
+        </div>
         <form onsubmit="saveCompra(event, ${isEdit ? editIdx : "null"})">
           <div class="grid-3">
             <div><label>IDCompra (Correlativo automático)</label><input id="cmp-id" value="${escapeAttr(cmp.IDCompra)}" readonly required /></div>

@@ -6194,16 +6194,17 @@
     async function approveAndCreateMissingCompraProducts() {
       if (!pendingCompraAiState) return;
       const { matched, missing } = pendingCompraAiState;
+      const sampleCosto = (db.costos || []).find(c => c && c.CentroDeCostos) || {};
       const newRows = missing.map(m => ({
         IDProducto: m.SKU,
         TextoBreve: m.TEXTO,
         Categoria: "General",
-        Marca: "Genérica",
+        Marca: "Genérico",
+        CentroDeCostos: sampleCosto.CentroDeCostos || "SVFTTC0101",
+        Cuenta: sampleCosto.Cuenta || "GR",
         UnidadMD: "UNIDAD",
-        CostoDeCompra: Math.abs(Number(m.PRECIO || 0)),
+        CantidadInicial: 0,
         PrecioRecomendado: Number((Math.abs(Number(m.PRECIO || 0)) * 1.25).toFixed(2)),
-        Ingresos: 0,
-        Salidas: 0,
       }));
       newRows.forEach(r => db.costos.push(r));
       saveDb();

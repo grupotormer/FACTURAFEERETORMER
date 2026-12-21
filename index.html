@@ -2363,8 +2363,12 @@
     }
     td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
     await sleep(350);
-    const inp = td.querySelector("input.form-control, input")
-      || (document.activeElement && document.activeElement.tagName === "INPUT" ? document.activeElement : null);
+    let inp = td.querySelector("input.form-control, input");
+    if (!inp) {
+      td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+      await sleep(350);
+      inp = td.querySelector("input.form-control, input");
+    }
     if (inp) {
       setVal(inp, val);
       inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));

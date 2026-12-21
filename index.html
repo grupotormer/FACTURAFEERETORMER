@@ -6054,9 +6054,12 @@
       const provSel = document.getElementById("cmp-prov-sel");
       if (provSel && (provNit || provNrc || provName || provComercial)) {
         const matchProv = (db.proveedores || []).find(p => {
+          const pId = String(p.IDProveedro || "").replace(/[-\s]/g, "").trim();
           const pNit = String(p.NIT || "").replace(/[-\s]/g, "").trim();
           const pNrc = String(p.NRC || "").replace(/[-\s]/g, "").trim();
           const pNom = String(p.NombreProveedor || "").toLowerCase();
+          if (provNit && pId && (pId === provNit || pId.includes(provNit) || provNit.includes(pId))) return true;
+          if (provNrc && pId && (pId === provNrc || pId.includes(provNrc) || provNrc.includes(pId))) return true;
           if (provNit && pNit && (pNit === provNit || pNit.includes(provNit) || provNit.includes(pNit))) return true;
           if (provNrc && pNrc && (pNrc === provNrc || pNrc.includes(provNrc) || provNrc.includes(pNrc))) return true;
           if (provName && pNom && (pNom.includes(provName.toLowerCase()) || provName.toLowerCase().includes(pNom))) return true;

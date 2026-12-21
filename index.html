@@ -2504,20 +2504,20 @@
       const clientStats = new Map();
 
       const DEPTOS_SV = [
-        { id: "ahuachapan", name: "Ahuachapán", x: 35, y: 82 },
-        { id: "santa_ana", name: "Santa Ana", x: 80, y: 52 },
-        { id: "sonsonate", name: "Sonsonate", x: 75, y: 112 },
-        { id: "chalatenango", name: "Chalatenango", x: 165, y: 42 },
-        { id: "la_libertad", name: "La Libertad", x: 135, y: 118 },
-        { id: "san_salvador", name: "San Salvador", x: 175, y: 102 },
-        { id: "cuscatlan", name: "Cuscatlán", x: 205, y: 92 },
-        { id: "la_paz", name: "La Paz", x: 205, y: 138 },
-        { id: "cabanas", name: "Cabañas", x: 245, y: 78 },
-        { id: "san_vicente", name: "San Vicente", x: 245, y: 122 },
-        { id: "usulutan", name: "Usulután", x: 295, y: 145 },
-        { id: "san_miguel", name: "San Miguel", x: 345, y: 115 },
-        { id: "morazan", name: "Morazán", x: 375, y: 78 },
-        { id: "la_union", name: "La Unión", x: 420, y: 125 },
+        { id: "ahuachapan", name: "Ahuachapán", lx: 58, ly: 92, d: "M24,84 L55,66 L82,78 L86,105 L60,118 L30,108 Z" },
+        { id: "santa_ana", name: "Santa Ana", lx: 108, ly: 66, d: "M55,66 L98,32 L138,38 L146,66 L124,86 L86,105 L82,78 Z" },
+        { id: "sonsonate", name: "Sonsonate", lx: 92, ly: 118, d: "M60,118 L86,105 L124,86 L120,130 L82,134 Z" },
+        { id: "chalatenango", name: "Chalatenango", lx: 192, ly: 56, d: "M138,38 L188,26 L236,44 L244,74 L196,80 L146,66 Z" },
+        { id: "la_libertad", name: "La Libertad", lx: 146, ly: 118, d: "M124,86 L146,66 L170,84 L172,138 L120,130 Z" },
+        { id: "san_salvador", name: "San Salvador", lx: 185, ly: 106, d: "M170,84 L196,80 L204,116 L186,136 L172,138 Z" },
+        { id: "cuscatlan", name: "Cuscatlán", lx: 215, ly: 96, d: "M196,80 L232,76 L234,112 L204,116 Z" },
+        { id: "la_paz", name: "La Paz", lx: 215, ly: 134, d: "M186,136 L204,116 L234,112 L244,148 L196,148 Z" },
+        { id: "cabanas", name: "Cabañas", lx: 262, ly: 84, d: "M232,76 L244,74 L292,70 L292,102 L234,102 Z" },
+        { id: "san_vicente", name: "San Vicente", lx: 262, ly: 122, d: "M234,102 L292,102 L286,148 L244,148 L234,112 Z" },
+        { id: "usulutan", name: "Usulután", lx: 312, ly: 138, d: "M286,148 L292,102 L338,110 L346,158 L296,158 Z" },
+        { id: "san_miguel", name: "San Miguel", lx: 356, ly: 112, d: "M338,110 L344,72 L386,78 L382,148 L346,158 Z" },
+        { id: "morazan", name: "Morazán", lx: 392, ly: 84, d: "M366,58 L412,58 L418,104 L386,104 L386,78 Z" },
+        { id: "la_union", name: "La Unión", lx: 432, ly: 122, d: "M412,58 L448,88 L452,146 L402,158 L382,148 L386,104 L418,104 Z" },
       ];
       const normTxt = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
       const deptoStats = new Map(DEPTOS_SV.map(d => [d.name, { total: 0, count: 0 }]));
@@ -2769,13 +2769,17 @@
             </div>
           </div>
           <div style="display:grid;grid-template-columns:minmax(280px,1.2fr) 1fr;gap:16px;align-items:center;">
-            <svg viewBox="0 0 470 190" style="width:100%;max-height:250px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
-              <path d="M18,75 L75,35 L165,22 L245,55 L345,52 L445,95 L435,155 L335,165 L220,155 L125,140 L45,120 Z" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2" />
+            <svg viewBox="0 0 475 185" style="width:100%;max-height:260px;background:#eef3f9;border:1px solid #cbd5e1;border-radius:10px;">
               ${DEPTOS_SV.map(d => {
                 const st = deptoStats.get(d.name) || { total: 0, count: 0 };
                 const fill = deptoColor(st.total);
-                const r = st.total > 0 ? 11 + Math.round((st.total / maxDeptoTotal) * 11) : 9;
-                return `<g><circle cx="${d.x}" cy="${d.y}" r="${r}" fill="${fill}" stroke="#1e3a8a" stroke-width="1.2"><title>${escapeHtml(d.name)}: $${st.total.toFixed(2)} (${st.count})</title></circle><text x="${d.x}" y="${d.y + r + 10}" font-size="8.5" text-anchor="middle" fill="#1e293b" font-weight="${st.total > 0 ? "700" : "400"}">${escapeHtml(d.name)}</text></g>`;
+                const isDark = st.total > 0 && (st.total / maxDeptoTotal) > 0.45;
+                return `<g>
+                  <path d="${d.d}" fill="${fill}" stroke="#64748b" stroke-width="1.2" stroke-linejoin="round" style="transition:opacity .2s;cursor:pointer;">
+                    <title>${escapeHtml(d.name)}: $${st.total.toFixed(2)} (${st.count} venta(s))</title>
+                  </path>
+                  <text x="${d.lx}" y="${d.ly}" font-size="7.2" text-anchor="middle" fill="${isDark ? "#ffffff" : "#1e293b"}" font-weight="${st.total > 0 ? "700" : "500"}" style="pointer-events:none;">${escapeHtml(d.name)}</text>
+                </g>`;
               }).join("")}
             </svg>
             <div class="table-wrap" style="max-height:240px;overflow:auto;">

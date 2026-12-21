@@ -425,6 +425,7 @@
     const FALLBACK_LOGOS = ["./Logoferre.png", "./LogoGrupo.png", "./logoferre.jpg"];
 
     const MODULES = [
+      { id: "dashboard", label: "Dashboard" },
       { id: "preventas", label: "Preventas" },
       { id: "pedidos_web", label: "Pedidos Web" },
       { id: "cotizaciones", label: "Cotizaciones" },
@@ -447,7 +448,7 @@
     const DEFAULT_ROLE_PERMS = {
       Admin: MODULES.map(m => m.id),
       Gerente: MODULES.filter(m => !["config_apis", "solicitudes_clave"].includes(m.id)).map(m => m.id),
-      Administrativo: ["preventas", "pedidos_web", "cotizaciones", "costos", "stock", "compras", "clientes", "proveedores", "caja", "planilla"],
+      Administrativo: ["dashboard", "preventas", "pedidos_web", "cotizaciones", "costos", "stock", "compras", "clientes", "proveedores", "caja", "planilla"],
       Contabilidad: ["compras", "clientes", "proveedores", "caja", "planilla"],
       Facturador: ["preventas", "pedidos_web", "cotizaciones", "costos", "stock", "clientes"],
     };
@@ -1854,7 +1855,11 @@
       const canExport = ["admin", "gerente", "administrativo"].includes(String(session?.perfil || "").toLowerCase());
       const syncBtnHtml = `<button type="button" class="secondary" onclick="openHelpTicketModal()">? Ayuda</button> <button type="button" class="secondary" onclick="openColumnLayoutModal()">⚙ Columnas</button> ${canExport ? `<button type="button" class="secondary" onclick="openExportReportModal()">⬇ Exportar</button> ` : ""}`;
 
-      if (activeModule === "preventas") {
+      if (activeModule === "dashboard") {
+        subEl.textContent = "Resumen ejecutivo, márgenes, ventas web vs local y mapa de ventas";
+        actEl.innerHTML = syncBtnHtml;
+        renderDashboardView(contentEl);
+      } else if (activeModule === "preventas") {
         subEl.textContent = "";
         actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openPreventaModal()">+ Nueva Preventa</button>`;
         renderPreventasView(contentEl);
@@ -2443,6 +2448,8 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     };
     let preventaDateFilter = localTodayIso();
+    let preventaDateFrom = localTodayIso();
+    let preventaDateTo = localTodayIso();
 
     function setPreventaQuickFilter(val) {
       preventaQuickFilter = val || "all";
@@ -2451,6 +2458,12 @@
 
     function setPreventaDateFilter(val) {
       preventaDateFilter = val || "";
+      renderCurrentView();
+    }
+
+    function setPreventaDateRange(fromVal, toVal) {
+      preventaDateFrom = fromVal || "";
+      preventaDateTo = toVal || "";
       renderCurrentView();
     }
 
@@ -2463,11 +2476,222 @@
       return s.includes(`${Number(m)}/${Number(d)}/${y}`) || s.includes(`${m}/${d}/${y}`);
     }
 
+    function renderDashboardView(container) {
+      const perfil = String(session?.perfil || "").toLowerCase();
+      if (!["admin", "gerente", "administrativo"].includes(perfil)) {
+        container.innerHTML = `<div class="card err">Solo Gerente, Administrativo y Admin pueden ver el Dashboard.</div>`;
+        return;
+      }
+      const todayIso = localTodayIso();
+      const curYear = todayIso.slice(0, 4);
+      const curMonth = todayIso.slice(0, 7);
+
+      const validSales = (db.preventas || []).filter(p => String(p.Estado || "").toLowerCase() !== "anulado");
+      const webOrderIds = new Set((db.pedidosWeb || []).map(w => String(w.IDPedido || w.id || w.ID || "").trim().toUpperCase()).filter(Boolean));
+      const costMap = new Map();
+      (db.costos || []).forEach(c => {
+        const sku = String(c.ARTICULO || c.Codigo || c.SKU || "").trim().toUpperCase();
+        const costo = Number(c.Costo ?? c.COSTO ?? c.PrecioCompra ?? 0) || 0;
+        if (sku) costMap.set(sku, costo);
+      });
+      const cliMap = new Map((db.clientes || []).map(c => [String(c.IDCliente || ""), c]));
+
+      let monthTotal = 0, monthCount = 0, yearTotal = 0, yearCount = 0;
+      let webTotal = 0, webCount = 0, localTotal = 0, localCount = 0;
+      const skuStats = new Map();
+      const skuMarginMonth = new Map();
+      const sellerStats = new Map();
+      const clientStats = new Map();
+
+      const DEPTOS_SV = [
+        { id: "ahuachapan", name: "Ahuachapán", x: 35, y: 82 },
+        { id: "santa_ana", name: "Santa Ana", x: 80, y: 52 },
+        { id: "sonsonate", name: "Sonsonate", x: 75, y: 112 },
+        { id: "chalatenango", name: "Chalatenango", x: 165, y: 42 },
+        { id: "la_libertad", name: "La Libertad", x: 135, y: 118 },
+        { id: "san_salvador", name: "San Salvador", x: 175, y: 102 },
+        { id: "cuscatlan", name: "Cuscatlán", x: 205, y: 92 },
+        { id: "la_paz", name: "La Paz", x: 205, y: 138 },
+        { id: "cabanas", name: "Cabañas", x: 245, y: 78 },
+        { id: "san_vicente", name: "San Vicente", x: 245, y: 122 },
+        { id: "usulutan", name: "Usulután", x: 295, y: 145 },
+        { id: "san_miguel", name: "San Miguel", x: 345, y: 115 },
+        { id: "morazan", name: "Morazán", x: 375, y: 78 },
+        { id: "la_union", name: "La Unión", x: 420, y: 125 },
+      ];
+      const normTxt = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const deptoStats = new Map(DEPTOS_SV.map(d => [d.name, { total: 0, count: 0 }]));
+
+      validSales.forEach(pv => {
+        const dIso = parseRowIsoDate(pv.FECHA);
+        const tot = Number(pv.total ?? pv.subtotal ?? 0) || 0;
+        const isMonth = dIso && dIso.startsWith(curMonth);
+        const isYear = dIso && dIso.startsWith(curYear);
+        if (isMonth) { monthTotal += tot; monthCount++; }
+        if (isYear) { yearTotal += tot; yearCount++; }
+
+        // Rastreo Web vs Local por ID de pedido web (FT-...)
+        const refBlob = `${pv.PedidoWebID || ""} ${pv.Referencia || ""} ${pv.Observaciones || ""} ${pv.IDTransacion || ""}`.toUpperCase();
+        const hasFtMatch = /\bFT-[A-Z0-9]+\b/.test(refBlob) || Array.from(webOrderIds).some(id => id && refBlob.includes(id));
+        if (hasFtMatch) { webTotal += tot; webCount++; } else { localTotal += tot; localCount++; }
+
+        const seller = String(pv.UsuarioNombre || pv.UsuarioID || "Sin asignar").trim();
+        const sObj = sellerStats.get(seller) || { name: seller, total: 0, count: 0 };
+        sObj.total += tot; sObj.count++;
+        sellerStats.set(seller, sObj);
+
+        const cliName = String(pv.NombreDelCliente || "CLIENTES VARIOS").trim();
+        const cObj = clientStats.get(cliName) || { name: cliName, total: 0, count: 0 };
+        cObj.total += tot; cObj.count++;
+        clientStats.set(cliName, cObj);
+
+        const cli = cliMap.get(String(pv.IDCliente || "")) || {};
+        const addr = normTxt(`${cli.Departamento || ""} ${cli.Direccion || ""} ${pv.Direccion || ""}`);
+        const matchedDepto = DEPTOS_SV.find(d => addr.includes(normTxt(d.name)));
+        if (matchedDepto) {
+          const ds = deptoStats.get(matchedDepto.name);
+          ds.total += tot; ds.count++;
+        }
+
+        (pv.items || []).forEach(it => {
+          const sku = String(it.ARTICULO || "").trim().toUpperCase();
+          if (!sku) return;
+          const qty = Number(it.CANTIDAD || 0) || 0;
+          const price = Number(it.PRECIO || 0) || 0;
+          const sub = qty * price;
+          const sk = skuStats.get(sku) || { sku, desc: it.TextoBreve || sku, qty: 0, total: 0 };
+          sk.qty += qty; sk.total += sub;
+          skuStats.set(sku, sk);
+
+          if (isMonth) {
+            const unitCost = costMap.get(sku) || 0;
+            const margin = (price - unitCost) * qty;
+            const mg = skuMarginMonth.get(sku) || { sku, desc: it.TextoBreve || sku, margin: 0, sales: 0 };
+            mg.margin += margin; mg.sales += sub;
+            skuMarginMonth.set(sku, mg);
+          }
+        });
+      });
+
+      const anulByUser = new Map();
+      (db.solicitudesAnulacion || []).forEach(s => {
+        const u = String(s.solicitadoPor || "Desconocido").trim();
+        anulByUser.set(u, (anulByUser.get(u) || 0) + 1);
+      });
+      const topAnul = Array.from(anulByUser.entries()).sort((a, b) => b[1] - a[1]);
+
+      const topSkus = Array.from(skuStats.values()).sort((a, b) => b.total - a.total).slice(0, 8);
+      const topMargins = Array.from(skuMarginMonth.values()).sort((a, b) => b.margin - a.margin).slice(0, 5);
+      const topSellers = Array.from(sellerStats.values()).sort((a, b) => b.total - a.total).slice(0, 6);
+      const topClients = Array.from(clientStats.values()).sort((a, b) => b.total - a.total).slice(0, 6);
+
+      const monthGrav = monthTotal / 1.13, monthIva = monthTotal - monthGrav;
+      const yearGrav = yearTotal / 1.13, yearIva = yearTotal - yearGrav;
+      const maxDeptoTotal = Math.max(1, ...Array.from(deptoStats.values()).map(d => d.total));
+      const webPct = (webTotal + localTotal) > 0 ? ((webTotal / (webTotal + localTotal)) * 100).toFixed(1) : "0.0";
+
+      container.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px;">
+          <div class="card" style="margin:0;">
+            <div style="font-size:12px;color:var(--muted);">Ventas del Mes (${curMonth})</div>
+            <div style="font-size:24px;font-weight:700;color:#1e3a5f;">$${monthTotal.toFixed(2)}</div>
+            <div style="font-size:12px;color:#475569;">${monthCount} preventa(s) | IVA: $${monthIva.toFixed(2)}</div>
+          </div>
+          <div class="card" style="margin:0;">
+            <div style="font-size:12px;color:var(--muted);">Ventas del Año (${curYear})</div>
+            <div style="font-size:24px;font-weight:700;color:#0f766e;">$${yearTotal.toFixed(2)}</div>
+            <div style="font-size:12px;color:#475569;">${yearCount} preventa(s) | IVA: $${yearIva.toFixed(2)}</div>
+          </div>
+          <div class="card" style="margin:0;">
+            <div style="font-size:12px;color:var(--muted);">Resumen IVA (Mes / Año)</div>
+            <div style="font-size:14px;font-weight:700;">Mes: Gravado $${monthGrav.toFixed(2)} | IVA $${monthIva.toFixed(2)}</div>
+            <div style="font-size:12px;color:#475569;margin-top:4px;">Año: Gravado $${yearGrav.toFixed(2)} | IVA $${yearIva.toFixed(2)}</div>
+          </div>
+          <div class="card" style="margin:0;">
+            <div style="font-size:12px;color:var(--muted);">Ventas Web vs Local</div>
+            <div style="font-size:14px;font-weight:700;">Web: $${webTotal.toFixed(2)} (${webCount}) | Local: $${localTotal.toFixed(2)} (${localCount})</div>
+            <div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:8px;">
+              <div style="height:100%;width:${webPct}%;background:#2563eb;"></div>
+            </div>
+            <div style="font-size:11px;color:#64748b;margin-top:4px;">Participación Web: ${webPct}%</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px;">
+          <div class="card" style="margin:0;">
+            <h3 style="margin-top:0;">SKU con Mayor Margen en el Mes (${curMonth})</h3>
+            ${topMargins.length ? `<table><thead><tr><th>SKU</th><th>Descripción</th><th>Margen ($)</th></tr></thead><tbody>
+              ${topMargins.map(m => `<tr><td><strong>${escapeHtml(m.sku)}</strong></td><td>${escapeHtml(m.desc)}</td><td style="color:#15803d;font-weight:700;">$${m.margin.toFixed(2)}</td></tr>`).join("")}
+            </tbody></table>` : `<p style="color:var(--muted);">Sin ventas este mes.</p>`}
+          </div>
+          <div class="card" style="margin:0;">
+            <h3 style="margin-top:0;">Solicitudes de Anulación por Usuario</h3>
+            ${topAnul.length ? `<table><thead><tr><th>Usuario</th><th>Solicitudes</th></tr></thead><tbody>
+              ${topAnul.map(([u, c]) => `<tr><td><strong>${escapeHtml(u)}</strong></td><td>${c}</td></tr>`).join("")}
+            </tbody></table>` : `<p style="color:var(--muted);">Sin solicitudes de anulación.</p>`}
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px;">
+          <div class="card" style="margin:0;">
+            <h3 style="margin-top:0;">Top SKUs</h3>
+            <table><thead><tr><th>SKU</th><th>Cant.</th><th>Total</th></tr></thead><tbody>
+              ${topSkus.map(s => `<tr><td><strong>${escapeHtml(s.sku)}</strong><br/><small style="color:var(--muted);">${escapeHtml(s.desc)}</small></td><td>${s.qty}</td><td>$${s.total.toFixed(2)}</td></tr>`).join("") || `<tr><td colspan="3">Sin datos</td></tr>`}
+            </tbody></table>
+          </div>
+          <div class="card" style="margin:0;">
+            <h3 style="margin-top:0;">Top Vendedores</h3>
+            <table><thead><tr><th>Vendedor</th><th>Ventas</th><th>Total</th></tr></thead><tbody>
+              ${topSellers.map(s => `<tr><td><strong>${escapeHtml(s.name)}</strong></td><td>${s.count}</td><td>$${s.total.toFixed(2)}</td></tr>`).join("") || `<tr><td colspan="3">Sin datos</td></tr>`}
+            </tbody></table>
+          </div>
+          <div class="card" style="margin:0;">
+            <h3 style="margin-top:0;">Top Clientes</h3>
+            <table><thead><tr><th>Cliente</th><th>Compras</th><th>Total</th></tr></thead><tbody>
+              ${topClients.map(c => `<tr><td><strong>${escapeHtml(c.name)}</strong></td><td>${c.count}</td><td>$${c.total.toFixed(2)}</td></tr>`).join("") || `<tr><td colspan="3">Sin datos</td></tr>`}
+            </tbody></table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Mapa de Ventas por Departamento (El Salvador)</h3>
+          <div style="display:grid;grid-template-columns:minmax(280px,1.2fr) 1fr;gap:16px;align-items:center;">
+            <svg viewBox="0 0 470 190" style="width:100%;max-height:240px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+              <path d="M18,75 L75,35 L165,22 L245,55 L345,52 L445,95 L435,155 L335,165 L220,155 L125,140 L45,120 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2" />
+              ${DEPTOS_SV.map(d => {
+                const st = deptoStats.get(d.name) || { total: 0, count: 0 };
+                const ratio = st.total / maxDeptoTotal;
+                const r = 8 + Math.round(ratio * 14);
+                const fill = st.total > 0 ? `rgba(30, 58, 95, ${0.35 + ratio * 0.65})` : "#cbd5e1";
+                return `<g><circle cx="${d.x}" cy="${d.y}" r="${r}" fill="${fill}" stroke="#ffffff" stroke-width="1.5"><title>${escapeHtml(d.name)}: $${st.total.toFixed(2)} (${st.count})</title></circle><text x="${d.x}" y="${d.y + r + 10}" font-size="8.5" text-anchor="middle" fill="#334155">${escapeHtml(d.name)}</text></g>`;
+              }).join("")}
+            </svg>
+            <div class="table-wrap" style="max-height:240px;overflow:auto;">
+              <table><thead><tr><th>Departamento</th><th>Ventas</th><th>Total</th></tr></thead><tbody>
+                ${Array.from(deptoStats.entries()).sort((a, b) => b[1].total - a[1].total).map(([name, st]) => `<tr><td>${escapeHtml(name)}</td><td>${st.count}</td><td>$${st.total.toFixed(2)}</td></tr>`).join("")}
+              </tbody></table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderPreventasView(container) {
       const hasSearch = Boolean(String(searchFilter || "").trim());
+      const canRangeFilter = ["admin", "administrativo", "gerente"].includes(String(session?.perfil || "").toLowerCase());
       const filtered = db.preventas.filter(pv => {
         if (!matchesSearch([pv.IDTransacion, pv.NombreDelCliente, pv.FECHA, pv.Estado, pv.FormaDePago])) return false;
-        if (!hasSearch && preventaDateFilter && !matchesDateIso(pv.FECHA, preventaDateFilter)) return false;
+        if (!hasSearch) {
+          if (canRangeFilter) {
+            if (preventaDateFrom || preventaDateTo) {
+              const d = parseRowIsoDate(pv.FECHA);
+              if (preventaDateFrom && (!d || d < preventaDateFrom)) return false;
+              if (preventaDateTo && (!d || d > preventaDateTo)) return false;
+            }
+          } else if (preventaDateFilter && !matchesDateIso(pv.FECHA, preventaDateFilter)) {
+            return false;
+          }
+        }
         const est = String(pv.Estado || "Completado").toLowerCase();
         const hasDte = Boolean(String(pv.NumeroDeFactura || "").trim() || (pv.items || []).some(it => String(it.NumeroDeFactura || "").trim()));
         if (preventaQuickFilter === "sin_dte") return est !== "anulado" && !hasDte;
@@ -2516,8 +2740,16 @@
           <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
             <div style="flex:1;min-width:240px;">${renderSearchBar("Buscar preventa por ID, cliente, fecha o estado...")}</div>
             <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;">
-              <input type="date" class="sm" style="width:auto;margin:0;" value="${escapeAttr(preventaDateFilter)}" onchange="setPreventaDateFilter(this.value)" title="Filtrar por fecha" />
-              ${preventaDateFilter ? `<button type="button" class="secondary sm" onclick="setPreventaDateFilter('')">Ver todas</button>` : ""}
+              ${canRangeFilter ? `
+                <label style="font-size:12px;color:var(--muted);margin:0;">Desde</label>
+                <input type="date" class="sm" style="width:auto;margin:0;" value="${escapeAttr(preventaDateFrom)}" onchange="setPreventaDateRange(this.value, preventaDateTo)" title="Fecha desde" />
+                <label style="font-size:12px;color:var(--muted);margin:0;">Hasta</label>
+                <input type="date" class="sm" style="width:auto;margin:0;" value="${escapeAttr(preventaDateTo)}" onchange="setPreventaDateRange(preventaDateFrom, this.value)" title="Fecha hasta" />
+                ${(preventaDateFrom || preventaDateTo) ? `<button type="button" class="secondary sm" onclick="setPreventaDateRange('', '')">Ver todas</button>` : ""}
+              ` : `
+                <input type="date" class="sm" style="width:auto;margin:0;" value="${escapeAttr(preventaDateFilter)}" onchange="setPreventaDateFilter(this.value)" title="Filtrar por fecha" />
+                ${preventaDateFilter ? `<button type="button" class="secondary sm" onclick="setPreventaDateFilter('')">Ver todas</button>` : ""}
+              `}
               <select class="sm" style="width:auto;margin:0;" onchange="setPreventaQuickFilter(this.value)">
                 <option value="all" ${preventaQuickFilter === "all" ? "selected" : ""}>Filtro: Todas</option>
                 <option value="sin_dte" ${preventaQuickFilter === "sin_dte" ? "selected" : ""}>Sin DTE</option>

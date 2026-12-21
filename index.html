@@ -2281,9 +2281,19 @@
       saveDb();
       if (isLiveEnabled()) {
         try {
-          await syncEdit("PREVENTA", [{ IDTransacion: pv.IDTransacion, NumeroDeFactura: "N/A" }]);
-          const detRows = (pv.items || []).filter(it => it.IDDETALLE).map(it => ({ IDDETALLE: it.IDDETALLE, NumeroDeFactura: "N/A" }));
+          const detIds = new Set();
+          (pv.items || []).forEach(it => {
+            const id = it.IDDETALLE || it.IDDetalle;
+            if (id) detIds.add(String(id));
+          });
+          (db.preventasDetalle || []).forEach(d => {
+            if (String(d.IDPreventa || "") === String(pv.IDTransacion || "") && (d.IDDETALLE || d.IDDetalle)) {
+              detIds.add(String(d.IDDETALLE || d.IDDetalle));
+            }
+          });
+          const detRows = Array.from(detIds).map(id => ({ IDDETALLE: id, NumeroDeFactura: "N/A" }));
           if (detRows.length) await syncEdit("DETALLE_PREVENTA", detRows);
+          await syncEdit("PREVENTA", [{ IDTransacion: pv.IDTransacion, NumeroDeFactura: "N/A" }]).catch(() => {});
         } catch (err) {
           flash(`Guardado localmente con N/A, pero error al sincronizar con AppSheet: ${err?.message || "Error"}`, "err");
           closeModal();

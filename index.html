@@ -6197,7 +6197,7 @@
           <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="cmp-prod" onchange="onCompraProdChange(this)">${buildProductoOptions(it.SKU || "", it.TEXTO, it.PRECIO)}</select></div>
           <div><label>Descripción</label><input class="cmp-desc" value="${escapeAttr(it.TEXTO || "")}" placeholder="Descripción" /></div>
           <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cmp-cant" value="${Number(it.CANTIDAD || 1)}" oninput="recalcCompraModal()" /></div>
-          <div><label>Costo Unitario</label><input type="number" step="0.01" min="0" required class="cmp-precio" value="${Number(it.PRECIO || 0).toFixed(2)}" oninput="recalcCompraModal()" /></div>
+          <div><label>Costo Unitario</label><input type="number" step="0.00000001" min="0" required class="cmp-precio" value="${Number(it.PRECIO || 0).toFixed(8)}" oninput="recalcCompraModal()" /></div>
           <div><label>Categoría</label><select class="cmp-cat"><option value="compra" selected>compra</option><option value="gasto">gasto</option></select></div>
           <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'cmp-lines', recalcCompraModal)">✕</button></div>
         </div>
@@ -6229,7 +6229,7 @@
           <div><label>Producto (Costos)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar producto o código..." oninput="filterComboSelect(this, 'producto')" /><select class="cmp-prod" onchange="onCompraProdChange(this)">${buildProductoOptions(it.SKU || "", it.TEXTO, it.PRECIO)}</select></div>
           <div><label>Descripción</label><input class="cmp-desc" value="${escapeAttr(it.TEXTO || "")}" placeholder="Descripción" /></div>
           <div><label>Cantidad</label><input type="number" step="any" min="0.0001" required class="cmp-cant" value="${Number(it.CANTIDAD || 1)}" oninput="recalcCompraModal()" /></div>
-          <div><label>Costo Unitario</label><input type="number" step="0.01" min="0" required class="cmp-precio" value="${Number(it.PRECIO || 0).toFixed(2)}" oninput="recalcCompraModal()" /></div>
+          <div><label>Costo Unitario</label><input type="number" step="0.00000001" min="0" required class="cmp-precio" value="${Number(it.PRECIO || 0).toFixed(8)}" oninput="recalcCompraModal()" /></div>
           <div><label>Categoría</label><select class="cmp-cat"><option value="compra" ${it.CATEGORIA !== "gasto" ? "selected" : ""}>compra</option><option value="gasto" ${it.CATEGORIA === "gasto" ? "selected" : ""}>gasto</option></select></div>
           <div><button type="button" class="danger sm" onclick="removeLineRow(this, 'cmp-lines', recalcCompraModal)">✕</button></div>
         </div>

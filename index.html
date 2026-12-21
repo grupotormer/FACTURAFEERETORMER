@@ -6017,8 +6017,19 @@
       try {
         data = JSON.parse(raw);
       } catch (e) {
-        flash("El texto ingresado no es un JSON válido.", "err");
-        return;
+        const firstBrace = raw.indexOf("{");
+        const lastBrace = raw.lastIndexOf("}");
+        if (firstBrace >= 0 && lastBrace > firstBrace) {
+          try {
+            data = JSON.parse(raw.slice(firstBrace, lastBrace + 1));
+          } catch (e2) {
+            flash("El texto ingresado no contiene un JSON válido.", "err");
+            return;
+          }
+        } else {
+          flash("El texto ingresado no es un JSON válido.", "err");
+          return;
+        }
       }
 
       // Soporta DTE El Salvador (emisor, identificacion, cuerpoDocumento) o JSON genérico
@@ -6026,6 +6037,15 @@
       const fechaRaw = data.identificacion?.fecEmi || data.fecha || data.Fecha || "";
       if (dteNo && document.getElementById("cmp-dte")) document.getElementById("cmp-dte").value = String(dteNo);
       if (fechaRaw && document.getElementById("cmp-fecha")) document.getElementById("cmp-fecha").value = String(fechaRaw).slice(0, 10);
+
+      // Tributos especiales del resumen DTE (FOVIAL, COTRANS, IVA Percibido, Retenciones)
+      const tribs = Array.isArray(data.resumen?.tributos) ? data.resumen.tributos : [];
+      const fovialTrib = tribs.find(t => String(t.codigo || "").toUpperCase() === "D1" || /fovial/i.test(t.descripcion || ""));
+      const cotransTrib = tribs.find(t => String(t.codigo || "").toUpperCase() === "C8" || /cotrans|contras/i.test(t.descripcion || ""));
+      if (fovialTrib && document.getElementById("cmp-fovial")) document.getElementById("cmp-fovial").value = Number(fovialTrib.valor || 0).toFixed(2);
+      if (cotransTrib && document.getElementById("cmp-contras")) document.getElementById("cmp-contras").value = Number(cotransTrib.valor || 0).toFixed(2);
+      if (data.resumen?.ivaPerci != null && document.getElementById("cmp-iva-percibido")) document.getElementById("cmp-iva-percibido").value = Number(data.resumen.ivaPerci || 0).toFixed(2);
+      if (data.resumen?.ivaRete != null && document.getElementById("cmp-retenciones")) document.getElementById("cmp-retenciones").value = Number(data.resumen.ivaRete || 0).toFixed(2);
 
       const provNit = String(data.emisor?.nit || data.emisor?.nrc || data.nit || data.NIT || "").trim();
       const provName = String(data.emisor?.nombre || data.emisor?.nombreComercial || data.proveedor || data.NombreDelProveedor || "").trim();
@@ -6042,6 +6062,64 @@
         : (Array.isArray(data.items) ? data.items : (Array.isArray(data.productos) ? data.productos : []));
       if (!rawItems.length) { flash("No se encontraron productos/ítems en el JSON.", "err"); return; }
 
+      const matchedProvId = provSel?.value || "";
+      const normWords = (str) => String(str || "")
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter(w => w.length >= 2 && !["de", "la", "el", "en", "para", "con", "por", "sin", "un", "una"].includes(w));
+
+      const findSmartProduct = (code, desc) => {
+        const costos = db.costos || [];
+        // 1. Coincidencia exacta por SKU / Código
+        if (code) {
+          const byCode = costos.find(c => String(c.IDProducto || "").trim().toUpperCase() === code.toUpperCase());
+          if (byCode) return byCode;
+        }
+        // 2. Coincidencia exacta por descripción
+        const byExactDesc = costos.find(c => String(c.TextoBreve || "").trim().toLowerCase() === desc.toLowerCase());
+        if (byExactDesc) return byExactDesc;
+
+        // 3. Buscar en compras anteriores del proveedor (SKU habitual del proveedor)
+        const dWords = normWords(desc);
+        const provCompras = (db.compras || []).filter(c => !matchedProvId || String(c.IDProveedor || "") === String(matchedProvId));
+        for (const cmp of provCompras) {
+          for (const hist of (cmp.items || [])) {
+            const hDesc = String(hist.TEXTO || "").trim();
+            const hSku = String(hist.SKU || "").trim();
+            if (!hSku) continue;
+            if ((code && hSku.toUpperCase() === code.toUpperCase()) || (hDesc && hDesc.toLowerCase() === desc.toLowerCase())) {
+              const found = costos.find(c => String(c.IDProducto || "").trim().toUpperCase() === hSku.toUpperCase());
+              if (found) return found;
+            }
+            const hWords = normWords(hDesc);
+            const overlap = dWords.filter(w => hWords.includes(w));
+            if (dWords.length && overlap.length >= Math.max(2, Math.ceil(dWords.length * 0.6))) {
+              const found = costos.find(c => String(c.IDProducto || "").trim().toUpperCase() === hSku.toUpperCase());
+              if (found) return found;
+            }
+          }
+        }
+
+        // 4. Coincidencia inteligente por palabras en Costos
+        if (dWords.length) {
+          let best = null, bestScore = 0;
+          for (const c of costos) {
+            const cWords = normWords(c.TextoBreve || "");
+            if (!cWords.length) continue;
+            const overlap = dWords.filter(w => cWords.includes(w)).length;
+            const score = overlap / Math.max(dWords.length, cWords.length);
+            if (overlap >= Math.min(2, dWords.length) && score > bestScore && score >= 0.45) {
+              bestScore = score;
+              best = c;
+            }
+          }
+          if (best) return best;
+        }
+        return null;
+      };
+
       const matched = [];
       const missing = [];
       rawItems.forEach((it, idx) => {
@@ -6050,10 +6128,7 @@
         const cant = Number(it.cantidad ?? it.CANTIDAD ?? 1) || 1;
         const precio = Number(it.precioUni ?? it.precio ?? it.PRECIO ?? it.costo ?? 0) || 0;
 
-        const found = (db.costos || []).find(c =>
-          (code && String(c.IDProducto || "").trim().toUpperCase() === code.toUpperCase()) ||
-          String(c.TextoBreve || "").trim().toLowerCase() === desc.toLowerCase()
-        );
+        const found = findSmartProduct(code, desc);
         if (found) {
           matched.push({ SKU: found.IDProducto, TEXTO: found.TextoBreve || desc, CANTIDAD: cant, PRECIO: precio || Number(found.CostoDeCompra || 0), CATEGORIA: "compra" });
         } else {

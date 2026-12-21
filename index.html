@@ -2411,7 +2411,11 @@
     }
 
     let preventaQuickFilter = "all";
-    let preventaDateFilter = new Date().toISOString().slice(0, 10);
+    const localTodayIso = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    let preventaDateFilter = localTodayIso();
 
     function setPreventaQuickFilter(val) {
       preventaQuickFilter = val || "all";
@@ -2848,7 +2852,7 @@
         exportRows = filtered;
       }
 
-      const filename = `${isLibroVentas ? "Libro_Ventas" : (isLibroCompras ? "Libro_Compras" : `Reporte_${activeModule}`)}_${new Date().toISOString().slice(0, 10)}`;
+      const filename = `${isLibroVentas ? "Libro_Ventas" : (isLibroCompras ? "Libro_Compras" : `Reporte_${activeModule}`)}_${localTodayIso()}`;
 
       const generatedBy = session?.user?.UsuarioNombre || session?.user?.UsuarioID || "Sistema";
       const generatedAt = nowSqlString();
@@ -4601,7 +4605,7 @@
       const c0 = db.clientes[0] || {};
       const p0 = db.costos[0] || {};
       const precio0 = getProductSellPrice(p0);
-      const todayPart = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      const todayPart = localTodayIso().replace(/-/g, "");
 
       const cot = isEdit ? cloneValue(db.cotizaciones[editIdx]) : {
         IDTransacion: getNextCotizacionId(),
@@ -6359,7 +6363,7 @@
     }
 
     function renderCajaView(container) {
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = localTodayIso();
       const isToday = (f) => {
         const s = String(f || "");
         if (!s) return false;
@@ -6419,7 +6423,7 @@
     }
 
     async function generarReporteCajaHoy(totalVentas, totalCompras) {
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = localTodayIso();
       const rec = {
         ReportID: `REP-${Date.now().toString().slice(-6)}`,
         FromDate: todayIso,

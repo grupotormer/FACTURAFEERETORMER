@@ -6458,8 +6458,8 @@
           CATEGORIA: row.querySelector(".cmp-cat").value,
         };
       });
-      if (!items.length || items.some(it => !it.SKU || it.CANTIDAD <= 0 || it.PRECIO < 0)) {
-        errEl.textContent = "Verifica que cada línea tenga producto válido y cantidad mayor a cero.";
+      if (!items.length || items.some(it => !it.SKU || it.CANTIDAD === 0)) {
+        errEl.textContent = "Verifica que cada línea tenga producto válido y cantidad distinta de cero.";
         return;
       }
 

@@ -6036,6 +6036,12 @@
       const dteNo = data.identificacion?.codigoGeneracion || data.identificacion?.numeroControl || data.dte || data.DTENo || data.numeroFactura || "";
       const fechaRaw = data.identificacion?.fecEmi || data.fecha || data.Fecha || "";
       if (dteNo && document.getElementById("cmp-dte")) document.getElementById("cmp-dte").value = String(dteNo);
+      if (dteNo) {
+        const dupCmp = (db.compras || []).find(c => String(c.DTENo || "").trim().toUpperCase() === String(dteNo).trim().toUpperCase());
+        if (dupCmp) {
+          flash(`⚠ Atención: el DTE ${dteNo} ya está registrado en la compra ${dupCmp.IDCompra}.`, "err");
+        }
+      }
       if (fechaRaw && document.getElementById("cmp-fecha")) document.getElementById("cmp-fecha").value = String(fechaRaw).slice(0, 10);
 
       // Tributos especiales del resumen DTE (FOVIAL, COTRANS, IVA Percibido, Retenciones)
@@ -6407,6 +6413,12 @@
       if (!cmpId) { errEl.textContent = "IDCompra es obligatorio."; return; }
       if (!provSel.value) { errEl.textContent = "Selecciona un proveedor válido."; return; }
       if (!dteNo) { errEl.textContent = "El No. DTE es obligatorio."; return; }
+      const dupCmp = (db.compras || []).find((c, i) => i !== editIdx && String(c.DTENo || "").trim().toUpperCase() === dteNo.toUpperCase());
+      if (dupCmp) {
+        errEl.textContent = `⚠ El DTE ${dteNo} ya está registrado en la compra ${dupCmp.IDCompra}. No se puede guardar duplicado.`;
+        flash(`⚠ El DTE ${dteNo} ya está registrado en la compra ${dupCmp.IDCompra}.`, "err");
+        return;
+      }
       if (editIdx === null && db.compras.some(c => String(c.IDCompra) === cmpId)) {
         cmpId = getNextCompraId();
       }

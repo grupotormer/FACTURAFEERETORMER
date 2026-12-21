@@ -2361,13 +2361,15 @@
       document.activeElement.blur();
       await sleep(150);
     }
+    const findCellInput = () => td.querySelector("input.form-control, input")
+      || (document.activeElement && document.activeElement.tagName === "INPUT" && document.activeElement.closest("table.data-grid") ? document.activeElement : null);
     td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
     await sleep(350);
-    let inp = td.querySelector("input.form-control, input");
+    let inp = findCellInput();
     if (!inp) {
       td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
       await sleep(350);
-      inp = td.querySelector("input.form-control, input");
+      inp = findCellInput();
     }
     if (inp) {
       setVal(inp, val);

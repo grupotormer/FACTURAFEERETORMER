@@ -1831,8 +1831,14 @@
     }
 
     function updateSearchFilter(val) {
-      searchFilter = val.trim().toLowerCase();
+      searchFilter = String(val ?? "").toLowerCase();
       renderCurrentView();
+      const inp = document.querySelector("#main-content .search-input");
+      if (inp) {
+        inp.focus();
+        const len = inp.value.length;
+        try { inp.setSelectionRange(len, len); } catch (e) {}
+      }
     }
 
     function matchesSearch(fields) {

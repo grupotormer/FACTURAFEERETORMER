@@ -2374,7 +2374,7 @@
     if (inp) {
       setVal(inp, val);
       inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));
-      await sleep(colIdx === 2 ? 2000 : 1000);
+      await sleep(colIdx === 2 ? 3000 : 2000);
     }
   };
   // 1. Cliente (pegar ID/NIT primero y luego seleccionar la coincidencia)
@@ -2388,7 +2388,7 @@
       if (cliInp) { setVal(cliInp, data.cliente.nit); await sleep(4000); }
       const opt = Array.from(document.querySelectorAll("div.dx-item.dx-list-item[role='option']")).find(o => (o.innerText || "").includes(data.cliente.nit));
       if (opt) opt.click();
-      await sleep(1000);
+      await sleep(2000);
     }
   }
   // 2. Detalle (table.data-grid tbody tr): primero SKUs, luego Cantidades, luego Precios (Unit. IVA)
@@ -2411,7 +2411,7 @@
   // 3. #Num. Orden (solo el ID, sin #)
   const ordenBox = Array.from(document.querySelectorAll("div.labeledContainer")).find(el => /#Num\. Orden/i.test(el.innerText || ""));
   const numOrden = ordenBox?.querySelector("input.dx-texteditor-input") || Array.from(document.querySelectorAll("input")).find(i => /orden/i.test((i.placeholder || i.name || i.id || "")));
-  if (numOrden) { numOrden.click(); setVal(numOrden, data.preventaId); await sleep(1000); }
+  if (numOrden) { numOrden.click(); setVal(numOrden, data.preventaId); await sleep(2000); }
   // 4. Guardar y esperar 4 segundos a que valide con Hacienda (MH)
   const saveBtn = document.querySelector("button#Guardar");
   if (saveBtn) {

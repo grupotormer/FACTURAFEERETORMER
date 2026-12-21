@@ -6180,8 +6180,11 @@
       const newRows = missing.map(m => ({
         IDProducto: m.SKU,
         TextoBreve: m.TEXTO,
+        Categoria: "General",
+        Marca: "Genérica",
+        UnidadMD: "UNIDAD",
         CostoDeCompra: Number(m.PRECIO || 0),
-        PrecioVenta: Number((m.PRECIO * 1.25).toFixed(2)),
+        PrecioRecomendado: Number((m.PRECIO * 1.25).toFixed(2)),
       }));
       newRows.forEach(r => db.costos.push(r));
       saveDb();

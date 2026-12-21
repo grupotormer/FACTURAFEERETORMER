@@ -2259,9 +2259,36 @@
         </div>
         <div class="row" style="justify-content:flex-end;gap:10px;">
           <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>
-          <button type="button" class="success" ${toBill.length ? "" : "disabled"} onclick="copyAcathaMigrationPayload('${escapeAttr(pv.IDTransacion)}')">Copiar para Acatha</button>
+          ${toBill.length
+            ? `<button type="button" class="success" onclick="copyAcathaMigrationPayload('${escapeAttr(pv.IDTransacion)}')">Copiar para Acatha</button>`
+            : `<button type="button" class="warning" onclick="finalizeAcathaNoDteFlow('${escapeAttr(pv.IDTransacion)}')">Finalizar Flujo (N/A)</button>`}
         </div>
       `);
+    }
+
+    async function finalizeAcathaNoDteFlow(txId) {
+      const pv = db.preventas.find(p => String(p.IDTransacion) === String(txId));
+      if (!pv) return;
+      pv.NumeroDeFactura = "N/A";
+      if (Array.isArray(pv.items)) {
+        pv.items.forEach(it => { it.NumeroDeFactura = "N/A"; });
+      }
+      saveDb();
+      if (isLiveEnabled()) {
+        try {
+          await syncEdit("PREVENTA", [{ IDTransacion: pv.IDTransacion, NumeroDeFactura: "N/A" }]);
+          const detRows = (pv.items || []).filter(it => it.IDDETALLE).map(it => ({ IDDETALLE: it.IDDETALLE, NumeroDeFactura: "N/A" }));
+          if (detRows.length) await syncEdit("DETALLE_PREVENTA", detRows);
+        } catch (err) {
+          flash(`Guardado localmente con N/A, pero error al sincronizar con AppSheet: ${err?.message || "Error"}`, "err");
+          closeModal();
+          renderCurrentView();
+          return;
+        }
+      }
+      closeModal();
+      renderCurrentView();
+      flash(`Flujo DTE finalizado con N/A para ${pv.IDTransacion}.`);
     }
 
     function toggleAcathaItemFactura(txId, itemIdx) {

@@ -6194,16 +6194,25 @@
         Categoria: "General",
         Marca: "Genérica",
         UnidadMD: "UNIDAD",
-        CostoDeCompra: Number(m.PRECIO || 0),
-        PrecioRecomendado: Number((m.PRECIO * 1.25).toFixed(2)),
+        CostoDeCompra: Math.abs(Number(m.PRECIO || 0)),
+        PrecioRecomendado: Number((Math.abs(Number(m.PRECIO || 0)) * 1.25).toFixed(2)),
       }));
       newRows.forEach(r => db.costos.push(r));
       saveDb();
       if (isLiveEnabled()) {
-        await syncAdd("Costos", newRows).catch(() => {});
+        setSavingOverlay(true, "Creando productos en Costos...");
+        try {
+          await syncAdd("Costos", newRows);
+        } catch (err) {
+          setSavingOverlay(false);
+          flash(`Error al crear en Costos (AppSheet): ${err?.message || "Error"}`, "err");
+          return;
+        } finally {
+          setSavingOverlay(false);
+        }
       }
       applyCompraAiItems([...matched, ...missing]);
-      flash(`${newRows.length} producto(s) creado(s) en Costos y compra cargada.`);
+      flash(`${newRows.length} producto(s) creado(s) en Costos y sincronizado(s) con AppSheet.`);
     }
 
     function applyCompraAiItems(items) {

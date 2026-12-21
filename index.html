@@ -1797,7 +1797,7 @@
       const pendingTickets = db.solicitudesClave.filter(s => s.estado === "Pendiente" && String(s.id || "").startsWith("TKT-")).length;
       const pendingWeb = (db.pedidosWeb || []).filter(o => !["completado", "cancelado", "anulado"].includes(String(o.Estado || "Pendiente").trim().toLowerCase())).length;
       nav.innerHTML = MODULES
-        .filter(m => session.permissions.includes(m.id))
+        .filter(m => !m.actionOnly && session.permissions.includes(m.id))
         .map(m => {
           const isActive = m.id === activeModule;
           let badgeHtml = "";

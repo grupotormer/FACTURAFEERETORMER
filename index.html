@@ -3273,7 +3273,7 @@
       let totalsRow = null;
       if (isLibroContable) {
         exportCols = isLibroVentas
-          ? ["N°", "Fecha", "Documento / ID", "Cliente", "Estado", "Pago", "Gravado ($)", "IVA 13% ($)", "Total ($)"]
+          ? ["N°", "Fecha", "Documento / ID", "DTE", "Cliente", "Estado", "Pago", "Gravado ($)", "IVA 13% ($)", "Total ($)"]
           : ["N°", "Fecha", "N° Documento / ID", "Proveedor", "Estado", "Usuario", "Gravado ($)", "IVA 13% ($)", "Total ($)"];
         let sumGrav = 0, sumIva = 0, sumTot = 0;
         exportRows = filtered.map((r, idx) => {
@@ -3282,10 +3282,12 @@
           const iva = tot - grav;
           sumGrav += grav; sumIva += iva; sumTot += tot;
           if (isLibroVentas) {
+            const dteVal = String(r.NumeroDeFactura || r.CodigoGeneracion || (r.items || []).find(it => String(it.NumeroDeFactura || "").trim())?.NumeroDeFactura || "").trim();
             return {
               "N°": idx + 1,
               "Fecha": r[ds.dateKey] || r.Fecha || "",
               "Documento / ID": r.IDTransacion || r.IDPreventa || r.ID || "",
+              "DTE": dteVal,
               "Cliente": r[ds.partyKey] || r.ClienteNombre || r.Cliente || "CLIENTES VARIOS",
               "Estado": r.Estado || "",
               "Pago": r.MetodoPago || r.FormaDePago || "",
@@ -3338,10 +3340,13 @@
       const logoAbs = new URL("./LogoGrupo.png", window.location.href).href;
       const isNumCol = c => /(\(\$\)|Total|Gravado|IVA|Monto|Precio|Subtotal|^N°$)/i.test(c);
 
-      const rawCols = Object.keys(filtered[0]).filter(k => !k.startsWith("_") && k !== "items");
+      const rawRows = isLibroVentas
+        ? filtered.map(r => ({ ...r, DTE: String(r.NumeroDeFactura || r.CodigoGeneracion || (r.items || []).find(it => String(it.NumeroDeFactura || "").trim())?.NumeroDeFactura || "").trim() }))
+        : filtered;
+      const rawCols = Object.keys(rawRows[0]).filter(k => !k.startsWith("_") && k !== "items");
       if (fmt === "csv") {
         const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const csv = [rawCols.map(esc).join(",")].concat(filtered.map(r => rawCols.map(c => esc(r[c])).join(","))).join("\n");
+        const csv = [rawCols.map(esc).join(",")].concat(rawRows.map(r => rawCols.map(c => esc(r[c])).join(","))).join("\n");
         const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
@@ -3349,7 +3354,7 @@
         a.click();
       } else if (fmt === "xls") {
         const headerHtml = `<table style="margin-bottom:10px;border:none;"><tr><td style="border:none;vertical-align:middle;"><img src="${escapeAttr(logoAbs)}" height="48" /></td><td style="border:none;vertical-align:middle;"><strong>${escapeHtml(empresaInfo.nombre || "Grupo Tormer")}</strong> — ${escapeHtml(reportTitle)}<br/><small>Generado por: ${escapeHtml(generatedBy)} | Fecha/Hora: ${escapeHtml(generatedAt)} | Registros: ${filtered.length} | Filtros: ${escapeHtml(filterSummary)}</small></td></tr></table>`;
-        const tbl = `<table><thead><tr>${rawCols.map(c => `<th style="background:#0f172a;color:#fff;">${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${filtered.map(r => `<tr>${rawCols.map(c => `<td>${escapeHtml(String(r[c] ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+        const tbl = `<table><thead><tr>${rawCols.map(c => `<th style="background:#0f172a;color:#fff;">${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${rawRows.map(r => `<tr>${rawCols.map(c => `<td>${escapeHtml(String(r[c] ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
         const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/></head><body>${headerHtml}${tbl}</body></html>`;
         const blob = new Blob([html], { type: "application/vnd.ms-excel" });
         const a = document.createElement("a");

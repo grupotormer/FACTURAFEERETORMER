@@ -454,6 +454,7 @@
       { id: "caja", label: "Caja" },
       { id: "planilla", label: "Planilla" },
       { id: "usuarios", label: "Usuarios" },
+      { id: "bitacora", label: "Bitácora" },
       { id: "permisos", label: "Permisos ON/OFF", adminOnly: true },
       { id: "FacturarDTE", label: "Generar DTE (Acatha)", actionOnly: true },
       { id: "config_apis", label: "Config APIs / Empresa", adminOnly: true },
@@ -1012,7 +1013,8 @@
           }).catch(() => {})
         );
         tasks.push(
-          appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "PermisosModulos", "Find", [])
+          appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "PermisosModulos", "Find", []),
+          appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "Bitacora", "Find", []).catch(() => [])
             .then(rows => {
               if (!Array.isArray(rows)) return;
               const permModIds = MODULES.filter(m => !["config_apis", "solicitudes_clave"].includes(m.id)).map(m => m.id);
@@ -1871,6 +1873,60 @@
       return `<input class="search-input" type="search" value="${escapeAttr(searchFilter)}" placeholder="${escapeAttr(placeholderText)}" oninput="updateSearchFilter(this.value)" />`;
     }
 
+    function formatItemsForAudit(items) {
+      if (!Array.isArray(items) || !items.length) return "Sin líneas";
+      return items.map((it, idx) => {
+        const sku = it.ARTICULO || it.SKU || it.IDProducto || "";
+        const cant = Number(it.CANTIDAD ?? 0);
+        const precio = Number(it.PRECIO ?? 0);
+        return `Pos ${idx + 1}: ${sku} x ${cant} @ $${precio}`;
+      }).join(" ; ");
+    }
+
+    function logAudit(accion, modulo, registroId, antesStr, despuesStr) {
+      if (!Array.isArray(db.bitacora)) db.bitacora = [];
+      const entry = {
+        ID: `AUD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        Fecha: nowSqlString(),
+        UsuarioID: session?.user?.UsuarioID || "",
+        UsuarioNombre: session?.user?.UsuarioNombre || "Sistema",
+        Perfil: session?.perfil || "",
+        Modulo: modulo,
+        Accion: accion,
+        RegistroID: String(registroId || ""),
+        Detalle: `ID: ${registroId || ""} | ANTES: ${antesStr || "N/A"} | DESPUÉS: ${despuesStr || "N/A"}`,
+      };
+      db.bitacora.unshift(entry);
+      if (db.bitacora.length > 500) db.bitacora.length = 500;
+      saveDb();
+      if (isLiveEnabled()) {
+        syncAdd("Bitacora", [entry]).catch(() => {});
+      }
+    }
+
+    function renderBitacoraView(container) {
+      const rows = (db.bitacora || []).filter(b => matchesSearch([b.ID, b.Fecha, b.UsuarioNombre, b.Modulo, b.Accion, b.RegistroID, b.Detalle]));
+      container.innerHTML = `
+        <div class="card">
+          <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="flex:1;min-width:240px;">${renderSearchBar("Buscar en bitácora por usuario, módulo, ID o detalle...")}</div>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Fecha</th><th>Usuario</th><th>Perfil</th><th>Módulo</th><th>Acción</th><th>Registro ID</th><th>Detalle (Antes → Después)</th></tr></thead>
+            <tbody>${rows.slice(0, 200).map(b => `<tr>
+              <td>${escapeHtml(b.Fecha || "")}</td>
+              <td><strong>${escapeHtml(b.UsuarioNombre || b.UsuarioID || "")}</strong></td>
+              <td>${escapeHtml(b.Perfil || "")}</td>
+              <td>${escapeHtml(b.Modulo || "")}</td>
+              <td><span class="badge badge-ok">${escapeHtml(b.Accion || "")}</span></td>
+              <td>${escapeHtml(b.RegistroID || "")}</td>
+              <td style="font-size:12px;max-width:460px;white-space:normal;">${escapeHtml(b.Detalle || "")}</td>
+            </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Sin registros en bitácora.</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      `;
+    }
+
     function renderCurrentView() {
       const titleEl = document.getElementById("view-title");
       const subEl = document.getElementById("view-subtitle");
@@ -1946,6 +2002,10 @@
         subEl.textContent = "Gestión de usuarios (Admin y Gerente; Gerente no puede asignar perfil Admin)";
         actEl.innerHTML = `${syncBtnHtml}${canManageUsers ? `<button type="button" onclick="openUsuarioModal()">+ Nuevo Usuario</button>` : ""}`;
         renderUsuariosView(contentEl);
+      } else if (activeModule === "bitacora") {
+        subEl.textContent = "Subregistro de auditoría (Antes y Después de cada modificación)";
+        actEl.innerHTML = syncBtnHtml;
+        renderBitacoraView(contentEl);
       } else if (activeModule === "permisos") {
         subEl.textContent = "Control granular por usuario, módulo y facturación con stock";
         actEl.innerHTML = syncBtnHtml;
@@ -3106,6 +3166,7 @@
       if (modId === "caja") return { title: "Caja", dateKey: "FromDate", userKey: "", partyKey: "", partyLabel: "", rows: db.caja || [] };
       if (modId === "planilla") return { title: "Planilla", dateKey: "Fecha", userKey: "Empleado", partyKey: "", partyLabel: "", rows: db.planilla || [] };
       if (modId === "usuarios") return { title: "Usuarios", dateKey: "", userKey: "UsuarioNombre", partyKey: "", partyLabel: "", rows: db.usuarios || [] };
+      if (modId === "bitacora") return { title: "Bitácora", dateKey: "Fecha", userKey: "UsuarioNombre", partyKey: "", partyLabel: "", rows: db.bitacora || [] };
       if (modId === "solicitudes") {
         const prevDateMap = new Map((db.preventas || []).map(p => [String(p.IDTransacion || ""), p.FECHA || p.Fecha || ""]));
         const solRows = (db.solicitudesAnulacion || []).map(s => {

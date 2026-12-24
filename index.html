@@ -207,6 +207,7 @@
     .mobile-menu-btn { display: none; }
     @media (max-width: 860px) {
       .mobile-menu-btn { display: inline-flex; }
+      .desktop-menu-btn { display: none !important; }
       .sidebar {
         position: fixed; left: -260px; top: 0; bottom: 0; transition: left .22s ease; z-index: 1200;
       }
@@ -405,7 +406,7 @@
       <header class="topbar">
         <div class="row">
           <button type="button" class="secondary mobile-menu-btn" onclick="toggleMobileSidebar()">☰ Menú</button>
-          <button type="button" class="secondary sm" onclick="document.getElementById('sidebar')?.classList.toggle('hidden')" title="Mostrar/Ocultar menú lateral">☰</button>
+          <button type="button" class="secondary sm desktop-menu-btn" onclick="document.getElementById('sidebar')?.classList.toggle('hidden')" title="Mostrar/Ocultar menú lateral">☰</button>
           <div>
             <h3 id="view-title" style="margin:0;font-size:17px;">Preventas</h3>
             <small id="view-subtitle" style="color:var(--muted);"></small>
@@ -1809,8 +1810,10 @@
       const pendingClave = db.solicitudesClave.filter(s => s.estado === "Pendiente" && !String(s.id || "").startsWith("TKT-")).length;
       const pendingTickets = db.solicitudesClave.filter(s => s.estado === "Pendiente" && String(s.id || "").startsWith("TKT-")).length;
       const pendingWeb = (db.pedidosWeb || []).filter(o => !["completado", "cancelado", "anulado"].includes(String(o.Estado || "Pendiente").trim().toLowerCase())).length;
+      const isMobileView = window.innerWidth <= 860;
+      if (isMobileView && activeModule === "dashboard") activeModule = "preventas";
       nav.innerHTML = MODULES
-        .filter(m => !m.actionOnly && session.permissions.includes(m.id))
+        .filter(m => !m.actionOnly && session.permissions.includes(m.id) && !(isMobileView && m.id === "dashboard"))
         .map(m => {
           const isActive = m.id === activeModule;
           let badgeHtml = "";

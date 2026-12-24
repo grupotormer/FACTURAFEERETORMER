@@ -3967,6 +3967,9 @@
         Estado: editIdx !== null ? db.preventas[editIdx].Estado : "Completado",
         UsuarioID: session.user.UsuarioID,
         UsuarioNombre: session.user.UsuarioNombre,
+        Correo: session.user.Correo || "",
+        UsuarioCorreo: session.user.Correo || "",
+        UsuarioTelefono: session.user.Telefono || "",
         subtotal, PrecioSinIva: precioSinIva, Iva: iva, total: subtotal, items: cleanItems,
       };
 
@@ -5259,6 +5262,9 @@
         Sucursal: document.getElementById("cot-sucursal").value.trim(),
         UsuarioID: session.user.UsuarioID,
         UsuarioNombre: session.user.UsuarioNombre,
+        Correo: session.user.Correo || "",
+        UsuarioCorreo: session.user.Correo || "",
+        UsuarioTelefono: session.user.Telefono || "",
         subtotal, Iva: iva, total: subtotal, items: cleanItems,
       };
 
@@ -6587,6 +6593,9 @@
         Estado: editIdx !== null ? (db.compras[editIdx]?.Estado || "Completado") : "Completado",
         UsuarioID: session.user.UsuarioID,
         UsuarioNombre: session.user.UsuarioNombre,
+        Correo: session.user.Correo || "",
+        UsuarioCorreo: session.user.Correo || "",
+        UsuarioTelefono: session.user.Telefono || "",
         subtotal, Iva: iva, total, items: cleanItems,
       };
 

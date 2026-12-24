@@ -5232,7 +5232,8 @@
           if (removedRows.length) await syncDelete("DetalleDeCotizacion", removedRows);
           if (existingRows.length) await syncEdit("DetalleDeCotizacion", existingRows);
           if (newRows.length) await syncAdd("DetalleDeCotizacion", newRows);
-          await syncEdit("Cotizacion", [headerPayload]);
+          const { FECHA, ...editHeaderPayload } = headerPayload;
+          await syncEdit("Cotizacion", [editHeaderPayload]);
         } else {
           db.cotizaciones.unshift(cotRecord);
           saveDb();

@@ -376,11 +376,13 @@
   <div id="app-shell" class="app-shell hidden">
     <aside id="sidebar" class="sidebar">
       <div>
-        <div class="sidebar-brand" style="position:relative;">
+        <div class="sidebar-brand" style="position:relative;display:flex;align-items:center;gap:10px;">
           <button type="button" class="secondary sm mobile-menu-btn" onclick="document.getElementById('sidebar')?.classList.remove('open')" style="position:absolute;top:0;right:0;padding:4px 10px;" title="Cerrar menú">✕</button>
-          <img src="./LogoGrupo.png" onerror="this.style.display='none'" alt="Grupo Tormer" style="max-width:130px;max-height:46px;object-fit:contain;margin-bottom:6px;display:block;filter:invert(1) brightness(2);mix-blend-mode:screen;" />
-          <h2>TORMER SYSTEM</h2>
-          <small id="sb-sucursal">Sucursal: —</small>
+          <img src="./LogoGrupo.png" onerror="this.style.display='none'" alt="Grupo Tormer" style="max-width:44px;max-height:44px;object-fit:contain;display:block;flex-shrink:0;filter:invert(1) brightness(2);mix-blend-mode:screen;" />
+          <div style="min-width:0;">
+            <h2 style="margin:0;font-size:15px;line-height:1.2;">TORMER SYSTEM</h2>
+            <small id="sb-sucursal">Sucursal: —</small>
+          </div>
         </div>
 
         <div class="session-pill">

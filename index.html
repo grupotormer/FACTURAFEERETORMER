@@ -376,7 +376,8 @@
   <div id="app-shell" class="app-shell hidden">
     <aside id="sidebar" class="sidebar">
       <div>
-        <div class="sidebar-brand">
+        <div class="sidebar-brand" style="position:relative;">
+          <button type="button" class="secondary sm mobile-menu-btn" onclick="document.getElementById('sidebar')?.classList.remove('open')" style="position:absolute;top:0;right:0;padding:4px 10px;" title="Cerrar menú">✕</button>
           <img src="./LogoGrupo.png" onerror="this.style.display='none'" alt="Grupo Tormer" style="max-width:130px;max-height:46px;object-fit:contain;margin-bottom:6px;display:block;" />
           <h2>TORMER SYSTEM</h2>
           <small id="sb-sucursal">Sucursal: —</small>

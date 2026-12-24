@@ -208,10 +208,22 @@
     @media (max-width: 860px) {
       .mobile-menu-btn { display: inline-flex; }
       .sidebar {
-        position: fixed; left: -260px; top: 0; bottom: 0; transition: left .22s ease;
+        position: fixed; left: -260px; top: 0; bottom: 0; transition: left .22s ease; z-index: 1200;
       }
       .sidebar.open { left: 0; }
       .line-row { grid-template-columns: 1fr 1fr; }
+      .topbar { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+      .topbar-actions, #topbar-actions { flex-wrap: wrap; gap: 6px; width: 100%; }
+      .main-content, #main-content { padding: 10px; }
+      .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      .modal-card, .modal { width: 96vw !important; max-width: 96vw !important; max-height: 92vh; overflow-y: auto; padding: 14px !important; }
+    }
+    @media (max-width: 640px) {
+      .grid-2, .grid-3, .line-row { grid-template-columns: 1fr !important; }
+      input, select, textarea { font-size: 16px !important; }
+      button:not(.sm) { min-height: 40px; }
+      .card { padding: 12px; }
+      h1, h2 { font-size: 18px; }
     }
 
     .instant-print-zone { display: none; }

@@ -5232,8 +5232,13 @@
           if (removedRows.length) await syncDelete("DetalleDeCotizacion", removedRows);
           if (existingRows.length) await syncEdit("DetalleDeCotizacion", existingRows);
           if (newRows.length) await syncAdd("DetalleDeCotizacion", newRows);
-          const { FECHA, UsuarioID, ...editHeaderPayload } = headerPayload;
-          await syncEdit("Cotizacion", [editHeaderPayload]);
+          await syncEdit("Cotizacion", [{
+            IDTransacion: cotRecord.IDTransacion,
+            IDcliente: cotRecord.IDcliente,
+            NombreDelCliente: cotRecord.NombreDelCliente,
+            subtotal: cotRecord.subtotal,
+            total: cotRecord.total,
+          }]);
         } else {
           db.cotizaciones.unshift(cotRecord);
           saveDb();

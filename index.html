@@ -26,7 +26,7 @@
     /* LOGIN */
     .login-wrap {
       min-height: 100vh; display: flex; align-items: center; justify-content: center;
-      padding: 20px; background: linear-gradient(135deg, #e2e8f0 0%, #f8fafc 100%);
+      padding: 20px; background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #1d4ed8 100%);
     }
     .login-card {
       width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border);
@@ -287,7 +287,7 @@
   <div id="login-screen" class="login-wrap">
     <div class="login-card">
       <div class="login-logo-box" id="login-logo-box">
-        <img id="login-repo-logo" src="./LogoGrupo.png" alt="Logo del sistema" onerror="handleLogoFallback(this)" />
+        <img id="login-repo-logo" src="./LogoGrupo.png" alt="Logo del sistema" onerror="handleLogoFallback(this)" style="filter:invert(1) brightness(2);mix-blend-mode:screen;" />
       </div>
 
       <form id="form-login" onsubmit="doLogin(event)">
@@ -378,7 +378,7 @@
       <div>
         <div class="sidebar-brand" style="position:relative;">
           <button type="button" class="secondary sm mobile-menu-btn" onclick="document.getElementById('sidebar')?.classList.remove('open')" style="position:absolute;top:0;right:0;padding:4px 10px;" title="Cerrar menú">✕</button>
-          <img src="./LogoGrupo.png" onerror="this.style.display='none'" alt="Grupo Tormer" style="max-width:130px;max-height:46px;object-fit:contain;margin-bottom:6px;display:block;" />
+          <img src="./LogoGrupo.png" onerror="this.style.display='none'" alt="Grupo Tormer" style="max-width:130px;max-height:46px;object-fit:contain;margin-bottom:6px;display:block;filter:invert(1) brightness(2);mix-blend-mode:screen;" />
           <h2>TORMER SYSTEM</h2>
           <small id="sb-sucursal">Sucursal: —</small>
         </div>

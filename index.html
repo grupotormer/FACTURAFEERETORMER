@@ -3348,7 +3348,7 @@
         a.download = `${filename}.csv`;
         a.click();
       } else if (fmt === "xls") {
-        const headerHtml = `<div style="margin-bottom:10px;"><strong>${escapeHtml(empresaInfo.nombre || "Grupo Tormer")}</strong> — ${escapeHtml(reportTitle)}<br/><small>Generado por: ${escapeHtml(generatedBy)} | Fecha/Hora: ${escapeHtml(generatedAt)} | Registros: ${filtered.length} | Filtros: ${escapeHtml(filterSummary)}</small></div>`;
+        const headerHtml = `<table style="margin-bottom:10px;border:none;"><tr><td style="border:none;vertical-align:middle;"><img src="${escapeAttr(logoAbs)}" height="48" /></td><td style="border:none;vertical-align:middle;"><strong>${escapeHtml(empresaInfo.nombre || "Grupo Tormer")}</strong> — ${escapeHtml(reportTitle)}<br/><small>Generado por: ${escapeHtml(generatedBy)} | Fecha/Hora: ${escapeHtml(generatedAt)} | Registros: ${filtered.length} | Filtros: ${escapeHtml(filterSummary)}</small></td></tr></table>`;
         const tbl = `<table><thead><tr>${rawCols.map(c => `<th style="background:#0f172a;color:#fff;">${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${filtered.map(r => `<tr>${rawCols.map(c => `<td>${escapeHtml(String(r[c] ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
         const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/></head><body>${headerHtml}${tbl}</body></html>`;
         const blob = new Blob([html], { type: "application/vnd.ms-excel" });

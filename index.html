@@ -1876,6 +1876,9 @@
       const subEl = document.getElementById("view-subtitle");
       const actEl = document.getElementById("topbar-actions");
       const contentEl = document.getElementById("main-content");
+      if (!window.__draftRestoredOnce && typeof restoreModalDraftCache === "function") {
+        setTimeout(restoreModalDraftCache, 60);
+      }
 
       const modMeta = MODULES.find(m => m.id === activeModule);
       titleEl.textContent = modMeta ? modMeta.label : activeModule;
@@ -7510,11 +7513,13 @@
     }
 
     function restoreModalDraftCache() {
+      if (window.__draftRestoredOnce || !session) return;
       try {
         const raw = localStorage.getItem("ts_modal_draft_v1");
         if (!raw) return;
         const draft = JSON.parse(raw);
         if (!draft || draft.module !== activeModule || !draft.html) return;
+        window.__draftRestoredOnce = true;
         openModal(draft.html);
         const mb = document.getElementById("modal-body");
         const els = Array.from(mb.querySelectorAll("input, select, textarea"));
@@ -7533,6 +7538,7 @@
         if (mb && typeof mb.addEventListener === "function") {
           mb.addEventListener("input", saveModalDraftCache);
           mb.addEventListener("change", saveModalDraftCache);
+          mb.addEventListener("click", () => setTimeout(saveModalDraftCache, 80));
         }
         try {
           const savedMod = localStorage.getItem("ts_active_module");

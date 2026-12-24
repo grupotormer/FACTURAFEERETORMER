@@ -1722,7 +1722,11 @@
 
     function logout(reason = "Sesión cerrada.") {
       session = null;
-      try { localStorage.removeItem("ts_session_v1"); } catch {}
+      try {
+        localStorage.removeItem("ts_session_v1");
+        localStorage.removeItem("ts_active_module");
+        localStorage.removeItem("ts_modal_draft_v1");
+      } catch {}
       clearTimeout(idleTimer);
       clearInterval(countdownInterval);
       clearInterval(keepAliveInterval);
@@ -1829,6 +1833,7 @@
     function selectModule(modId) {
       if (!canAccess(modId)) { flash("No tienes permiso para acceder a ese módulo.", "err"); return; }
       activeModule = modId;
+      try { localStorage.setItem("ts_active_module", modId); } catch {}
       searchFilter = "";
       document.getElementById("sidebar").classList.remove("open");
       renderSidebar();
@@ -7489,7 +7494,62 @@
       document.getElementById("modal-backdrop").classList.remove("hidden");
     }
 
+    function saveModalDraftCache() {
+      if (!session) return;
+      const mb = document.getElementById("modal-body");
+      const bd = document.getElementById("modal-backdrop");
+      if (!mb || !bd || bd.classList.contains("hidden")) return;
+      const values = Array.from(mb.querySelectorAll("input, select, textarea")).map(el => ({
+        tag: el.tagName,
+        type: el.type || "",
+        val: el.type === "checkbox" || el.type === "radio" ? el.checked : el.value,
+      }));
+      try {
+        localStorage.setItem("ts_modal_draft_v1", JSON.stringify({ module: activeModule, html: mb.innerHTML, values }));
+      } catch {}
+    }
+
+    function restoreModalDraftCache() {
+      try {
+        const raw = localStorage.getItem("ts_modal_draft_v1");
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        if (!draft || draft.module !== activeModule || !draft.html) return;
+        openModal(draft.html);
+        const mb = document.getElementById("modal-body");
+        const els = Array.from(mb.querySelectorAll("input, select, textarea"));
+        (draft.values || []).forEach((v, idx) => {
+          const el = els[idx];
+          if (!el) return;
+          if (el.type === "checkbox" || el.type === "radio") el.checked = Boolean(v.val);
+          else el.value = v.val ?? "";
+        });
+      } catch {}
+    }
+
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("DOMContentLoaded", () => {
+        const mb = document.getElementById("modal-body");
+        if (mb && typeof mb.addEventListener === "function") {
+          mb.addEventListener("input", saveModalDraftCache);
+          mb.addEventListener("change", saveModalDraftCache);
+        }
+        try {
+          const savedMod = localStorage.getItem("ts_active_module");
+          if (savedMod && typeof canAccess === "function" && canAccess(savedMod)) {
+            if (!(window.innerWidth <= 860 && savedMod === "dashboard")) {
+              activeModule = savedMod;
+              renderSidebar();
+              renderCurrentView();
+            }
+          }
+          restoreModalDraftCache();
+        } catch {}
+      });
+    }
+
     function closeModal() {
+      try { localStorage.removeItem("ts_modal_draft_v1"); } catch {}
       document.getElementById("modal-backdrop").classList.add("hidden");
       document.getElementById("modal-box").innerHTML = "";
       if (document.getElementById("print-ticket-zone") === null) {

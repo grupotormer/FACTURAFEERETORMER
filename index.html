@@ -1038,6 +1038,9 @@
                 }
               });
               saveCustomPerms();
+      if (typeof logAudit === "function") {
+        logAudit("Permiso", "Permisos ON/OFF", `${usuarioId}:${modId}`, `Módulo ${modId}: ${enabled ? "OFF" : "ON"}`, `Módulo ${modId}: ${enabled ? "ON" : "OFF"}`);
+      }
               if (session?.user) {
                 session.permissions = getUserPermissions(session.user);
               }
@@ -7422,6 +7425,9 @@
         ? Array.from(new Set([...baseList, modId]))
         : baseList.filter(id => id !== modId);
       saveCustomPerms();
+      if (typeof logAudit === "function") {
+        logAudit("Permiso", "Permisos ON/OFF", `${usuarioId}:${modId}`, `Módulo ${modId}: ${enabled ? "OFF" : "ON"}`, `Módulo ${modId}: ${enabled ? "ON" : "OFF"}`);
+      }
       if (session && String(session.user.UsuarioID) === String(usuarioId)) {
         session.permissions = getUserPermissions(session.user);
         renderSidebar();

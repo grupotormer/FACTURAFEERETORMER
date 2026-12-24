@@ -7555,7 +7555,10 @@
     }
 
     function closeModal() {
-      try { localStorage.removeItem("ts_modal_draft_v1"); } catch {}
+      const bd = document.getElementById("modal-backdrop");
+      if (bd && bd.classList && typeof bd.classList.contains === "function" && !bd.classList.contains("hidden")) {
+        try { localStorage.removeItem("ts_modal_draft_v1"); } catch {}
+      }
       document.getElementById("modal-backdrop").classList.add("hidden");
       document.getElementById("modal-box").innerHTML = "";
       if (document.getElementById("print-ticket-zone") === null) {

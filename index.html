@@ -7515,11 +7515,17 @@
 
     function restoreModalDraftCache() {
       if (window.__draftRestoredOnce || !session) return;
+      const appShell = document.getElementById("app-shell");
+      if (!appShell || (appShell.classList && appShell.classList.contains("hidden"))) return;
       try {
         const raw = localStorage.getItem("ts_modal_draft_v1");
         if (!raw) return;
         const draft = JSON.parse(raw);
-        if (!draft || draft.module !== activeModule || !draft.html) return;
+        if (!draft || !draft.html) return;
+        if (draft.module && draft.module !== activeModule && typeof canAccess === "function" && canAccess(draft.module)) {
+          activeModule = draft.module;
+          if (typeof renderSidebar === "function") renderSidebar();
+        }
         window.__draftRestoredOnce = true;
         openModal(draft.html);
         const mb = document.getElementById("modal-body");

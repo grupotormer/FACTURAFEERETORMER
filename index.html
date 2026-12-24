@@ -1013,8 +1013,13 @@
           }).catch(() => {})
         );
         tasks.push(
-          appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "PermisosModulos", "Find", []),
-          appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "Bitacora", "Find", []).catch(() => [])
+          appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "Bitacora", "Find", [])
+            .then(rows => {
+              if (Array.isArray(rows)) db.bitacora = rows.slice().reverse();
+            }).catch(() => {})
+        );
+        tasks.push(
+          appSheetAction(apiConfig.tormerAppId, apiConfig.tormerApiKey, "PermisosModulos", "Find", [])
             .then(rows => {
               if (!Array.isArray(rows)) return;
               const permModIds = MODULES.filter(m => !["config_apis", "solicitudes_clave"].includes(m.id)).map(m => m.id);

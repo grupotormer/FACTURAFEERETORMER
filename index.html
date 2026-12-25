@@ -3831,6 +3831,75 @@
       }
     }
 
+    async function checkProductWebPrice(btn) {
+      const row = btn?.closest?.(".line-row");
+      if (!row) return;
+      const desc = (row.querySelector(".pv-desc")?.value || row.querySelector(".pv-prod option:checked")?.dataset?.desc || "").trim();
+      const localPrice = Number(row.querySelector(".pv-precio")?.value || 0);
+      if (!desc) { flash("Selecciona un producto primero.", "err"); return; }
+      const origTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "⏳...";
+      try {
+        const res = await fetch("https://tormer-api-proxy.kevinanttorres.workers.dev/api/price-check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: desc, localPrice }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        openPriceComparePopup(row, desc, localPrice, Array.isArray(data.results) ? data.results : [], data.note || "");
+      } catch (err) {
+        flash(`Asistente de precios: ${err?.message || "Configura /api/price-check en tu Cloudflare Worker."}`, "err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origTxt;
+      }
+    }
+
+    function openPriceComparePopup(row, desc, localPrice, results, note) {
+      document.getElementById("pv-price-compare-overlay")?.remove();
+      const prices = results.map(r => Number(r.price)).filter(n => Number.isFinite(n) && n > 0);
+      const avg = prices.length ? (prices.reduce((a, b) => a + b, 0) / prices.length) : null;
+      const wrap = document.createElement("div");
+      wrap.id = "pv-price-compare-overlay";
+      wrap.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99998;display:flex;align-items:center;justify-content:center;padding:16px;";
+      wrap.innerHTML = `
+        <div style="background:#ffffff;border-radius:14px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.28);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3 style="margin:0;font-size:16px;">🔍 Análisis de Precio Web</h3>
+            <button type="button" class="secondary sm" onclick="document.getElementById('pv-price-compare-overlay')?.remove()">✕</button>
+          </div>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;font-size:12.5px;margin-bottom:10px;">
+            <div><strong>Producto:</strong> ${escapeHtml(desc)}</div>
+            <div style="margin-top:4px;"><strong>Tu precio actual:</strong> $${localPrice.toFixed(2)} ${avg !== null ? `&nbsp;|&nbsp; <strong>Promedio web:</strong> $${avg.toFixed(2)}` : ""}</div>
+            ${note ? `<div style="margin-top:4px;color:#b45309;">${escapeHtml(note)}</div>` : ""}
+          </div>
+          ${results.length ? `<div style="display:flex;flex-direction:column;gap:8px;">
+            ${results.map(r => `
+              <div style="border:1px solid #e2e8f0;border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div style="min-width:0;">
+                  <div style="font-weight:700;font-size:12.5px;">${escapeHtml(r.title || r.source || "Vendedor")}</div>
+                  <div style="font-size:11.5px;color:#64748b;">${escapeHtml(r.source || "")} ${r.link ? `— <a href="${escapeAttr(r.link)}" target="_blank" rel="noopener">Ver</a>` : ""}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                  <strong>${Number(r.price) > 0 ? `$${Number(r.price).toFixed(2)}` : "Sin precio"}</strong>
+                  ${Number(r.price) > 0 ? `<button type="button" class="success sm" data-p="${Number(r.price).toFixed(2)}" onclick="window.__applyWebPriceToRow(this.dataset.p)">Usar</button>` : ""}
+                </div>
+              </div>
+            `).join("")}
+          </div>` : `<p style="color:#64748b;font-size:13px;">No se encontraron precios similares en la web para esta descripción.</p>`}
+        </div>
+      `;
+      window.__applyWebPriceToRow = (p) => {
+        const inp = row.querySelector(".pv-precio");
+        if (inp) { inp.value = p; recalcPreventaModal(); }
+        document.getElementById("pv-price-compare-overlay")?.remove();
+        flash(`Precio actualizado a $${p}.`);
+      };
+      document.body.appendChild(wrap);
+    }
+
     function openRequiereFacturaPopup(row, prodLabel) {
       if (!row) return;
       const facSel = row.querySelector(".pv-req-fac");

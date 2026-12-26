@@ -3922,7 +3922,15 @@
       const opt = selectEl.options[selectEl.selectedIndex];
       const row = selectEl.closest(".line-row");
       row.querySelector(".pv-desc").value = opt?.dataset.desc || "";
-      row.querySelector(".pv-precio").value = Number(opt?.dataset.precio || 0).toFixed(2);
+      let sellPrice = Number(opt?.dataset.precio || 0);
+      const skuUp = String(selectEl.value || "").trim().toUpperCase();
+      if (skuUp) {
+        for (const pv of (db.preventas || [])) {
+          const hit = (pv.items || []).find(it => String(it.ARTICULO || "").trim().toUpperCase() === skuUp && Number(it.PRECIO || 0) > 0);
+          if (hit) { sellPrice = Number(hit.PRECIO); break; }
+        }
+      }
+      row.querySelector(".pv-precio").value = sellPrice.toFixed(2);
       recalcPreventaModal();
       if (!fromFilter && selectEl.value) {
         if (systemControls.requireStockOnSale) {

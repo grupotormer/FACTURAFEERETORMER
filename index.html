@@ -3829,6 +3829,7 @@
       if (!code) return;
       const up = code.toUpperCase();
       const prod = (db.costos || []).find(c =>
+        String(c.SKUBarra || "").trim().toUpperCase() === up ||
         String(c.SKUBarrar || "").trim().toUpperCase() === up ||
         String(c.IDProducto || "").trim().toUpperCase() === up ||
         String(c.CodigoBarras || "").trim().toUpperCase() === up

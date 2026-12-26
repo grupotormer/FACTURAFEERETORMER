@@ -3775,9 +3775,13 @@
             <div><label>Notas</label><input id="pv-notas" value="${escapeAttr(pv.Notas || "")}" placeholder="Observaciones opcionales" /></div>
           </div>
 
-          <div class="row between" style="margin:8px 0;">
+          <div class="row between" style="margin:8px 0;gap:8px;flex-wrap:wrap;">
             <strong>Detalle de Productos</strong>
-            <button type="button" class="secondary sm" onclick="addPreventaLine()">+ Agregar línea</button>
+            <div class="row" style="gap:6px;flex:1;max-width:460px;">
+              <input id="pv-scan-input" type="text" placeholder="Escáner físico (barra/SKU) + Enter..." style="margin:0;flex:1;min-width:170px;" onkeydown="if(event.key==='Enter'){event.preventDefault();handlePreventaBarcodeScan(this.value);this.value='';}" />
+              <button type="button" class="secondary sm" onclick="openBarcodeScannerModal()">📷 QR / Barra</button>
+              <button type="button" class="secondary sm" onclick="addPreventaLine()">+ Agregar línea</button>
+            </div>
           </div>
           <div id="pv-lines">${linesHtml}</div>
 
@@ -3818,6 +3822,97 @@
       document.getElementById("pv-cliente-nombre").value = opt?.dataset.nombre || "";
       document.getElementById("pv-tel").value = opt?.dataset.tel || "";
       if (opt?.dataset.pago) document.getElementById("pv-pago").value = opt.dataset.pago;
+    }
+
+    function handlePreventaBarcodeScan(rawCode) {
+      const code = String(rawCode || "").trim();
+      if (!code) return;
+      const up = code.toUpperCase();
+      const prod = (db.costos || []).find(c =>
+        String(c.SKUBarrar || "").trim().toUpperCase() === up ||
+        String(c.IDProducto || "").trim().toUpperCase() === up ||
+        String(c.CodigoBarras || "").trim().toUpperCase() === up
+      );
+      if (!prod) {
+        flash(`Código "${code}" no encontrado en Costos.`, "err");
+        return;
+      }
+      const rows = Array.from(document.querySelectorAll("#pv-lines .line-row"));
+      const existing = rows.find(r => String(r.querySelector(".pv-prod")?.value || "").trim().toUpperCase() === String(prod.IDProducto || "").trim().toUpperCase());
+      if (existing) {
+        const cantInp = existing.querySelector(".pv-cant");
+        if (cantInp) cantInp.value = (Number(cantInp.value || 0) + 1);
+        recalcPreventaModal();
+        flash(`+1 ${prod.TextoBreve || prod.IDProducto}`);
+        return;
+      }
+      addPreventaLine();
+      const allRows = Array.from(document.querySelectorAll("#pv-lines .line-row"));
+      const lastRow = allRows[allRows.length - 1];
+      const sel = lastRow?.querySelector(".pv-prod");
+      if (sel) {
+        sel.value = prod.IDProducto;
+        onPreventaProdChange(sel, false);
+        flash(`Agregado: ${prod.TextoBreve || prod.IDProducto}`);
+      }
+    }
+
+    async function openBarcodeScannerModal() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        flash("Tu navegador no permite acceso a la cámara.", "err");
+        return;
+      }
+      document.getElementById("pv-scanner-overlay")?.remove();
+      const wrap = document.createElement("div");
+      wrap.id = "pv-scanner-overlay";
+      wrap.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.75);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;";
+      wrap.innerHTML = `
+        <div style="background:#ffffff;border-radius:14px;max-width:420px;width:100%;padding:16px;text-align:center;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3 style="margin:0;font-size:16px;">📷 Escanear QR / Código de Barras</h3>
+            <button type="button" class="secondary sm" onclick="window.__closeBarcodeScanner()">✕</button>
+          </div>
+          <video id="pv-scan-video" autoplay playsinline style="width:100%;border-radius:10px;background:#0f172a;max-height:280px;object-fit:cover;"></video>
+          <p id="pv-scan-status" style="font-size:12px;color:#64748b;margin:8px 0 0 0;">Apunta la cámara al código...</p>
+        </div>
+      `;
+      document.body.appendChild(wrap);
+
+      let stream = null;
+      let active = true;
+      window.__closeBarcodeScanner = () => {
+        active = false;
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        document.getElementById("pv-scanner-overlay")?.remove();
+      };
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        const video = document.getElementById("pv-scan-video");
+        if (video) video.srcObject = stream;
+        if (!("BarcodeDetector" in window)) {
+          const st = document.getElementById("pv-scan-status");
+          if (st) st.textContent = "Este navegador no soporta BarcodeDetector nativo; usa el campo de escáner físico.";
+          return;
+        }
+        const detector = new BarcodeDetector({ formats: ["qr_code", "ean_13", "ean_8", "code_128", "upc_a", "upc_e"] });
+        const tick = async () => {
+          if (!active || !video) return;
+          try {
+            const codes = await detector.detect(video);
+            if (codes && codes.length && codes[0].rawValue) {
+              const val = codes[0].rawValue;
+              window.__closeBarcodeScanner();
+              handlePreventaBarcodeScan(val);
+              return;
+            }
+          } catch {}
+          if (active) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      } catch (err) {
+        flash(`No se pudo abrir la cámara: ${err?.message || "Permiso denegado"}`, "err");
+        window.__closeBarcodeScanner();
+      }
     }
 
     function onPreventaProdChange(selectEl, isEdit) {

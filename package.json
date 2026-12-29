@@ -13,8 +13,8 @@
   "build": {
     "appId": "com.grupotormer.system",
     "productName": "Tormer System",
-    "icon": "LogoGrupo.png",
-    "files": ["index.html", "LogoGrupo.png", "manifest.json", "sw.js", "electron-main.js"],
+    "icon": "icon-512.png",
+    "files": ["index.html", "LogoGrupo.png", "icon-512.png", "manifest.json", "sw.js", "electron-main.js"],
     "mac": { "target": "dmg" },
     "win": { "target": "nsis" }
   },

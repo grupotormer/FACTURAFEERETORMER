@@ -11,7 +11,10 @@ function createWindow() {
       contextIsolation: true,
     },
   });
-  win.loadURL("https://grupotormer.github.io/FACTURAFEERETORMER/");
+  win.loadURL("https://grupotormer.github.io/");
+  win.webContents.on("did-fail-load", () => {
+    win.loadFile(path.join(__dirname, "index.html"));
+  });
 }
 
 app.whenReady().then(createWindow);

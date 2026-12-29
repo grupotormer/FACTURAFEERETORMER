@@ -5396,6 +5396,10 @@
 
     async function saveCotizacion(e, editIdx = null) {
       e.preventDefault();
+      if (window.__savingCotizacionLock) return;
+      window.__savingCotizacionLock = true;
+      setSavingOverlay(true, "Guardando cotización, por favor espera...");
+      try {
       const errEl = document.getElementById("cot-form-err");
       errEl.textContent = "";
 
@@ -5529,6 +5533,10 @@
       sendCotizacionEmail(cotRecord);
       if (syncErr) flash(`Cotización guardada localmente; error al sincronizar: ${syncErr}`, "err");
       else if (editIdx !== null) flash(`Cotización ${cotRecord.IDTransacion} actualizada.`);
+      } finally {
+        window.__savingCotizacionLock = false;
+        setSavingOverlay(false);
+      }
     }
 
     function printCotizacionById(cotId) {

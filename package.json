@@ -1,0 +1,27 @@
+{
+  "name": "tormer-system",
+  "version": "1.0.0",
+  "description": "Tormer System — Ferre Tormer",
+  "main": "electron-main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win",
+    "android:init": "npx cap add android && npx cap sync android",
+    "android:sync": "npx cap sync android"
+  },
+  "build": {
+    "appId": "com.grupotormer.system",
+    "productName": "Tormer System",
+    "files": ["index.html", "LogoGrupo.png", "manifest.json", "sw.js", "electron-main.js"],
+    "mac": { "target": "dmg" },
+    "win": { "target": "nsis" }
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  }
+}

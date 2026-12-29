@@ -1,0 +1,6 @@
+{
+  "appId": "com.grupotormer.system",
+  "appName": "Tormer System",
+  "webDir": ".",
+  "bundledWebRuntime": false
+}

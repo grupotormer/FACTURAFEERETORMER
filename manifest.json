@@ -1,0 +1,20 @@
+{
+  "name": "Tormer System — Ferre Tormer",
+  "short_name": "Tormer System",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#1e3a8a",
+  "icons": [
+    {
+      "src": "./LogoGrupo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./LogoGrupo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

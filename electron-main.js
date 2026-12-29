@@ -11,7 +11,7 @@ function createWindow() {
       contextIsolation: true,
     },
   });
-  win.loadURL("https://ferre-tormer.gtormer.com/");
+  win.loadURL("https://tormer-systems.gtormer.com/");
   win.webContents.on("did-fail-load", () => {
     win.loadFile(path.join(__dirname, "index.html"));
   });

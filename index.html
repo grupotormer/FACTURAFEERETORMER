@@ -3658,6 +3658,12 @@
           sel.value = cliRec.IDCliente;
           onPreventaClienteChange();
         }
+        const cotSel = document.getElementById("cot-cliente-sel");
+        if (cotSel) {
+          cotSel.innerHTML = buildClienteOptions(cliRec.IDCliente, cliRec.NombreCliente);
+          cotSel.value = cliRec.IDCliente;
+          onCotClienteChange();
+        }
         overlay.remove();
         flash(`Cliente "${nomVal}" registrado y seleccionado.`);
       };
@@ -5319,7 +5325,7 @@
             <div><label>Sucursal</label><input id="cot-sucursal" value="${escapeAttr(cot.Sucursal || "")}" required placeholder="Nombre de sucursal" /></div>
           </div>
           <div class="grid-3">
-            <div><label>Cliente (Tabla CLIENTES)</label><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar cliente o NIT..." oninput="filterComboSelect(this, 'cliente')" /><select id="cot-cliente-sel" onchange="onCotClienteChange()">${buildClienteOptions(cot.IDcliente || cot.IDCliente || "", cot.NombreDelCliente)}</select></div>
+            <div><div class="row" style="justify-content:space-between;align-items:center;"><label style="margin:0;">Cliente (Tabla CLIENTES)</label><button type="button" class="secondary sm" style="padding:2px 8px;font-size:11px;" onclick="openQuickClienteFromPreventa()">+ Nuevo Cliente</button></div><input type="search" class="combo-search" style="margin-bottom:5px;padding:6px 9px;font-size:12.5px;" placeholder="Buscar cliente o NIT..." oninput="filterComboSelect(this, 'cliente')" /><select id="cot-cliente-sel" onchange="onCotClienteChange()">${buildClienteOptions(cot.IDcliente || cot.IDCliente || "", cot.NombreDelCliente)}</select></div>
             <div><label>Teléfono</label><input id="cot-tel" value="${escapeAttr(cot.Telefono || "")}" placeholder="Teléfono" /></div>
             <div><label>Email</label><input id="cot-email" value="${escapeAttr(cot.Email || "")}" placeholder="correo@ejemplo.com" /></div>
           </div>

@@ -5168,12 +5168,22 @@
       `;
     }
 
-    function printTicketImmediate(pv) {
+    async function printTicketImmediate(pv) {
       if (!pv) return;
       const zone = document.getElementById("instant-print-zone");
       if (!zone) return;
       zone.innerHTML = buildTicketPaperHtml(pv);
       if (typeof zone.offsetHeight === "number") void zone.offsetHeight;
+      const imgs = Array.from(zone.querySelectorAll ? zone.querySelectorAll("img") : []);
+      if (imgs.length) {
+        await Promise.race([
+          Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(res => {
+            img.onload = res;
+            img.onerror = res;
+          }))),
+          new Promise(res => setTimeout(res, 1200)),
+        ]);
+      }
       if (typeof window.print === "function") {
         window.print();
       }

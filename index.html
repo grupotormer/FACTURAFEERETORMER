@@ -5810,8 +5810,9 @@
       if (nitTxt) lines.push(`BT /F1 8.5 Tf ${rightX} 718 Td (${pdfSan(nitTxt)}) Tj ET`);
       if (nrcTxt) lines.push(`BT /F1 8.5 Tf ${infoX} 706 Td (${pdfSan(nrcTxt)}) Tj ET`);
       if (empresaInfo.correo) lines.push(`BT /F1 8.5 Tf ${rightX} 706 Td (Correo: ${pdfSan(empresaInfo.correo)}) Tj ET`);
-      lines.push(`BT /F1 8 Tf ${infoX} 694 Td (${pdfSan([empresaInfo.telefono ? (/^tel/i.test(empresaInfo.telefono) ? empresaInfo.telefono : `TEL: ${empresaInfo.telefono}`) : "", getStoreUrl()].filter(Boolean).join(" | "))}) Tj ET`);
-      lines.push("0.85 0.88 0.92 RG 0.8 w 36 682 m 575 682 l S");
+      if (empresaInfo.direccion) lines.push(`BT /F1 8 Tf ${infoX} 694 Td (Direccion: ${pdfSan(String(empresaInfo.direccion).slice(0, 62))}) Tj ET`);
+      lines.push(`BT /F1 8 Tf ${infoX} 683 Td (Actividad Economica: ${pdfSan(empresaInfo.actividad || "Venta al por menor de articulos de ferreteria")}) Tj ET`);
+      lines.push("0.85 0.88 0.92 RG 0.8 w 36 675 m 575 675 l S");
 
       lines.push("0.07 0.09 0.15 rg");
       lines.push("BT /F2 8.5 Tf 36 668 Td (Cliente: " + pdfSan(String(cot.NombreDelCliente || "").slice(0, 34)) + ") Tj ET");

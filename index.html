@@ -5720,7 +5720,7 @@
       const cot = db.cotizaciones.find(c => String(c.IDTransacion) === String(cotId));
       if (!cot) return;
       const [logoImg, qrImg] = await Promise.all([
-        fetchPdfJpegImage(getRepoLogoSrc()),
+        fetchPdfJpegImage("./logoferre1.png"),
         fetchPdfJpegImage(getQrImageUrl(getStoreUrl())),
       ]);
       const pdfBlob = buildSimplePdf({ cot, logoImg, qrImg });
@@ -5825,8 +5825,9 @@
       lines.push("0.95 0.96 0.98 rg 36 602 539 18 re f");
       lines.push("0.07 0.09 0.15 rg");
       lines.push("BT /F2 8.5 Tf 42 608 Td (Material) Tj ET");
-      lines.push("BT /F2 8.5 Tf 105 608 Td (Cantidad) Tj ET");
-      lines.push("BT /F2 8.5 Tf 165 608 Td (Texto Breve del Material) Tj ET");
+      lines.push("BT /F2 8.5 Tf 102 608 Td (Cantidad) Tj ET");
+      lines.push("BT /F2 8.5 Tf 152 608 Td (Un. Med.) Tj ET");
+      lines.push("BT /F2 8.5 Tf 198 608 Td (Texto Breve del Material) Tj ET");
       lines.push("BT /F2 8.5 Tf 430 608 Td (Precio Unit.) Tj ET");
       lines.push("BT /F2 8.5 Tf 518 608 Td (Gravados) Tj ET");
 
@@ -5836,8 +5837,9 @@
         const cant = Number(it.CANTIDAD || 0);
         const precio = Number(it.PRECIO || 0);
         lines.push("BT /F1 8 Tf 42 " + y + " Td (" + pdfSan(it.ARTICULO) + ") Tj ET");
-        lines.push("BT /F1 8 Tf 105 " + y + " Td (" + cant.toFixed(2) + ") Tj ET");
-        lines.push("BT /F1 8 Tf 165 " + y + " Td (" + pdfSan(String(it.TextoBreve || "").slice(0, 44)) + ") Tj ET");
+        lines.push("BT /F1 8 Tf 102 " + y + " Td (" + cant.toFixed(2) + ") Tj ET");
+        lines.push("BT /F1 8 Tf 152 " + y + " Td (" + pdfSan(String(it.UNMED || "PZA").slice(0, 8)) + ") Tj ET");
+        lines.push("BT /F1 8 Tf 198 " + y + " Td (" + pdfSan(String(it.TextoBreve || "").slice(0, 38)) + ") Tj ET");
         lines.push("BT /F1 8 Tf 435 " + y + " Td ($" + precio.toFixed(2) + ") Tj ET");
         lines.push("BT /F1 8 Tf 518 " + y + " Td ($" + (cant * precio).toFixed(2) + ") Tj ET");
         y -= 16;

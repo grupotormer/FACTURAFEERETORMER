@@ -5838,7 +5838,7 @@
         const precio = Number(it.PRECIO || 0);
         lines.push("BT /F1 8 Tf 42 " + y + " Td (" + pdfSan(it.ARTICULO) + ") Tj ET");
         lines.push("BT /F1 8 Tf 102 " + y + " Td (" + cant.toFixed(2) + ") Tj ET");
-        lines.push("BT /F1 8 Tf 152 " + y + " Td (" + pdfSan(String(it.UNMED || "PZA").slice(0, 8)) + ") Tj ET");
+        lines.push("BT /F1 8 Tf 152 " + y + " Td (" + pdfSan(String(it.UNMED || "UND").slice(0, 8)) + ") Tj ET");
         lines.push("BT /F1 8 Tf 198 " + y + " Td (" + pdfSan(String(it.TextoBreve || "").slice(0, 38)) + ") Tj ET");
         lines.push("BT /F1 8 Tf 435 " + y + " Td ($" + precio.toFixed(2) + ") Tj ET");
         lines.push("BT /F1 8 Tf 518 " + y + " Td ($" + (cant * precio).toFixed(2) + ") Tj ET");

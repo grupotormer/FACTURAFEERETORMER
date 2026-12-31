@@ -5719,96 +5719,20 @@
     async function downloadCotizacionPdfById(cotId) {
       const cot = db.cotizaciones.find(c => String(c.IDTransacion) === String(cotId));
       if (!cot) return;
-      const logoAbs = new URL("./logoferre1.png", window.location.href).href;
-      const qrAbs = getQrImageUrl(getStoreUrl());
-      const sub = Number(cot.subtotal ?? cot.total ?? 0);
-      const tot = Number(cot.total ?? sub);
-      const w = window.open("", "_blank");
-      if (!w) { flash("Permite ventanas emergentes para generar el PDF.", "err"); return; }
-      w.document.write(`<html><head><title>Cotización ${escapeHtml(cot.IDTransacion)}</title><style>
-        *{box-sizing:border-box;}
-        body{font-family:'Segoe UI',Arial,sans-serif;margin:0;padding:28px;background:#ffffff;color:#1e293b;font-size:12px;}
-        .ft-top{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:16px;border-bottom:1px solid #e2e8f0;margin-bottom:18px;gap:16px;}
-        .ft-logos{display:flex;align-items:center;gap:14px;}
-        .ft-company{text-align:right;font-size:11.5px;color:#475569;line-height:1.55;}
-        .ft-company strong{font-size:14px;color:#0f172a;display:block;margin-bottom:2px;}
-        .ft-title{font-size:21px;font-weight:700;color:#1e3a5f;margin:0 0 4px 0;}
-        .ft-subtitle{font-size:12px;color:#64748b;margin:0 0 18px 0;}
-        .ft-cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;}
-        .ft-card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;}
-        .ft-card h4{margin:0 0 10px 0;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#1e3a5f;border-bottom:1px solid #e2e8f0;padding-bottom:6px;}
-        .ft-card div{margin-bottom:4px;font-size:11.5px;color:#334155;}
-        table{width:100%;border-collapse:collapse;margin-top:4px;}
-        th{background:#1e3a5f;color:#ffffff;padding:10px 8px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;}
-        td{border-bottom:1px solid #e2e8f0;padding:9px 8px;font-size:11.5px;color:#1e293b;}
-        .ft-summary-wrap{display:flex;justify-content:flex-end;margin-top:16px;}
-        .ft-summary-box{width:280px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;}
-        .ft-sum-row{display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px;color:#475569;}
-        .ft-sum-total{display:flex;justify-content:space-between;padding-top:8px;margin-top:6px;border-top:1px solid #cbd5e1;font-size:15px;font-weight:700;color:#1e3a5f;}
-        .ft-foot{margin-top:28px;padding-top:14px;border-top:1px solid #e2e8f0;text-align:center;color:#64748b;font-size:11px;line-height:1.5;}
-        @media print{body{padding:12px;}}
-      </style></head><body>
-        <div class="ft-top">
-          <div class="ft-logos">
-            <img src="${escapeAttr(logoAbs)}" style="max-height:68px;object-fit:contain;" onerror="this.style.display='none'" />
-            <img src="${escapeAttr(qrAbs)}" style="width:68px;height:68px;object-fit:contain;" onerror="this.style.display='none'" />
-          </div>
-          <div class="ft-company">
-            <strong>${escapeHtml(empresaInfo.nombre || "Juan Carlos Torres García")}</strong>
-            <div><strong>Ferre Tormer</strong></div>
-            ${(empresaInfo.nit || empresaInfo.nrc) ? `<div>${empresaInfo.nit ? `NIT: ${escapeHtml(empresaInfo.nit)}` : ""}${empresaInfo.nit && empresaInfo.nrc ? " | " : ""}${empresaInfo.nrc ? `NRC: ${escapeHtml(empresaInfo.nrc)}` : ""}</div>` : ""}
-            <div>Actividad: ${escapeHtml(empresaInfo.actividad || "Venta al por menor de artículos de ferretería")}</div>
-            ${empresaInfo.direccion ? `<div>${escapeHtml(empresaInfo.direccion)}</div>` : ""}
-            ${(empresaInfo.telefono || empresaInfo.correo) ? `<div>${empresaInfo.telefono ? `Tel: ${escapeHtml(empresaInfo.telefono)}` : ""}${empresaInfo.telefono && empresaInfo.correo ? " | " : ""}${empresaInfo.correo ? `Email: ${escapeHtml(empresaInfo.correo)}` : ""}</div>` : ""}
-          </div>
-        </div>
-        <h1 class="ft-title">Cotización</h1>
-        <p class="ft-subtitle">ID de Cotización: <strong>${escapeHtml(cot.IDTransacion)}</strong> &nbsp;|&nbsp; Fecha: ${escapeHtml(cot.FECHA || "")}</p>
-        <div class="ft-cards">
-          <div class="ft-card">
-            <h4>Datos del Cliente</h4>
-            <div><strong>Nombre:</strong> ${escapeHtml(cot.NombreDelCliente || "CLIENTES VARIOS")}</div>
-            <div><strong>Identificación / NIT:</strong> ${escapeHtml(cot.NIT || cot.IDcliente || "N/A")}</div>
-            <div><strong>Teléfono:</strong> ${escapeHtml(cot.Telefono || "N/A")}</div>
-            <div><strong>Correo:</strong> ${escapeHtml(cot.Email || "N/A")}</div>
-            ${cot.Direccion ? `<div><strong>Dirección:</strong> ${escapeHtml(cot.Direccion)}</div>` : ""}
-          </div>
-          <div class="ft-card">
-            <h4>Información de la Cotización</h4>
-            <div><strong>Sucursal:</strong> ${escapeHtml(cot.Sucursal || "—")}</div>
-            <div><strong>Asesor:</strong> ${escapeHtml(cot.UsuarioNombre || session?.user?.UsuarioNombre || "")}</div>
-            <div><strong>Pago:</strong> ${escapeHtml(cot.FormaDePago || "Efectivo")}</div>
-            <div><strong>Validez:</strong> 30 días a partir de la emisión</div>
-          </div>
-        </div>
-        <table>
-          <thead><tr><th>CANT.</th><th>UN. MED.</th><th>DESCRIPCIÓN DEL PRODUCTO</th><th style="text-align:right;">PRECIO UNIT.</th><th style="text-align:right;">SUBTOTAL</th></tr></thead>
-          <tbody>${(cot.items || []).map(it => {
-            const cant = Number(it.CANTIDAD || 0);
-            const precio = Number(it.PRECIO || 0);
-            return `<tr>
-              <td>${cant}</td>
-              <td>${escapeHtml(it.UNMED || "UND")}</td>
-              <td>${escapeHtml(it.TextoBreve || it.ARTICULO || "")}</td>
-              <td style="text-align:right;">$${precio.toFixed(2)}</td>
-              <td style="text-align:right;"><strong>$${(cant * precio).toFixed(2)}</strong></td>
-            </tr>`;
-          }).join("")}</tbody>
-        </table>
-        <div class="ft-summary-wrap">
-          <div class="ft-summary-box">
-            <div class="ft-sum-row"><span>Subtotal Productos:</span><span>$${sub.toFixed(2)}</span></div>
-            <div class="ft-sum-total"><span>Total Cotización:</span><span>$${tot.toFixed(2)}</span></div>
-          </div>
-        </div>
-        <div class="ft-foot">
-          Este documento no tiene validez fiscal, emitido con software de Tormer Technologies.<br/>
-          Todos los derechos reservados ${new Date().getFullYear()} Grupo Tormer.
-        </div>
-      </body></html>`);
-      w.document.close();
-      setTimeout(() => w.print(), 400);
-      flash(`PDF listo para imprimir/guardar: Cotizacion_${cot.IDTransacion}.pdf`);
+      const [logoImg, qrImg] = await Promise.all([
+        fetchPdfJpegImage("./logoferre1.png"),
+        fetchPdfJpegImage(getQrImageUrl(getStoreUrl())),
+      ]);
+      const pdfBlob = buildSimplePdf({ cot, logoImg, qrImg });
+      const url = URL.createObjectURL(pdfBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Cotizacion_${cot.IDTransacion}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      flash(`PDF descargado: Cotizacion_${cot.IDTransacion}.pdf`);
     }
 
     async function fetchPdfJpegImage(src) {

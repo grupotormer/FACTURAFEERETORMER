@@ -5802,12 +5802,15 @@
       }
 
       const infoX = 186;
+      const rightX = 390;
+      const nitTxt = empresaInfo.nit ? (/^nit/i.test(empresaInfo.nit) ? empresaInfo.nit : `NIT: ${empresaInfo.nit}`) : "";
+      const nrcTxt = empresaInfo.nrc ? (/^nrc/i.test(empresaInfo.nrc) ? empresaInfo.nrc : `NRC: ${empresaInfo.nrc}`) : "";
       lines.push("0.07 0.09 0.15 rg");
       lines.push(`BT /F2 9 Tf ${infoX} 718 Td (${pdfSan(empresaInfo.nombre || "Ferre Tormer")}) Tj ET`);
-      if (empresaInfo.nit) lines.push(`BT /F1 8.5 Tf 370 718 Td (${pdfSan(empresaInfo.nit)}) Tj ET`);
-      if (empresaInfo.nrc) lines.push(`BT /F1 8.5 Tf ${infoX} 706 Td (${pdfSan(empresaInfo.nrc)}) Tj ET`);
-      if (empresaInfo.correo) lines.push(`BT /F1 8.5 Tf 370 706 Td (Correo: ${pdfSan(empresaInfo.correo)}) Tj ET`);
-      lines.push(`BT /F1 8 Tf ${infoX} 694 Td (${pdfSan([empresaInfo.telefono, getStoreUrl()].filter(Boolean).join(" | "))}) Tj ET`);
+      if (nitTxt) lines.push(`BT /F1 8.5 Tf ${rightX} 718 Td (${pdfSan(nitTxt)}) Tj ET`);
+      if (nrcTxt) lines.push(`BT /F1 8.5 Tf ${infoX} 706 Td (${pdfSan(nrcTxt)}) Tj ET`);
+      if (empresaInfo.correo) lines.push(`BT /F1 8.5 Tf ${rightX} 706 Td (Correo: ${pdfSan(empresaInfo.correo)}) Tj ET`);
+      lines.push(`BT /F1 8 Tf ${infoX} 694 Td (${pdfSan([empresaInfo.telefono ? (/^tel/i.test(empresaInfo.telefono) ? empresaInfo.telefono : `TEL: ${empresaInfo.telefono}`) : "", getStoreUrl()].filter(Boolean).join(" | "))}) Tj ET`);
       lines.push("0.85 0.88 0.92 RG 0.8 w 36 682 m 575 682 l S");
 
       lines.push("0.07 0.09 0.15 rg");

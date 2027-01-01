@@ -3837,27 +3837,44 @@
       if (opt?.dataset.pago) document.getElementById("pv-pago").value = opt.dataset.pago;
     }
 
+    let activeVoiceRec = null;
+    let activeVoiceTranscript = "";
+
     function startPreventaVoiceDictation() {
+      const btn = document.getElementById("pv-voice-btn");
+      if (activeVoiceRec) {
+        try { activeVoiceRec.stop(); } catch {}
+        return;
+      }
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
         flash("Tu navegador no soporta reconocimiento de voz (usa Chrome, Edge o Safari).", "err");
         return;
       }
-      const btn = document.getElementById("pv-voice-btn");
       const rec = new SR();
       rec.lang = "es-SV";
+      rec.continuous = true;
       rec.interimResults = false;
       rec.maxAlternatives = 1;
-      if (btn) { btn.disabled = true; btn.textContent = "🎙️ Escuchando..."; }
+      activeVoiceRec = rec;
+      activeVoiceTranscript = "";
+      if (btn) { btn.textContent = "⏹ Finalizar dictado"; btn.classList.add("warning"); }
       rec.onresult = (ev) => {
-        const text = ev?.results?.[0]?.[0]?.transcript || "";
-        if (text) applyPreventaVoiceTranscript(text);
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) {
+            activeVoiceTranscript += " " + (ev.results[i][0]?.transcript || "");
+          }
+        }
       };
       rec.onerror = (ev) => {
-        flash(`Error de micrófono/voz: ${ev?.error || "permiso denegado"}`, "err");
+        if (ev?.error !== "aborted") flash(`Error de micrófono/voz: ${ev?.error || "permiso denegado"}`, "err");
       };
       rec.onend = () => {
-        if (btn) { btn.disabled = false; btn.textContent = "🎤 Dictar"; }
+        const finalTxt = activeVoiceTranscript.trim();
+        activeVoiceRec = null;
+        activeVoiceTranscript = "";
+        if (btn) { btn.textContent = "🎤 Dictar"; btn.classList.remove("warning"); }
+        if (finalTxt) applyPreventaVoiceTranscript(finalTxt);
       };
       rec.start();
     }

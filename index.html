@@ -1994,7 +1994,7 @@
         renderTicketsAyudaView(contentEl);
       } else if (activeModule === "costos") {
         subEl.textContent = "Tabla maestra de productos (Costos)";
-        actEl.innerHTML = `${syncBtnHtml}<button type="button" onclick="openProductoModal()">+ Nuevo Producto (Costos)</button>`;
+        actEl.innerHTML = `${syncBtnHtml}<button type="button" class="secondary" onclick="openAcathaSkuCompareModal()">📤 Validar SKUs Acatha</button> <button type="button" onclick="openProductoModal()">+ Nuevo Producto (Costos)</button>`;
         renderCostosView(contentEl);
       } else if (activeModule === "stock") {
         subEl.textContent = "Catálogo web (Stock)";
@@ -6007,6 +6007,123 @@
         }
       });
       return `FT-${String(maxNum + 1).padStart(6, "0")}`;
+    }
+
+    let pendingAcathaSkusList = [];
+
+    function openAcathaSkuCompareModal() {
+      pendingAcathaSkusList = [];
+      openModal(`
+        <h3>Validar SKUs pendientes en Acatha</h3>
+        <p style="font-size:13px;color:var(--muted);">Sube el archivo Excel (.xlsx / .xls) o CSV exportado desde Acatha para detectar qué productos de <strong>Costos</strong> aún no están registrados en Acatha.</p>
+        <div style="margin:10px 0;">
+          <input id="acatha-sku-file" type="file" accept=".xlsx,.xls,.csv" onchange="processAcathaExcelCompare(this)" />
+        </div>
+        <div id="acatha-sku-result" style="margin-top:10px;"></div>
+        <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px;">
+          <button type="button" class="secondary" onclick="closeModal()">Cerrar</button>
+          <button type="button" id="acatha-gen-script-btn" class="success hidden" onclick="copyAcathaPendingSkusScript()">Generar y Copiar Script Acatha</button>
+        </div>
+      `);
+    }
+
+    async function processAcathaExcelCompare(input) {
+      const file = input?.files?.[0];
+      const resEl = document.getElementById("acatha-sku-result");
+      const genBtn = document.getElementById("acatha-gen-script-btn");
+      if (!file || !resEl) return;
+      resEl.innerHTML = `<p style="font-size:13px;color:#475569;">Analizando archivo...</p>`;
+      try {
+        let textBlob = "";
+        if (/\.csv$/i.test(file.name)) {
+          textBlob = await file.text();
+        } else {
+          if (typeof XLSX === "undefined") {
+            await new Promise((resolve, reject) => {
+              const s = document.createElement("script");
+              s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+              s.onload = resolve;
+              s.onerror = () => reject(new Error("No se pudo cargar el lector de Excel."));
+              document.head.appendChild(s);
+            });
+          }
+          const buf = await file.arrayBuffer();
+          const wb = XLSX.read(buf, { type: "array" });
+          textBlob = wb.SheetNames.map(n => XLSX.utils.sheet_to_csv(wb.Sheets[n])).join("\n");
+        }
+        const foundSet = new Set((textBlob.match(/FT-\d+/gi) || []).map(s => s.toUpperCase()));
+        pendingAcathaSkusList = (db.costos || []).filter(c => {
+          const sku = String(c.IDProducto || "").trim().toUpperCase();
+          return sku && !foundSet.has(sku);
+        });
+        if (!pendingAcathaSkusList.length) {
+          if (genBtn) genBtn.classList.add("hidden");
+          resEl.innerHTML = `<div class="card" style="background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:10px;">✔ Todos los productos de Costos (${(db.costos || []).length}) ya están registrados en Acatha.</div>`;
+          return;
+        }
+        if (genBtn) genBtn.classList.remove("hidden");
+        resEl.innerHTML = `
+          <div style="font-weight:700;color:#b45309;margin-bottom:6px;">⚠ Se encontraron ${pendingAcathaSkusList.length} SKU(s) pendientes en Acatha. ¿Deseas generar el script para crearlos?</div>
+          <div class="table-wrap" style="max-height:220px;overflow:auto;"><table>
+            <thead><tr><th>SKU</th><th>Descripción</th><th>Precio</th></tr></thead>
+            <tbody>${pendingAcathaSkusList.slice(0, 100).map(p => `<tr><td><strong>${escapeHtml(p.IDProducto)}</strong></td><td>${escapeHtml(p.TextoBreve || "")}</td><td>$${getProductSellPrice(p).toFixed(2)}</td></tr>`).join("")}</tbody>
+          </table></div>
+          ${pendingAcathaSkusList.length > 100 ? `<small style="color:var(--muted);">Mostrando los primeros 100 de ${pendingAcathaSkusList.length}...</small>` : ""}
+        `;
+      } catch (err) {
+        resEl.innerHTML = `<div class="card err">${escapeHtml(err?.message || "Error al leer el archivo.")}</div>`;
+      }
+    }
+
+    async function copyAcathaPendingSkusScript() {
+      if (!pendingAcathaSkusList.length) return;
+      const items = pendingAcathaSkusList.map(p => ({
+        sku: String(p.IDProducto || "").trim(),
+        descripcion: String(p.TextoBreve || "").trim(),
+        pvp: Number(getProductSellPrice(p).toFixed(2)),
+        unidad: String(p.UnidadMD || "UNIDAD").trim(),
+      }));
+      const script = `(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const setReactVal = (el, val) => {
+    if (!el) return;
+    el.focus();
+    el.select();
+    if (!document.execCommand("insertText", false, val)) {
+      const proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      proto.call(el, val);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.dispatchEvent(new Event("blur", { bubbles: true }));
+  };
+  const items = ${JSON.stringify(items)};
+  let creados = 0, saltados = 0;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const nuevoBtn = document.querySelector("#Nuevo, [title*='Nuevo']") || Array.from(document.querySelectorAll("button")).find(b => /nuevo/i.test(b.innerText || ""));
+    if (nuevoBtn) { nuevoBtn.click(); await sleep(3000); }
+    const inputs = Array.from(document.querySelectorAll("input:not([type=hidden]):not([disabled])"));
+    const codInp = inputs.find(x => /codigo|sku/i.test(x.id + x.name + x.placeholder)) || inputs[0];
+    const descInp = inputs.find(x => /desc|nombre/i.test(x.id + x.name + x.placeholder)) || inputs[1];
+    const pvpInp = inputs.find(x => /pvp|precio/i.test(x.id + x.name + x.placeholder)) || inputs[2];
+    setReactVal(codInp, it.sku); await sleep(1000);
+    setReactVal(descInp, it.descripcion); await sleep(1000);
+    setReactVal(pvpInp, String(it.pvp)); await sleep(1000);
+    const saveBtn = document.querySelector("button#Guardar") || Array.from(document.querySelectorAll("button")).find(b => /guardar/i.test(b.innerText || ""));
+    if (saveBtn) { saveBtn.click(); await sleep(4000); creados++; } else { saltados++; }
+    const closeTab = document.querySelector(".dx-tab-selected .dx-icon-close, .nav-tabs .active .close");
+    if (closeTab) { closeTab.click(); await sleep(1000); }
+  }
+  console.log("MIGRACION FINALIZADA. Creados:", creados, "| Saltados:", saltados);
+})();`;
+      try {
+        await navigator.clipboard.writeText(script);
+        flash(`Script copiado al portapapeles con ${items.length} SKU(s) pendientes. Pégalo en la consola de Acatha (Items).`);
+      } catch {
+        prompt("Copia este script:", script);
+      }
+      closeModal();
     }
 
     function renderCostosView(container) {

@@ -6088,12 +6088,9 @@
   const setReactVal = (el, val) => {
     if (!el) return;
     el.focus();
-    el.select();
-    if (!document.execCommand("insertText", false, val)) {
-      const proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      proto.call(el, val);
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-    }
+    const proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    proto.call(el, val);
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: String(val) }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
     el.dispatchEvent(new Event("blur", { bubbles: true }));
   };
@@ -6101,16 +6098,17 @@
   let creados = 0, saltados = 0;
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
-    const nuevoBtn = document.querySelector("#Nuevo, [title*='Nuevo']") || Array.from(document.querySelectorAll("button")).find(b => /nuevo/i.test(b.innerText || ""));
+    const nuevoBtn = document.querySelector("#Nuevo, button[title*='Nuevo']")
+      || Array.from(document.querySelectorAll("button")).find(b => /^nuevo$/i.test((b.innerText || "").trim()));
     if (nuevoBtn) { nuevoBtn.click(); await sleep(3000); }
     const inputs = Array.from(document.querySelectorAll("input:not([type=hidden]):not([disabled])"));
-    const codInp = inputs.find(x => /codigo|sku/i.test(x.id + x.name + x.placeholder)) || inputs[0];
-    const descInp = inputs.find(x => /desc|nombre/i.test(x.id + x.name + x.placeholder)) || inputs[1];
-    const pvpInp = inputs.find(x => /pvp|precio/i.test(x.id + x.name + x.placeholder)) || inputs[2];
+    const codInp = inputs.find(x => /codigo|sku/i.test((x.id || "") + (x.name || "") + (x.placeholder || ""))) || inputs[0];
+    const descInp = inputs.find(x => /desc|nombre/i.test((x.id || "") + (x.name || "") + (x.placeholder || ""))) || inputs[1];
+    const pvpInp = inputs.find(x => /pvp|precio/i.test((x.id || "") + (x.name || "") + (x.placeholder || ""))) || inputs[2];
     setReactVal(codInp, it.sku); await sleep(1000);
     setReactVal(descInp, it.descripcion); await sleep(1000);
     setReactVal(pvpInp, String(it.pvp)); await sleep(1000);
-    const saveBtn = document.querySelector("button#Guardar") || Array.from(document.querySelectorAll("button")).find(b => /guardar/i.test(b.innerText || ""));
+    const saveBtn = document.querySelector("button#Guardar, #Guardar");
     if (saveBtn) { saveBtn.click(); await sleep(4000); creados++; } else { saltados++; }
     const closeTab = document.querySelector(".dx-tab-selected .dx-icon-close, .nav-tabs .active .close");
     if (closeTab) { closeTab.click(); await sleep(1000); }

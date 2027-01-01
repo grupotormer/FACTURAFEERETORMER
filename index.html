@@ -6102,9 +6102,10 @@
       || Array.from(document.querySelectorAll("button")).find(b => /^nuevo$/i.test((b.innerText || "").trim()));
     if (nuevoBtn) { nuevoBtn.click(); await sleep(3000); }
     const inputs = Array.from(document.querySelectorAll("input:not([type=hidden]):not([disabled])"));
-    const codInp = inputs.find(x => /codigo|sku/i.test((x.id || "") + (x.name || "") + (x.placeholder || ""))) || inputs[0];
-    const descInp = inputs.find(x => /desc|nombre/i.test((x.id || "") + (x.name || "") + (x.placeholder || ""))) || inputs[1];
-    const pvpInp = inputs.find(x => /pvp|precio/i.test((x.id || "") + (x.name || "") + (x.placeholder || ""))) || inputs[2];
+    const findByLabel = (re) => Array.from(document.querySelectorAll("div.labeledContainer, .form-group, label")).find(el => re.test(el.innerText || ""))?.querySelector("input:not([type=hidden]):not([disabled]):not([readonly])");
+    const codInp = findByLabel(/c[oó]digo|sku/i) || inputs.find(x => /codigo|sku/i.test((x.id || "") + (x.name || "") + (x.placeholder || ""))) || inputs[0];
+    const descInp = findByLabel(/descripci[oó]n|nombre/i) || inputs.find(x => /desc|nombre/i.test((x.id || "") + (x.name || "") + (x.placeholder || ""))) || inputs[1];
+    const pvpInp = findByLabel(/pvp|precio.*iva|precio.*venta|precio/i) || inputs.find(x => /pvp|precio/i.test((x.id || "") + (x.name || "") + (x.placeholder || ""))) || inputs[3] || inputs[2];
     setReactVal(codInp, it.sku); await sleep(1000);
     setReactVal(descInp, it.descripcion); await sleep(1000);
     setReactVal(pvpInp, String(it.pvp)); await sleep(1000);

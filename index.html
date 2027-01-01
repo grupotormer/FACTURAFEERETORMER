@@ -6266,11 +6266,37 @@
       else flash(editIdx !== null ? `Producto ${prod.IDProducto} actualizado en AppSheet.` : `Producto ${prod.IDProducto} registrado en Costos${syncStock ? " y copiado a stock" : ""}.`);
     }
 
+    function isStockVisibleOnWeb(s) {
+      const raw = String(s?.MostrarWeb ?? s?.MostrarEnWeb ?? "").trim().toLowerCase();
+      if (!raw) return true; // Por defecto YES todos
+      return !["n", "no", "false", "0", "off"].includes(raw);
+    }
+
+    async function toggleStockWebVisibility(materialId, enabled) {
+      const idx = db.stock.findIndex(s => String(s.Material) === String(materialId));
+      if (idx < 0) return;
+      const val = enabled ? "Y" : "N";
+      db.stock[idx].MostrarWeb = val;
+      saveDb();
+      if (isLiveEnabled() && db.stock[idx]._RowNumber) {
+        try {
+          await syncEdit("stock", [{ _RowNumber: db.stock[idx]._RowNumber, MostrarWeb: val }]);
+          flash(`${materialId} en Web: ${enabled ? "SI" : "NO"} (sincronizado).`);
+        } catch (err) {
+          flash(`Guardado localmente; error AppSheet stock: ${err?.message || "Error"}`, "err");
+        }
+      } else {
+        flash(`${materialId} en Web: ${enabled ? "SI" : "NO"}.`);
+      }
+    }
+
     function renderStockView(container) {
       const filtered = db.stock.filter(s =>
         matchesSearch([s.Material, s.TextoBreveDelMaterial, s["Categoría"], s.Marca])
       );
-      const rows = filtered.map(s => `
+      const rows = filtered.map(s => {
+        const vis = isStockVisibleOnWeb(s);
+        return `
         <tr>
           <td><strong>${escapeHtml(s.Material)}</strong></td>
           <td>${escapeHtml(s.TextoBreveDelMaterial)}</td>
@@ -6278,15 +6304,17 @@
           <td>${escapeHtml(s.Marca || "")}</td>
           <td>$${Number(s.Precio || 0).toFixed(2)}</td>
           <td>${Number(s.Stock ?? 0)}</td>
+          <td><label class="switch"><input type="checkbox" ${vis ? "checked" : ""} onchange="toggleStockWebVisibility('${escapeAttr(s.Material)}', this.checked)" /><span class="slider"></span></label></td>
           <td>${s.Material ? `<button type="button" class="secondary sm" data-id="${escapeAttr(s.Material)}" onclick="openStockModal(this.dataset.id)">Editar</button>` : ""}</td>
         </tr>
-      `).join("");
+      `;
+      }).join("");
       container.innerHTML = `
         <div class="card">
           ${renderSearchBar("Buscar en stock por material, descripción o categoría...")}
           <div class="table-wrap"><table>
-            <thead><tr><th>Material</th><th>TextoBreveDelMaterial</th><th>Categoría</th><th>Marca</th><th>Precio</th><th>Stock</th><th>Acción</th></tr></thead>
-            <tbody>${rows || `<tr><td colspan="7">Sin registros en stock.</td></tr>`}</tbody>
+            <thead><tr><th>Material</th><th>TextoBreveDelMaterial</th><th>Categoría</th><th>Marca</th><th>Precio</th><th>Stock</th><th>Mostrar en Web</th><th>Acción</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="8">Sin registros en stock.</td></tr>`}</tbody>
           </table></div>
         </div>
       `;

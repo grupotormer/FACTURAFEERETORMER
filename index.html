@@ -6110,9 +6110,9 @@
     setReactVal(descInp, it.descripcion); await sleep(3000);
     setReactVal(pvpInp, String(it.pvp)); await sleep(2000);
     const saveBtn = document.querySelector("button#Guardar, #Guardar");
-    if (saveBtn) { saveBtn.click(); await sleep(2000); creados++; } else { saltados++; }
-    const closeTab = document.querySelector(".dx-tab-selected .dx-icon-close, .nav-tabs .active .close");
-    if (closeTab) { closeTab.click(); await sleep(4000); }
+    if (saveBtn) { saveBtn.click(); await sleep(4000); creados++; } else { saltados++; }
+    const closeTab = document.querySelector(".dx-tab-selected .dx-icon-close, .nav-tabs .active .close, .nav-tabs .active .fa-times, .nav-tabs li.active button, .dx-tab-selected .dx-closebutton, button[aria-label='Close']");
+    if (closeTab) { closeTab.click(); await sleep(3000); }
   }
   console.log("MIGRACION FINALIZADA. Creados:", creados, "| Saltados:", saltados);
 })();`;
